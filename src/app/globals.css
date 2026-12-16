@@ -58,3 +58,8 @@ h3,
 }
 
 @keyframes herofill { from { width: 0% } to { width: 100% } }
+
+@keyframes herofloat { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+.hero-float { animation: herofloat 6s ease-in-out infinite; }
+.hero-float-slow { animation: herofloat 8s ease-in-out infinite 1s; }
+@media (prefers-reduced-motion: reduce) { .hero-float, .hero-float-slow { animation: none; } }

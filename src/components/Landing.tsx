@@ -44,6 +44,13 @@ export function Landing() {
       <main>
         {/* Hero: full-width dark image with the robot, text on the left */}
         <HeroTabs>
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-neutral-200 backdrop-blur">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute h-full w-full animate-ping rounded-full bg-[var(--accent)] opacity-70" />
+                <span className="relative h-2 w-2 rounded-full bg-[var(--accent)]" />
+              </span>
+              Live from Onshape · Built for robotics teams
+            </div>
             <h1 className="max-w-2xl text-4xl font-semibold leading-[1.1] tracking-tight sm:text-6xl">
               The live 3D view of your team&apos;s CAD
             </h1>
@@ -51,9 +58,18 @@ export function Landing() {
               CADstream turns any Onshape assembly, from a competition robot to a single gearbox, into a live 3D view
               for the whole team. Explore it without opening Onshape and leave notes right on the parts.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-8 flex flex-wrap items-center gap-3">
               <LandingCta dark />
+              <a href="#how" className="px-2 text-sm font-medium text-neutral-300 underline-offset-4 hover:text-white hover:underline">See how it works ↓</a>
             </div>
+            <dl className="mt-10 flex max-w-xl flex-wrap gap-x-10 gap-y-4">
+              {[["1,300+", "parts in one live view"], ["0", "installs, runs in the browser"], ["Free", "with a free Onshape plan"]].map(([v, l]) => (
+                <div key={l}>
+                  <dt className="font-display text-2xl font-semibold text-white">{v}</dt>
+                  <dd className="text-xs text-neutral-400">{l}</dd>
+                </div>
+              ))}
+            </dl>
         </HeroTabs>
 
         {/* White split section */}
@@ -129,7 +145,7 @@ export function Landing() {
         </section>
 
         {/* Steps */}
-        <section className="mx-auto max-w-6xl px-6 py-20">
+        <section id="how" className="mx-auto max-w-6xl scroll-mt-16 px-6 py-20">
           <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Ready in three steps</h2>
           <div className="mt-10 grid gap-6 sm:grid-cols-3">
             {STEPS.map((s) => (
