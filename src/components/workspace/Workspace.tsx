@@ -102,6 +102,11 @@ export function Workspace() {
         if (p.eventType === "DELETE") setNotes((x) => x.filter((n) => n.id !== (p.old as Note).id));
         else setNotes((x) => upsertById(x, p.new as Note));
       })
+      // Filtered subscriptions never receive DELETE events, so listen to note deletes without a filter
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "notes" }, (p) => {
+        const id = (p.old as Partial<Note>).id;
+        if (id) setNotes((x) => x.filter((n) => n.id !== id && n.parent_id !== id));
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "snapshots", filter }, (p) => {
         if (p.eventType !== "DELETE") setSnapshots((x) => upsertById(x, p.new as Snapshot));
       })
@@ -357,6 +362,7 @@ export function Workspace() {
             userName={displayNameOf(session)}
             isOwner={isOwner}
             notes={notes}
+            onDeleted={(id) => setNotes((x) => x.filter((n) => n.id !== id && n.parent_id !== id))}
             pinIndex={pinIndex}
             currentSnapshotId={shownSnapId}
             selectedNoteId={selectedNoteId}

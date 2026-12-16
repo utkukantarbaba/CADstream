@@ -17,6 +17,7 @@ type Props = {
   setPinMode: (v: boolean) => void;
   pendingPin: Vec3 | null;
   clearPendingPin: () => void;
+  onDeleted: (id: string) => void;
 };
 
 export function NotesPanel(p: Props) {
@@ -110,11 +111,12 @@ export function NotesPanel(p: Props) {
 }
 
 function NoteItem({
-  note, replies, pinNo, selected, onSelect, canDelete, teamId, userId, userName,
+  note, replies, pinNo, selected, onSelect, canDelete, teamId, userId, userName, onDeleted,
 }: {
   note: Note; replies: Note[]; pinNo?: number; selected: boolean; onSelect: () => void;
-  canDelete: boolean; teamId: string; userId: string; userName: string;
+  canDelete: boolean; teamId: string; userId: string; userName: string; onDeleted: (id: string) => void;
 }) {
+  const [delError, setDelError] = useState<string | null>(null);
   const [reply, setReply] = useState("");
   const [open, setOpen] = useState(false);
   const sb = supabase();
@@ -162,11 +164,19 @@ function NoteItem({
           {note.resolved ? "Reopen" : "Mark resolved"}
         </button>
         {canDelete && (
-          <button className="ml-auto text-red-600" onClick={() => sb.from("notes").delete().eq("id", note.id)}>
+          <button className="ml-auto text-red-600" onClick={async () => {
+            setDelError(null);
+            // Realtime does not deliver filtered DELETE events, so remove it from the list here
+            const { error, count } = await sb.from("notes").delete({ count: "exact" }).eq("id", note.id);
+            if (error) setDelError(error.message);
+            else if (!count) setDelError("You can't delete this note.");
+            else onDeleted(note.id);
+          }}>
             Delete
           </button>
         )}
       </div>
+      {delError && <p className="mt-1 text-xs text-red-600">{delError}</p>}
       {open && (
         <form onSubmit={sendReply} className="mt-2 flex gap-2" onClick={(e) => e.stopPropagation()}>
           <input className="input py-1 text-xs" value={reply} onChange={(e) => setReply(e.target.value)}
