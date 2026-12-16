@@ -1,0 +1,228 @@
+import { decrypt } from "@/lib/crypto";
+import { onshapeFetch, onshapeJson, type OnshapeKeys } from "@/lib/onshape/client";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+
+export type SnapshotTrigger = "initial" | "change" | "version" | "manual";
+
+/** Otomatik çekimler arasındaki en kısa süre (dakika). Yıllık API kotasını korur. */
+export const AUTO_SYNC_MIN_MINUTES = Number(process.env.AUTO_SYNC_MIN_MINUTES ?? 10);
+/** Elle "Şimdi güncelle" için en kısa aralık (dakika). */
+export const MANUAL_SYNC_MIN_MINUTES = Number(process.env.MANUAL_SYNC_MIN_MINUTES ?? 2);
+const EXPORT_LOCK_SECONDS = 180;
+
+export type LinkRow = {
+  team_id: string;
+  document_id: string;
+  workspace_id: string;
+  element_id: string;
+  has_pending_changes: boolean;
+  last_change_at: string | null;
+  last_export_at: string | null;
+  export_lock_until: string | null;
+};
+
+export async function loadKeys(teamId: string): Promise<OnshapeKeys> {
+  const { data, error } = await supabaseAdmin()
+    .from("onshape_credentials")
+    .select("access_key_enc, secret_key_enc")
+    .eq("team_id", teamId)
+    .single();
+  if (error || !data) throw new Error("Onshape anahtarları bulunamadı");
+  return { accessKey: decrypt(data.access_key_enc), secretKey: decrypt(data.secret_key_enc) };
+}
+
+export async function loadLink(teamId: string): Promise<LinkRow | null> {
+  const { data } = await supabaseAdmin()
+    .from("onshape_links")
+    .select("*")
+    .eq("team_id", teamId)
+    .maybeSingle();
+  return data as LinkRow | null;
+}
+
+export function callCounter(teamId: string) {
+  let n = 0;
+  return {
+    onCall: () => {
+      n++;
+    },
+    flush: async () => {
+      if (n > 0) await supabaseAdmin().rpc("add_api_calls", { p_team: teamId, p_n: n });
+      n = 0;
+    },
+  };
+}
+
+/** Son çekimden bu yana yeterli süre geçti mi? */
+export function minutesSince(iso: string | null, now = Date.now()): number {
+  if (!iso) return Infinity;
+  return (now - new Date(iso).getTime()) / 60000;
+}
+
+export function isAutoSyncDue(link: LinkRow, now = Date.now()): boolean {
+  const locked = link.export_lock_until && new Date(link.export_lock_until).getTime() > now;
+  return (
+    link.has_pending_changes &&
+    !locked &&
+    minutesSince(link.last_export_at, now) >= AUTO_SYNC_MIN_MINUTES
+  );
+}
+
+/**
+ * Assembly'nin glTF dışa aktarımını başlatır (1 API çağrısı).
+ * Onshape işi bitirince `onshape.model.translation.complete` webhook'u gelir.
+ * Başka bir çekim sürüyorsa null döner.
+ */
+export async function startExport(
+  teamId: string,
+  trigger: SnapshotTrigger,
+  label?: string,
+): Promise<{ snapshotId: string } | null> {
+  const db = supabaseAdmin();
+  const { data: locked } = await db.rpc("try_lock_export", {
+    p_team: teamId,
+    p_seconds: EXPORT_LOCK_SECONDS,
+  });
+  if (!locked) {
+    // Sürmekte olan bir çekim var; değişiklik kaybolmasın diye işaretle.
+    await db.from("onshape_links").update({ has_pending_changes: true }).eq("team_id", teamId);
+    return null;
+  }
+  const link = await loadLink(teamId);
+  if (!link) throw new Error("Takımın Onshape bağlantısı yok");
+  const keys = await loadKeys(teamId);
+  const counter = callCounter(teamId);
+
+  const { data: snap, error } = await db
+    .from("snapshots")
+    .insert({ team_id: teamId, trigger, label: label ?? null })
+    .select("id")
+    .single();
+  if (error || !snap) throw error ?? new Error("Snapshot oluşturulamadı");
+
+  try {
+    const res = await onshapeJson<{ id: string }>(
+      keys,
+      "POST",
+      `/assemblies/d/${link.document_id}/w/${link.workspace_id}/e/${link.element_id}/export/gltf`,
+      {
+        body: {
+          storeInDocument: false,
+          notifyUser: false,
+          meshParams: {
+            resolution: process.env.ONSHAPE_MESH_RESOLUTION ?? "MEDIUM",
+            unit: "METER",
+          },
+        },
+        onCall: counter.onCall,
+      },
+    );
+    await db.from("snapshots").update({ translation_id: res.id }).eq("id", snap.id);
+    await db
+      .from("onshape_links")
+      .update({
+        has_pending_changes: false,
+        last_export_at: new Date().toISOString(),
+        status: "exporting",
+        last_error: null,
+      })
+      .eq("team_id", teamId);
+    return { snapshotId: snap.id };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    await db.from("snapshots").update({ status: "failed", error: msg }).eq("id", snap.id);
+    await db
+      .from("onshape_links")
+      .update({ status: "error", last_error: msg, export_lock_until: null })
+      .eq("team_id", teamId);
+    throw e;
+  } finally {
+    await counter.flush();
+  }
+}
+
+type Translation = {
+  id: string;
+  requestState: "ACTIVE" | "DONE" | "FAILED";
+  failureReason?: string;
+  resultExternalDataIds?: string[];
+  documentId?: string;
+};
+
+/** Dosya içeriğine bakıp uzantı ve MIME türünü belirler. */
+export function detectModelFormat(bytes: Uint8Array): { ext: string; mime: string } | null {
+  const head = new TextDecoder().decode(bytes.slice(0, 4));
+  if (head === "glTF") return { ext: "glb", mime: "model/gltf-binary" };
+  const firstChar = new TextDecoder().decode(bytes.slice(0, 64)).trimStart()[0];
+  if (firstChar === "{") return { ext: "gltf", mime: "model/gltf+json" };
+  return null;
+}
+
+/**
+ * Dışa aktarım bittiyse dosyayı indirip Supabase Storage'a koyar (2 API çağrısı).
+ * Webhook'tan ya da istemcinin yedek kontrolünden çağrılır.
+ */
+export async function completeTranslation(translationId: string): Promise<string> {
+  const db = supabaseAdmin();
+  const { data: snap } = await db
+    .from("snapshots")
+    .select("id, team_id, status")
+    .eq("translation_id", translationId)
+    .maybeSingle();
+  if (!snap) return "unknown-translation";
+  if (snap.status !== "pending") return snap.status;
+
+  const link = await loadLink(snap.team_id);
+  if (!link) return "no-link";
+  const keys = await loadKeys(snap.team_id);
+  const counter = callCounter(snap.team_id);
+
+  const fail = async (msg: string) => {
+    await db.from("snapshots").update({ status: "failed", error: msg }).eq("id", snap.id);
+    await db
+      .from("onshape_links")
+      .update({ status: "error", last_error: msg, export_lock_until: null })
+      .eq("team_id", snap.team_id);
+    return "failed";
+  };
+
+  try {
+    const tr = await onshapeJson<Translation>(keys, "GET", `/translations/${translationId}`, {
+      onCall: counter.onCall,
+    });
+    if (tr.requestState === "ACTIVE") return "pending";
+    if (tr.requestState === "FAILED") return await fail(tr.failureReason ?? "Onshape dışa aktarımı başarısız");
+
+    const fileId = tr.resultExternalDataIds?.[0];
+    if (!fileId) return await fail("Onshape sonuç dosyası döndürmedi");
+    const fileRes = await onshapeFetch(
+      keys,
+      "GET",
+      `/documents/d/${link.document_id}/externaldata/${fileId}`,
+      { accept: "application/octet-stream", onCall: counter.onCall },
+    );
+    const bytes = new Uint8Array(await fileRes.arrayBuffer());
+    const fmt = detectModelFormat(bytes);
+    if (!fmt) return await fail("Beklenmeyen dosya biçimi (glTF/GLB değil)");
+
+    const path = `${snap.team_id}/${snap.id}.${fmt.ext}`;
+    const up = await db.storage
+      .from("models")
+      .upload(path, bytes, { contentType: fmt.mime, upsert: true });
+    if (up.error) return await fail(`Depolama hatası: ${up.error.message}`);
+
+    await db
+      .from("snapshots")
+      .update({ status: "ready", storage_path: path, ready_at: new Date().toISOString() })
+      .eq("id", snap.id);
+    await db
+      .from("onshape_links")
+      .update({ status: "connected", last_error: null, export_lock_until: null })
+      .eq("team_id", snap.team_id);
+    return "ready";
+  } catch (e) {
+    return await fail(e instanceof Error ? e.message : String(e));
+  } finally {
+    await counter.flush();
+  }
+}

@@ -1,0 +1,199 @@
+-- FRC Takım Çalışma Alanı: Supabase şeması
+-- Supabase panelinde SQL Editor'a yapıştırıp bir kez çalıştırın.
+
+create extension if not exists pgcrypto;
+
+-- Takımlar ------------------------------------------------------------------
+create table if not exists public.teams (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 2 and 80),
+  team_number int check (team_number between 1 and 99999),
+  slug text not null unique,
+  invite_code text not null unique default encode(gen_random_bytes(6), 'hex'),
+  created_by uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.team_members (
+  team_id uuid not null references public.teams(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role text not null default 'member' check (role in ('owner', 'member')),
+  display_name text not null,
+  joined_at timestamptz not null default now(),
+  primary key (team_id, user_id)
+);
+
+-- RLS içinde özyinelemeyi önlemek için security definer yardımcılar
+create or replace function public.is_team_member(t uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from team_members where team_id = t and user_id = auth.uid());
+$$;
+
+create or replace function public.is_team_owner(t uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from team_members where team_id = t and user_id = auth.uid() and role = 'owner');
+$$;
+
+-- Onshape bağlantısı (üyeler okuyabilir, anahtarlar burada DEĞİL) -----------
+create table if not exists public.onshape_links (
+  team_id uuid primary key references public.teams(id) on delete cascade,
+  document_url text not null,
+  document_id text not null,
+  workspace_id text not null,
+  element_id text not null,
+  document_name text,
+  webhook_id text,
+  has_pending_changes boolean not null default false,
+  last_change_at timestamptz,
+  last_export_at timestamptz,
+  export_lock_until timestamptz,
+  api_calls_used int not null default 0,
+  status text not null default 'connected',
+  last_error text,
+  updated_at timestamptz not null default now()
+);
+
+-- Şifrelenmiş Onshape API anahtarları ve webhook sırrı: sadece sunucu (service role) erişir
+create table if not exists public.onshape_credentials (
+  team_id uuid primary key references public.teams(id) on delete cascade,
+  access_key_enc text not null,
+  secret_key_enc text not null,
+  webhook_secret text not null default encode(gen_random_bytes(24), 'hex')
+);
+
+-- Model anlık görüntüleri (her glTF çekimi) ---------------------------------
+create table if not exists public.snapshots (
+  id uuid primary key default gen_random_uuid(),
+  team_id uuid not null references public.teams(id) on delete cascade,
+  trigger text not null check (trigger in ('initial', 'change', 'version', 'manual')),
+  label text,
+  status text not null default 'pending' check (status in ('pending', 'ready', 'failed')),
+  translation_id text unique,
+  storage_path text,
+  error text,
+  created_at timestamptz not null default now(),
+  ready_at timestamptz
+);
+create index if not exists snapshots_team_idx on public.snapshots(team_id, created_at desc);
+
+-- Notlar / sorular / tavsiyeler --------------------------------------------
+create table if not exists public.notes (
+  id uuid primary key default gen_random_uuid(),
+  team_id uuid not null references public.teams(id) on delete cascade,
+  author_id uuid not null references auth.users(id) on delete cascade,
+  author_name text not null,
+  kind text not null default 'note' check (kind in ('note', 'question', 'suggestion')),
+  body text not null check (char_length(body) between 1 and 4000),
+  position jsonb,            -- {x,y,z} modelin üzerindeki iğne, yoksa genel not
+  snapshot_id uuid references public.snapshots(id) on delete set null,
+  parent_id uuid references public.notes(id) on delete cascade, -- yanıtlar
+  resolved boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists notes_team_idx on public.notes(team_id, created_at desc);
+
+-- RLS -----------------------------------------------------------------------
+alter table public.teams enable row level security;
+alter table public.team_members enable row level security;
+alter table public.onshape_links enable row level security;
+alter table public.onshape_credentials enable row level security;
+alter table public.snapshots enable row level security;
+alter table public.notes enable row level security;
+
+drop policy if exists "members read team" on public.teams;
+create policy "members read team" on public.teams for select using (public.is_team_member(id));
+drop policy if exists "owner updates team" on public.teams;
+create policy "owner updates team" on public.teams for update using (public.is_team_owner(id));
+
+drop policy if exists "members read members" on public.team_members;
+create policy "members read members" on public.team_members for select using (public.is_team_member(team_id));
+drop policy if exists "leave team" on public.team_members;
+create policy "leave team" on public.team_members for delete using (user_id = auth.uid() or public.is_team_owner(team_id));
+
+drop policy if exists "members read link" on public.onshape_links;
+create policy "members read link" on public.onshape_links for select using (public.is_team_member(team_id));
+-- onshape_credentials: bilerek hiç policy yok => istemciler erişemez.
+
+drop policy if exists "members read snapshots" on public.snapshots;
+create policy "members read snapshots" on public.snapshots for select using (public.is_team_member(team_id));
+
+drop policy if exists "members read notes" on public.notes;
+create policy "members read notes" on public.notes for select using (public.is_team_member(team_id));
+drop policy if exists "members write notes" on public.notes;
+create policy "members write notes" on public.notes for insert
+  with check (public.is_team_member(team_id) and author_id = auth.uid());
+drop policy if exists "author or owner updates notes" on public.notes;
+create policy "author or owner updates notes" on public.notes for update
+  using (public.is_team_member(team_id));
+drop policy if exists "author or owner deletes notes" on public.notes;
+create policy "author or owner deletes notes" on public.notes for delete
+  using (author_id = auth.uid() or public.is_team_owner(team_id));
+
+-- Takım oluşturma / katılma (RPC) -------------------------------------------
+create or replace function public.create_team(p_name text, p_team_number int, p_display_name text)
+returns public.teams language plpgsql security definer set search_path = public as $$
+declare
+  base text;
+  candidate text;
+  t public.teams;
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  base := coalesce(p_team_number::text || '-', '') ||
+          trim(both '-' from regexp_replace(lower(p_name), '[^a-z0-9]+', '-', 'g'));
+  if base = '' or base is null then base := 'takim'; end if;
+  candidate := base;
+  while exists (select 1 from teams where slug = candidate) loop
+    candidate := base || '-' || substr(encode(gen_random_bytes(3), 'hex'), 1, 4);
+  end loop;
+  insert into teams(name, team_number, slug, created_by)
+    values (p_name, p_team_number, candidate, auth.uid()) returning * into t;
+  insert into team_members(team_id, user_id, role, display_name)
+    values (t.id, auth.uid(), 'owner', p_display_name);
+  return t;
+end $$;
+
+create or replace function public.join_team(p_invite_code text, p_display_name text)
+returns public.teams language plpgsql security definer set search_path = public as $$
+declare t public.teams;
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  select * into t from teams where invite_code = lower(trim(p_invite_code));
+  if t.id is null then raise exception 'Davet kodu bulunamadı'; end if;
+  insert into team_members(team_id, user_id, role, display_name)
+    values (t.id, auth.uid(), 'member', p_display_name)
+    on conflict (team_id, user_id) do nothing;
+  return t;
+end $$;
+
+-- Onshape çağrı sayacı (sadece sunucu çağırır)
+create or replace function public.add_api_calls(p_team uuid, p_n int)
+returns void language sql security definer set search_path = public as $$
+  update onshape_links set api_calls_used = api_calls_used + p_n where team_id = p_team;
+$$;
+revoke execute on function public.add_api_calls(uuid, int) from anon, authenticated;
+
+-- Aynı anda tek çekim: kilidi almaya çalış (sadece sunucu)
+create or replace function public.try_lock_export(p_team uuid, p_seconds int)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  update onshape_links set export_lock_until = now() + make_interval(secs => p_seconds)
+   where team_id = p_team and (export_lock_until is null or export_lock_until < now());
+  get diagnostics n = row_count;
+  return n > 0;
+end $$;
+revoke execute on function public.try_lock_export(uuid, int) from anon, authenticated;
+
+-- Canlı yayın (Realtime) -----------------------------------------------------
+do $$ begin
+  begin alter publication supabase_realtime add table public.notes; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.snapshots; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.onshape_links; exception when duplicate_object then null; end;
+end $$;
+
+-- Depolama: glTF dosyaları "models" kovasında, yol = <team_id>/<snapshot_id>.glb
+insert into storage.buckets (id, name, public) values ('models', 'models', false)
+  on conflict (id) do nothing;
+drop policy if exists "members read models" on storage.objects;
+create policy "members read models" on storage.objects for select
+  using (bucket_id = 'models' and public.is_team_member(((storage.foldername(name))[1])::uuid));
