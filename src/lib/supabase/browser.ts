@@ -27,6 +27,6 @@ export async function apiFetch(path: string, init: RequestInit = {}) {
     },
   });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.error ?? `İstek başarısız (${res.status})`);
+  if (!res.ok) throw new Error(json.error ?? `Request failed (${res.status})`);
   return json;
 }

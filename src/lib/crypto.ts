@@ -14,7 +14,7 @@ function key(
     serviceSecret(),
 ): Buffer {
   if (!secret || secret.length < 16) {
-    throw new Error("ENCRYPTION_KEY (ya da SUPABASE_SERVICE_ROLE_KEY) tanımlı olmalı");
+    throw new Error("ENCRYPTION_KEY (or SUPABASE_SERVICE_ROLE_KEY) must be set");
   }
   return createHash("sha256").update(secret).digest();
 }
@@ -30,7 +30,7 @@ export function encrypt(plain: string, secret?: string): string {
 
 export function decrypt(payload: string, secret?: string): string {
   const [iv, tag, enc] = payload.split(".").map((p) => Buffer.from(p, "base64url"));
-  if (!iv || !tag || !enc) throw new Error("Geçersiz şifreli veri");
+  if (!iv || !tag || !enc) throw new Error("Invalid encrypted data");
   const decipher = createDecipheriv("aes-256-gcm", key(secret), iv);
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(enc), decipher.final()]).toString("utf8");

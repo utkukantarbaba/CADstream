@@ -1,20 +1,22 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Landing } from "@/components/Landing";
 import { TopBar } from "@/components/TopBar";
 import { supabase } from "@/lib/supabase/browser";
 import { timeAgo, type Team } from "@/lib/types";
 import { displayNameOf, useSession } from "@/lib/useSession";
 
-export function Home() {
+export function Projects() {
   const session = useSession();
-  if (session === undefined) return <div className="min-h-full"><TopBar /></div>;
-  if (session === null) return <Landing />;
+  const router = useRouter();
+  useEffect(() => {
+    if (session === null) router.replace("/login");
+  }, [session, router]);
   return (
     <div className="min-h-full">
       <TopBar />
-      <Projects displayName={displayNameOf(session)} />
+      {session && <ProjectList displayName={displayNameOf(session)} />}
     </div>
   );
 }
@@ -24,7 +26,7 @@ type ProjectRow = Team & {
   members: number;
 };
 
-function Projects({ displayName }: { displayName: string }) {
+function ProjectList({ displayName }: { displayName: string }) {
   const [projects, setProjects] = useState<ProjectRow[] | null>(null);
   const [showNew, setShowNew] = useState(false);
   const [showJoin, setShowJoin] = useState(false);
@@ -57,12 +59,12 @@ function Projects({ displayName }: { displayName: string }) {
     <main className="mx-auto max-w-6xl px-4 py-8">
       <div className="mb-6 flex flex-wrap items-end gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Projelerin</h1>
-          <p className="text-sm text-slate-500">Her proje bir Onshape assembly&apos;sine bağlanır ve kendi notları, üyeleri olur.</p>
+          <h1 className="text-2xl font-bold tracking-tight">Your projects</h1>
+          <p className="text-sm text-slate-500">Each project connects to one Onshape assembly and has its own members and notes.</p>
         </div>
         <div className="ml-auto flex gap-2">
-          <button className="btn" onClick={() => { setShowJoin(true); setShowNew(false); }}>Davet koduyla katıl</button>
-          <button className="btn-primary" onClick={() => { setShowNew(true); setShowJoin(false); }}>+ Yeni proje</button>
+          <button className="btn" onClick={() => { setShowJoin(true); setShowNew(false); }}>Join with invite code</button>
+          <button className="btn-primary" onClick={() => { setShowNew(true); setShowJoin(false); }}>+ New project</button>
         </div>
       </div>
 
@@ -76,18 +78,18 @@ function Projects({ displayName }: { displayName: string }) {
         </div>
       ) : projects.length === 0 ? (
         <div className="card flex flex-col items-center gap-3 p-10 text-center">
-          <div className="text-lg font-semibold">Henüz projen yok</div>
+          <div className="text-lg font-semibold">No projects yet</div>
           <p className="max-w-md text-sm text-slate-500">
-            İlk projeni oluştur, Onshape assembly bağlantını ekle ve takım arkadaşlarını davet kodu ile çağır.
+            Create your first project, connect your Onshape assembly and invite your teammates with the invite code.
           </p>
-          <button className="btn-primary" onClick={() => setShowNew(true)}>+ Yeni proje</button>
+          <button className="btn-primary" onClick={() => setShowNew(true)}>+ New project</button>
         </div>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {projects.map((p) => (
             <li key={p.id}>
               <Link href={`/t/${p.slug}`} className="card group block overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
-                <div className="relative flex h-28 items-center justify-center bg-[radial-gradient(ellipse_at_top,#ffffff_0%,#eef1f5_55%,#dde3ea_100%)]">
+                <div className="relative flex h-28 items-center justify-center bg-[radial-gradient(ellipse_at_top,#f1f4f8_0%,#cfd6e0_60%,#aab4c2_100%)]">
                   <CubeIcon />
                   {p.team_number && (
                     <span className="chip absolute left-3 top-3">FRC #{p.team_number}</span>
@@ -99,11 +101,11 @@ function Projects({ displayName }: { displayName: string }) {
                     <span className="ml-auto text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-900">→</span>
                   </div>
                   <div className="truncate text-sm text-slate-500">
-                    {p.link?.document_name ?? "Onshape bağlı değil"}
+                    {p.link?.document_name ?? "Onshape not connected"}
                   </div>
                   <div className="flex gap-3 pt-1 text-xs text-slate-400">
-                    <span>{p.members} üye</span>
-                    {p.link?.last_export_at && <span>Son güncelleme {timeAgo(p.link.last_export_at)}</span>}
+                    <span>{p.members} {p.members === 1 ? "member" : "members"}</span>
+                    {p.link?.last_export_at && <span>Updated {timeAgo(p.link.last_export_at)}</span>}
                   </div>
                 </div>
               </Link>
@@ -117,7 +119,7 @@ function Projects({ displayName }: { displayName: string }) {
 
 function CubeIcon() {
   return (
-    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="1.2" strokeLinejoin="round">
+    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="1.2" strokeLinejoin="round">
       <path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z" />
       <path d="m3 7 9 5 9-5M12 12v10" />
     </svg>
@@ -142,16 +144,16 @@ function NewProject({ displayName, onDone }: { displayName: string; onDone: () =
   return (
     <form onSubmit={submit} className="card mb-6 grid gap-3 p-5 sm:grid-cols-[1fr_200px_auto] sm:items-end">
       <label className="space-y-1 text-sm">
-        <span className="font-medium text-slate-700">Proje adı</span>
-        <input className="input" placeholder="örn. 2026 Yarışma Robotu" value={name}
+        <span className="font-medium text-slate-700">Project name</span>
+        <input className="input" placeholder="e.g. 2026 Competition Robot" value={name}
           onChange={(e) => setName(e.target.value)} required minLength={2} autoFocus />
       </label>
       <label className="space-y-1 text-sm">
-        <span className="font-medium text-slate-700">FRC takım no (isteğe bağlı)</span>
+        <span className="font-medium text-slate-700">FRC team number (optional)</span>
         <input className="input" placeholder="6838" inputMode="numeric" value={number}
           onChange={(e) => setNumber(e.target.value.replace(/\D/g, ""))} />
       </label>
-      <button className="btn-primary">Oluştur</button>
+      <button className="btn-primary">Create</button>
       {msg && <p className="text-sm text-red-600 sm:col-span-3">{msg}</p>}
     </form>
   );
@@ -170,11 +172,11 @@ function JoinProject({ displayName, onDone }: { displayName: string; onDone: () 
   return (
     <form onSubmit={submit} className="card mb-6 grid gap-3 p-5 sm:grid-cols-[1fr_auto] sm:items-end">
       <label className="space-y-1 text-sm">
-        <span className="font-medium text-slate-700">Davet kodu</span>
-        <input className="input font-mono" placeholder="örn. 3fa9c21b04de" value={code}
+        <span className="font-medium text-slate-700">Invite code</span>
+        <input className="input font-mono" placeholder="e.g. 3fa9c21b04de" value={code}
           onChange={(e) => setCode(e.target.value)} required autoFocus />
       </label>
-      <button className="btn-primary">Katıl</button>
+      <button className="btn-primary">Join</button>
       {msg && <p className="text-sm text-red-600 sm:col-span-2">{msg}</p>}
     </form>
   );

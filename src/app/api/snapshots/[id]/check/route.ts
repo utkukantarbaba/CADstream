@@ -13,7 +13,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/snapshots/[id]/
       .select("team_id, status, translation_id, created_at")
       .eq("id", id)
       .maybeSingle();
-    if (!snap) throw new HttpError(404, "Bulunamadı");
+    if (!snap) throw new HttpError(404, "Not found");
     await requireMember(req, snap.team_id);
     if (snap.status !== "pending") return Response.json({ status: snap.status });
     if (Date.now() - new Date(snap.created_at).getTime() < 45_000) {

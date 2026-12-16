@@ -7,7 +7,10 @@ export type Team = {
   created_by: string;
 };
 
+export type RecentEdit = { user: string; at: string; what: string };
+
 export type OnshapeLink = {
+  recent_edits?: RecentEdit[] | null;
   team_id: string;
   document_url: string;
   document_name: string | null;
@@ -52,9 +55,9 @@ export type Note = {
 };
 
 export const KIND_LABEL: Record<NoteKind, string> = {
-  note: "Not",
-  question: "Soru",
-  suggestion: "Tavsiye",
+  note: "Note",
+  question: "Question",
+  suggestion: "Suggestion",
 };
 
 export const KIND_COLOR: Record<NoteKind, string> = {
@@ -64,14 +67,14 @@ export const KIND_COLOR: Record<NoteKind, string> = {
 };
 
 export const TRIGGER_LABEL: Record<Snapshot["trigger"], string> = {
-  initial: "İlk bağlantı",
-  change: "Otomatik",
-  version: "Onshape versiyonu",
-  manual: "Elle",
+  initial: "First connection",
+  change: "Automatic",
+  version: "Onshape version",
+  manual: "Manual",
 };
 
 export function formatTime(iso: string) {
-  return new Intl.DateTimeFormat("tr-TR", {
+  return new Intl.DateTimeFormat("en-US", {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -81,8 +84,8 @@ export function formatTime(iso: string) {
 
 export function timeAgo(iso: string) {
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (s < 60) return "az önce";
-  if (s < 3600) return `${Math.floor(s / 60)} dk önce`;
-  if (s < 86400) return `${Math.floor(s / 3600)} sa önce`;
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   return formatTime(iso);
 }

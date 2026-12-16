@@ -5,7 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, supabase } from "@/lib/supabase/browser";
 import { timeAgo, type Note, type OnshapeLink, type Snapshot, type Team, type Vec3 } from "@/lib/types";
-import { ProfileMenu } from "@/components/ProfileMenu";
+import { initialsOf } from "@/components/ProfileMenu";
+import { TopBar } from "@/components/TopBar";
 import { displayNameOf, useSession } from "@/lib/useSession";
 import { NotesPanel } from "./NotesPanel";
 import { OnshapeSettings } from "./OnshapeSettings";
@@ -13,10 +14,12 @@ import { Timeline } from "./Timeline";
 
 const ModelViewer = dynamic(() => import("./ModelViewer"), {
   ssr: false,
-  loading: () => <div className="flex h-full items-center justify-center text-slate-500">3D görüntüleyici yükleniyor…</div>,
+  loading: () => <div className="flex h-full items-center justify-center text-slate-500">Loading 3D viewer…</div>,
 });
 
 const AUTO_MIN = Number(process.env.NEXT_PUBLIC_AUTO_SYNC_MIN_MINUTES ?? 10);
+
+type Member = { user_id: string; display_name: string; role: "owner" | "member"; joined_at: string };
 
 type Row = { id: string };
 function upsertById<T extends Row>(list: T[], row: T) {
@@ -36,6 +39,7 @@ export function Workspace() {
   const [link, setLink] = useState<OnshapeLink | null>(null);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
+  const [members, setMembers] = useState<Member[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const [selectedSnapId, setSelectedSnapId] = useState<string | null>(null);
@@ -61,7 +65,7 @@ export function Workspace() {
 
   // Giriş yoksa ana sayfaya
   useEffect(() => {
-    if (session === null) router.replace("/");
+    if (session === null) router.replace("/login");
   }, [session, router]);
 
   // İlk yükleme
@@ -70,15 +74,17 @@ export function Workspace() {
     const sb = supabase();
     (async () => {
       const { data: t } = await sb.from("teams").select("*").eq("slug", slug).maybeSingle();
-      if (!t) return setError("Takım bulunamadı ya da üyesi değilsin.");
+      if (!t) return setError("Project not found, or you are not a member.");
       setTeam(t as Team);
       const [m, l, s, n] = await Promise.all([
-        sb.from("team_members").select("role").eq("team_id", t.id).eq("user_id", session.user.id).single(),
+        sb.from("team_members").select("user_id, display_name, role, joined_at").eq("team_id", t.id).order("joined_at"),
         sb.from("onshape_links").select("*").eq("team_id", t.id).maybeSingle(),
         sb.from("snapshots").select("*").eq("team_id", t.id).order("created_at"),
         sb.from("notes").select("*").eq("team_id", t.id).order("created_at"),
       ]);
-      setRole((m.data?.role as "owner" | "member") ?? "member");
+      const ms = (m.data as Member[]) ?? [];
+      setMembers(ms);
+      setRole(ms.find((x) => x.user_id === session.user.id)?.role ?? "member");
       setLink(l.data as OnshapeLink | null);
       setSnapshots((s.data as Snapshot[]) ?? []);
       setNotes((n.data as Note[]) ?? []);
@@ -131,10 +137,10 @@ export function Workspace() {
     const id = shownSnap.id;
     (async () => {
       const { data, error } = await supabase().storage.from("models").createSignedUrl(path, 60 * 60 * 6);
-      if (error || !data) throw new Error(error?.message ?? "imzalı adres alınamadı");
+      if (error || !data) throw new Error(error?.message ?? "could not get a signed URL");
       let url = data.signedUrl;
       if (path.endsWith(".gz")) {
-        setModelStatus("Model indiriliyor…");
+        setModelStatus("Downloading model…");
         const res = await fetch(url);
         if (!res.ok || !res.body) throw new Error(`indirme ${res.status}`);
         const blob = await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).blob();
@@ -143,10 +149,10 @@ export function Workspace() {
       urlCache.current.set(id, url);
       if (!cancelled) {
         setModelUrl(url);
-        setModelStatus("Model hazırlanıyor…");
+        setModelStatus("Preparing model…");
       }
     })().catch((e) => {
-      if (!cancelled) setModelStatus(`Model indirilemedi: ${(e as Error).message}`);
+      if (!cancelled) setModelStatus(`Could not download model: ${(e as Error).message}`);
     });
     return () => {
       cancelled = true;
@@ -184,7 +190,7 @@ export function Workspace() {
     setSyncMsg(null);
     try {
       const r = await apiFetch(`/api/teams/${team.id}/sync`, { method: "POST", body: JSON.stringify({ mode: "manual" }) });
-      setSyncMsg(r.started ? "Onshape'ten yeni görüntü isteniyor…" : "Zaten bir güncelleme sürüyor.");
+      setSyncMsg(r.started ? "Requesting a new snapshot from Onshape…" : "An update is already running.");
     } catch (e) {
       setSyncMsg((e as Error).message);
     }
@@ -193,74 +199,128 @@ export function Workspace() {
   const pinnedRoots = useMemo(() => notes.filter((n) => n.position && !n.parent_id), [notes]);
   const pinIndex = useMemo(() => new Map(pinnedRoots.map((n, i) => [n.id, i + 1])), [pinnedRoots]);
 
+
   if (error) {
     return (
-      <div className="p-6">
-        <p className="text-red-600">{error}</p>
-        <Link href="/" className="underline">Ana sayfaya dön</Link>
+      <div className="min-h-full">
+        <TopBar />
+        <div className="mx-auto max-w-xl p-8">
+          <p className="text-red-600">{error}</p>
+          <Link href="/projects" className="mt-2 inline-block underline">Back to projects</Link>
+        </div>
       </div>
     );
   }
-  if (!session || !team) return <p className="p-6 text-slate-500">Yükleniyor…</p>;
+  if (!session || !team) {
+    return (
+      <div className="min-h-full">
+        <TopBar />
+        <p className="p-6 text-slate-500">Loading…</p>
+      </div>
+    );
+  }
 
   const isOwner = role === "owner";
   let status: string;
-  if (!link) status = isOwner ? "Onshape bağlı değil" : "Takım sahibi henüz Onshape bağlamadı";
-  else if (pending) status = "Onshape'ten yeni görüntü alınıyor…";
+  if (!link) status = isOwner ? "Onshape not connected" : "Owner has not connected Onshape yet";
+  else if (pending) status = "Getting a new snapshot from Onshape…";
   else if (link.has_pending_changes) {
     const since = link.last_export_at ? (now - Date.parse(link.last_export_at)) / 60000 : AUTO_MIN;
     const left = Math.max(0, Math.ceil(AUTO_MIN - since));
-    status = left > 0 ? `Onshape'te yeni değişiklikler var, ~${left} dk içinde güncellenecek` : "Yeni değişiklikler çekiliyor…";
-  } else status = link.last_export_at ? `Güncel · son çekim ${timeAgo(link.last_export_at)}` : "Bağlandı";
+    status = left > 0 ? `New changes in Onshape, updating in ~${left} min` : "Pulling new changes…";
+  } else status = link.last_export_at ? `Up to date · ${timeAgo(link.last_export_at)}` : "Connected";
+  const isError = link?.status === "error";
 
   return (
     <div className="flex h-screen flex-col">
-      <header className="z-10 flex flex-wrap items-center gap-3 border-b border-slate-200/80 bg-white/80 px-4 py-2.5 shadow-sm backdrop-blur">
-        <Link href="/" className="brand-mark h-8 w-8 text-xs" title="Ana sayfa">CS</Link>
-        <div>
-          <h1 className="font-bold leading-tight tracking-tight">
-            {team.name} {team.team_number && <span className="text-slate-500">#{team.team_number}</span>}
-          </h1>
-          {link?.document_name && (
-            <a href={link.document_url} target="_blank" rel="noreferrer" className="text-xs text-slate-500 hover:underline">
-              {link.document_name}
-            </a>
-          )}
-        </div>
-        <span className={`chip ${link?.status === "error" ? "border-red-200 bg-red-50 text-red-700" : pending ? "border-amber-200 bg-amber-50 text-amber-700" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
-          <span className={`h-1.5 w-1.5 rounded-full ${link?.status === "error" ? "bg-red-500" : pending ? "animate-pulse bg-amber-500" : "bg-emerald-500"}`} />
-          {link?.status === "error" ? `Hata: ${link.last_error?.slice(0, 120)}` : status}
-        </span>
-        <div className="ml-auto flex items-center gap-2">
-          {syncMsg && <span className="text-xs text-amber-600">{syncMsg}</span>}
-          <label className="flex items-center gap-1 text-xs text-slate-500">
-            <input type="checkbox" checked={zUp} onChange={(e) => setZUp(e.target.checked)} /> Z yukarı
-          </label>
-          {link && <button className="btn" onClick={manualSync} disabled={!!pending}>Şimdi güncelle</button>}
-          {isOwner && (
-            <>
-              <span className="text-xs text-slate-500" title="Takım arkadaşların bu kodla katılır">
-                Davet kodu: <code className="rounded-md bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-800">{team.invite_code}</code>
-              </span>
-              <button className="btn" onClick={() => setShowSettings(true)}>Onshape ayarları</button>
-            </>
-          )}
-          <ProfileMenu session={session} />
-        </div>
-      </header>
+      <TopBar>
+        <Link href="/projects" className="hidden text-sm text-slate-300 hover:text-white sm:inline">My projects</Link>
+        <span className="hidden text-slate-600 sm:inline">/</span>
+        <span className="mr-2 hidden max-w-48 truncate text-sm font-semibold text-white sm:inline">{team.name}</span>
+      </TopBar>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 lg:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 xl:flex-row">
+        {/* Sol panel: proje bilgisi, üyeler, son düzenlemeler */}
+        <aside className="card flex w-full shrink-0 flex-col overflow-hidden xl:w-72">
+          <div className="border-b border-slate-200 p-4">
+            <h1 className="text-lg font-bold leading-tight tracking-tight">{team.name}</h1>
+            {team.team_number && <div className="text-sm text-slate-500">FRC Team #{team.team_number}</div>}
+            {link?.document_name && (
+              <a href={link.document_url} target="_blank" rel="noreferrer"
+                className="mt-2 block truncate text-xs font-medium text-slate-600 underline-offset-2 hover:underline">
+                Onshape: {link.document_name} ↗
+              </a>
+            )}
+            <div className={`mt-3 flex items-start gap-2 rounded-lg px-2.5 py-2 text-xs ${isError ? "bg-red-50 text-red-700" : pending ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-700"}`}>
+              <span className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${isError ? "bg-red-500" : pending ? "animate-pulse bg-amber-500" : "bg-emerald-500"}`} />
+              <span className="break-words">{isError ? `Error: ${link?.last_error?.slice(0, 160)}` : status}</span>
+            </div>
+            {isOwner && (
+              <div className="mt-3 space-y-2">
+                <div className="flex items-center justify-between rounded-lg border border-dashed border-slate-300 px-2.5 py-1.5 text-xs" title="Teammates join with this code">
+                  <span className="text-slate-500">Invite code</span>
+                  <code className="font-semibold text-slate-900">{team.invite_code}</code>
+                </div>
+                <button className="btn w-full" onClick={() => setShowSettings(true)}>Onshape settings</button>
+              </div>
+            )}
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <section className="border-b border-slate-200 p-4">
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Members · {members.length}</h2>
+              <ul className="space-y-2">
+                {members.map((m) => (
+                  <li key={m.user_id} className="flex items-center gap-2 text-sm">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-800 text-[11px] font-bold text-white">
+                      {initialsOf(m.display_name) || "?"}
+                    </span>
+                    <span className="truncate">{m.display_name}{m.user_id === session.user.id && <span className="text-slate-400"> (you)</span>}</span>
+                    {m.role === "owner" && <span className="chip ml-auto py-0 text-[10px]">Owner</span>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <section className="p-4">
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Recently edited in Onshape</h2>
+              {link?.recent_edits && link.recent_edits.length > 0 ? (
+                <ul className="space-y-2.5">
+                  {link.recent_edits.slice(0, 10).map((e, i) => (
+                    <li key={i} className="text-sm">
+                      <div className="flex items-baseline gap-2">
+                        <span className="truncate font-medium">{e.user}</span>
+                        <span className="ml-auto shrink-0 text-xs text-slate-400">{timeAgo(e.at)}</span>
+                      </div>
+                      {e.what && <div className="truncate text-xs text-slate-500" title={e.what}>{e.what}</div>}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-slate-400">Shown after the next update from Onshape.</p>
+              )}
+            </section>
+          </div>
+        </aside>
+
+        {/* Orta: robot */}
         <section className="card flex min-h-[50vh] flex-1 flex-col overflow-hidden">
           {latestFailed && !pending && (
-            <div className="border-b border-red-100 bg-red-50 px-4 py-1.5 text-xs text-red-700">Son güncelleme başarısız: {latestFailed.error}</div>
+            <div className="border-b border-red-100 bg-red-50 px-4 py-1.5 text-xs text-red-700">Last update failed: {latestFailed.error}</div>
           )}
           <div className="relative min-h-0 flex-1">
             {modelStatus && (
-              <div className="absolute left-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full bg-white/90 px-4 py-1.5 text-sm font-medium text-slate-700 shadow-lg ring-1 ring-slate-200 backdrop-blur">
-                <span className="h-3 w-3 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+              <div className="absolute left-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full bg-white/95 px-4 py-1.5 text-sm font-medium text-slate-700 shadow-lg ring-1 ring-slate-200">
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-800 border-t-transparent" />
                 {modelStatus}
               </div>
             )}
+            <div className="absolute right-3 top-3 z-10 flex items-center gap-2">
+              {syncMsg && <span className="rounded-md bg-white/95 px-2 py-1 text-xs text-slate-600 shadow">{syncMsg}</span>}
+              <label className="flex items-center gap-1 rounded-lg bg-white/95 px-2 py-1.5 text-xs text-slate-600 shadow-sm ring-1 ring-slate-200">
+                <input type="checkbox" checked={zUp} onChange={(e) => setZUp(e.target.checked)} /> Z up
+              </label>
+              {link && <button className="btn shadow-sm" onClick={manualSync} disabled={!!pending}>Update now</button>}
+            </div>
             <ModelViewer
               url={shownSnap ? modelUrl : null}
               pins={pinnedRoots}
@@ -286,7 +346,9 @@ export function Workspace() {
             onFollowLatest={() => setFollowLatest(true)}
           />
         </section>
-        <aside className="card flex h-[50vh] w-full flex-col overflow-hidden lg:h-auto lg:w-96">
+
+        {/* Sağ: notlar */}
+        <aside className="card flex h-[60vh] w-full shrink-0 flex-col overflow-hidden xl:h-auto xl:w-80">
           <NotesPanel
             teamId={team.id}
             userId={session.user.id}

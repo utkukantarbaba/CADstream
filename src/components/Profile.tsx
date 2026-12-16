@@ -41,22 +41,22 @@ export function Profile() {
     const { error } = await sb.auth.updateUser({ data: { display_name: name.trim() } });
     if (error) return setNameMsg(error.message);
     await sb.rpc("update_my_display_name", { p_name: name.trim() });
-    setNameMsg("Kaydedildi.");
+    setNameMsg("Saved.");
   }
 
   async function savePw(e: React.FormEvent) {
     e.preventDefault();
     setPwMsg(null);
-    if (pw !== pw2) return setPwMsg("Şifreler aynı değil.");
+    if (pw !== pw2) return setPwMsg("Passwords do not match.");
     const { error } = await supabase().auth.updateUser({ password: pw });
     if (error) return setPwMsg(error.message);
     setPw("");
     setPw2("");
-    setPwMsg("Şifre değiştirildi.");
+    setPwMsg("Password changed.");
   }
 
   async function leave(teamId: string) {
-    if (!window.confirm("Bu projeden ayrılmak istediğine emin misin?")) return;
+    if (!window.confirm("Are you sure you want to leave this project?")) return;
     await supabase().from("team_members").delete().eq("team_id", teamId).eq("user_id", session!.user.id);
     setMemberships((m) => m?.filter((x) => x.teams?.id !== teamId) ?? null);
   }
@@ -76,50 +76,50 @@ export function Profile() {
         </div>
 
         <form onSubmit={saveName} className="card space-y-3 p-5">
-          <h2 className="font-semibold">Profil</h2>
+          <h2 className="font-semibold">Profile</h2>
           <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-700">Görünen ad</span>
+            <span className="font-medium text-slate-700">Display name</span>
             <input className="input" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={60} />
           </label>
           <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-700">E-posta</span>
+            <span className="font-medium text-slate-700">Email</span>
             <input className="input bg-slate-50 text-slate-500" value={session.user.email ?? ""} disabled />
           </label>
           <div className="flex items-center gap-3">
-            <button className="btn-primary">Kaydet</button>
+            <button className="btn-primary">Save</button>
             {nameMsg && <span className="text-sm text-slate-500">{nameMsg}</span>}
           </div>
         </form>
 
         <form onSubmit={savePw} className="card space-y-3 p-5">
-          <h2 className="font-semibold">Şifre</h2>
+          <h2 className="font-semibold">Password</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <input className="input" type="password" placeholder="Yeni şifre" value={pw}
+            <input className="input" type="password" placeholder="New password" value={pw}
               onChange={(e) => setPw(e.target.value)} required minLength={6} autoComplete="new-password" />
-            <input className="input" type="password" placeholder="Yeni şifre (tekrar)" value={pw2}
+            <input className="input" type="password" placeholder="Repeat new password" value={pw2}
               onChange={(e) => setPw2(e.target.value)} required minLength={6} autoComplete="new-password" />
           </div>
           <div className="flex items-center gap-3">
-            <button className="btn-primary">Şifreyi değiştir</button>
+            <button className="btn-primary">Change password</button>
             {pwMsg && <span className="text-sm text-slate-500">{pwMsg}</span>}
           </div>
         </form>
 
         <section className="card p-5">
-          <h2 className="mb-3 font-semibold">Projelerim</h2>
+          <h2 className="mb-3 font-semibold">My projects</h2>
           {memberships === null ? (
-            <p className="text-sm text-slate-400">Yükleniyor…</p>
+            <p className="text-sm text-slate-400">Loading…</p>
           ) : memberships.length === 0 ? (
-            <p className="text-sm text-slate-400">Henüz bir projede değilsin.</p>
+            <p className="text-sm text-slate-400">You are not in any project yet.</p>
           ) : (
             <ul className="divide-y divide-slate-100">
               {memberships.map((m) => m.teams && (
                 <li key={m.teams.id} className="flex items-center gap-3 py-2.5 text-sm">
                   <Link href={`/t/${m.teams.slug}`} className="font-medium hover:underline">{m.teams.name}</Link>
-                  <span className="chip">{m.role === "owner" ? "Sahip" : "Üye"}</span>
+                  <span className="chip">{m.role === "owner" ? "Owner" : "Member"}</span>
                   {m.role !== "owner" && (
                     <button className="ml-auto text-xs text-red-600 hover:underline" onClick={() => leave(m.teams!.id)}>
-                      Projeden ayrıl
+                      Leave project
                     </button>
                   )}
                 </li>

@@ -21,16 +21,16 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[teamId]/
     await requireMember(req, teamId);
     const { mode } = (await req.json().catch(() => ({}))) as { mode?: string };
     const link = await loadLink(teamId);
-    if (!link) throw new HttpError(400, "Önce Onshape bağlantısı kurulmalı");
+    if (!link) throw new HttpError(400, "Connect Onshape first");
 
     if (mode === "manual") {
       const since = minutesSince(link.last_export_at);
       if (since < MANUAL_SYNC_MIN_MINUTES) {
         const wait = Math.ceil(MANUAL_SYNC_MIN_MINUTES - since);
-        throw new HttpError(429, `Az önce güncellendi. ${wait} dk sonra tekrar dene.`);
+        throw new HttpError(429, `Updated just now. Try again in ${wait} min.`);
       }
       // Onshape'in dışa aktarım isteği 30 sn'yi bulabiliyor; yanıtı bekletmeden arka planda başlat
-      after(() => startExport(teamId, "manual", "Elle güncelleme").catch((e) => console.error(e)));
+      after(() => startExport(teamId, "manual", "Manual update").catch((e) => console.error(e)));
       return Response.json({ started: true });
     }
     if (!isAutoSyncDue(link)) return Response.json({ started: false });

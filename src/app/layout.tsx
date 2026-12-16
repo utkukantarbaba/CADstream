@@ -7,12 +7,12 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: "CADstream",
-  description: "FRC takımları için Onshape robot assembly'sinin canlı 3D görüntüsü ve takım notları",
+  description: "Live 3D view of your FRC robot's Onshape assembly, with team notes",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="tr">
+    <html lang="en">
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>{children}</body>
     </html>
   );

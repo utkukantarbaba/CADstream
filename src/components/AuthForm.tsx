@@ -28,29 +28,29 @@ export function AuthForm({ initialMode = "signin" }: { initialMode?: "signin" | 
     setBusy(false);
     if (error) return setMsg(error.message);
     if (mode === "signup" && !data.session) {
-      return setMsg("Kayıt tamam. E-postana gelen bağlantıyla hesabını doğrula, sonra giriş yap.");
+      return setMsg("Almost done. Confirm your account with the link we emailed you, then sign in.");
     }
-    router.replace("/");
+    router.replace("/projects");
   }
 
   return (
     <form onSubmit={submit} className="card w-full max-w-sm space-y-3 p-6">
-      <h2 className="text-xl font-bold tracking-tight">{mode === "signin" ? "Giriş yap" : "Hesap oluştur"}</h2>
+      <h2 className="text-xl font-bold tracking-tight">{mode === "signin" ? "Sign in" : "Create account"}</h2>
       {mode === "signup" && (
-        <input className="input" placeholder="Adın (takımda görünecek)" value={name}
+        <input className="input" placeholder="Your name (shown to your team)" value={name}
           onChange={(e) => setName(e.target.value)} required minLength={2} />
       )}
-      <input className="input" type="email" placeholder="E-posta" value={email}
+      <input className="input" type="email" placeholder="Email" value={email}
         onChange={(e) => setEmail(e.target.value)} required />
-      <input className="input" type="password" placeholder="Şifre (en az 6 karakter)" value={password}
+      <input className="input" type="password" placeholder="Password (at least 6 characters)" value={password}
         onChange={(e) => setPassword(e.target.value)} required minLength={6} />
       <button className="btn-primary w-full" disabled={busy}>
-        {busy ? "Bekle…" : mode === "signin" ? "Giriş yap" : "Kayıt ol"}
+        {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Sign up"}
       </button>
       {msg && <p className="text-sm text-amber-600">{msg}</p>}
       <button type="button" className="text-sm text-slate-500 underline"
         onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>
-        {mode === "signin" ? "Hesabın yok mu? Kayıt ol" : "Zaten hesabın var mı? Giriş yap"}
+        {mode === "signin" ? "No account yet? Sign up" : "Already have an account? Sign in"}
       </button>
     </form>
   );

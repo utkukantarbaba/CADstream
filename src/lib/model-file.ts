@@ -38,7 +38,7 @@ function resolveDoc(gltf: Gltf, files: Record<string, Uint8Array>, dir: string):
     const name = decodeURIComponent(uri);
     const hit =
       files[dir + name] ?? files[name] ?? Object.entries(files).find(([k]) => k.endsWith("/" + name))?.[1];
-    if (!hit) throw new Error(`Paket içinde ${uri} bulunamadı`);
+    if (!hit) throw new Error(`${uri} not found in package`);
     return hit;
   };
   const buffers = (gltf.buffers ?? []).map((b: { uri?: string }) =>
@@ -66,7 +66,7 @@ function parseGlb(b: Uint8Array): Doc {
     if (type === 0x004e4942) bin = chunk;
     offset += 8 + len;
   }
-  if (!gltf) throw new Error("GLB içinde JSON yok");
+  if (!gltf) throw new Error("GLB has no JSON chunk");
   const buffers = (gltf.buffers ?? []).map((buf: { uri?: string }, i: number) =>
     i === 0 && !buf.uri ? bin : decodeDataUri(buf.uri ?? "data:,"),
   );
@@ -147,13 +147,13 @@ export function normalizeModelFile(input: Uint8Array): ModelFile {
       }),
       ...glbNames.map((n) => parseGlb(files[n])),
     ];
-    if (docs.length === 0) throw new Error(`ZIP içinde glTF yok (${names.slice(0, 5).join(", ")})`);
+    if (docs.length === 0) throw new Error(`No glTF in ZIP (${names.slice(0, 5).join(", ")})`);
   } else {
     const head = Array.from(bytes.slice(0, 8))
       .map((x) => x.toString(16).padStart(2, "0"))
       .join(" ");
     const text = new TextDecoder().decode(bytes.slice(0, 120)).replace(/[^\x20-\x7e]/g, ".");
-    throw new Error(`Beklenmeyen dosya biçimi (ilk baytlar: ${head} | ${text})`);
+    throw new Error(`Unexpected file format (first bytes: ${head} | ${text})`);
   }
 
   const merged = mergeDocs(docs);

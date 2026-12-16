@@ -37,7 +37,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[teamId]/
     if (!target) {
       throw new HttpError(
         400,
-        "Onshape adresi tanınmadı. Assembly sekmesi açıkken adres çubuğundaki bağlantıyı yapıştır (…/documents/…/w/…/e/…).",
+        "Onshape URL not recognized. Open the assembly tab and paste the link from the address bar (…/documents/…/w/…/e/…).",
       );
     }
     const db = supabaseAdmin();
@@ -53,7 +53,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[teamId]/
       keys = { accessKey: body.accessKey.trim(), secretKey: body.secretKey.trim() };
     } else {
       keys = await loadKeys(teamId).catch(() => {
-        throw new HttpError(400, "Onshape API anahtarlarını gir");
+        throw new HttpError(400, "Enter your Onshape API keys");
       });
     }
     const counter = callCounter(teamId);
@@ -72,16 +72,16 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[teamId]/
         { onCall: counter.onCall },
       );
       const el = elements.find((e) => e.id === target.elementId);
-      if (!el) throw new HttpError(400, "Bu sekme dokümanda bulunamadı");
+      if (!el) throw new HttpError(400, "This tab was not found in the document");
       if (el.elementType !== "ASSEMBLY") {
-        throw new HttpError(400, `Seçilen sekme bir assembly değil (${el.elementType}). Assembly sekmesini aç.`);
+        throw new HttpError(400, `The selected tab is not an assembly (${el.elementType}). Open the assembly tab.`);
       }
       docName = `${doc.name} / ${el.name}`;
     } catch (e) {
       if (e instanceof HttpError) throw e;
       const status = (e as { status?: number }).status;
       if (status === 401 || status === 403) {
-        throw new HttpError(400, "Onshape anahtarları kabul edilmedi ya da dokümana erişim yok");
+        throw new HttpError(400, "Onshape keys were rejected or have no access to the document");
       }
       throw e;
     }
@@ -120,7 +120,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[teamId]/
     let webhookWarning: string | null = null;
     if (!base.startsWith("https://") || base.includes("localhost")) {
       webhookWarning =
-        "Site herkese açık bir HTTPS adresinde olmadığı için canlı bildirim kurulamadı. Vercel'e yükleyince bağlantıyı tekrar kaydet.";
+        "Live notifications could not be set up because the site is not on a public HTTPS address. Save the connection again after deploying.";
     } else {
       try {
         const hook = await onshapeJson<{ id: string }>(keys, "POST", "/webhooks", {
@@ -142,7 +142,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[teamId]/
 
     // 4) İlk görüntüyü çek
     after(() =>
-      startExport(teamId, "initial", "İlk bağlantı").catch((e) => console.error("İlk çekim", e)),
+      startExport(teamId, "initial", "First connection").catch((e) => console.error("İlk çekim", e)),
     );
     return Response.json({ ok: true, documentName: docName, webhookWarning });
   } catch (e) {

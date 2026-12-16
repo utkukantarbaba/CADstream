@@ -220,3 +220,6 @@ returns void language sql security definer set search_path = public as $$
 $$;
 revoke execute on function public.update_my_display_name(text) from public, anon;
 grant execute on function public.update_my_display_name(text) to authenticated;
+
+-- Onshape belge geçmişinden son düzenlemeler (kim, ne zaman, ne)
+alter table public.onshape_links add column if not exists recent_edits jsonb;

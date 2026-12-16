@@ -3,6 +3,8 @@ import { onshapeFetch, onshapeJson, type OnshapeKeys } from "@/lib/onshape/clien
 import { normalizeModelFile, type ModelFile } from "@/lib/model-file";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
+export type RecentEdit = { user: string; at: string; what: string };
+
 export type SnapshotTrigger = "initial" | "change" | "version" | "manual";
 
 /** Otomatik çekimler arasındaki en kısa süre (dakika). Yıllık API kotasını korur. */
@@ -32,7 +34,7 @@ export async function loadKeys(teamId: string): Promise<OnshapeKeys> {
     .select("access_key_enc, secret_key_enc")
     .eq("team_id", teamId)
     .single();
-  if (error || !data) throw new Error("Onshape anahtarları bulunamadı");
+  if (error || !data) throw new Error("Onshape keys not found");
   return { accessKey: decrypt(data.access_key_enc), secretKey: decrypt(data.secret_key_enc) };
 }
 
@@ -94,14 +96,14 @@ export async function startExport(
     return null;
   }
   const link = await loadLink(teamId);
-  if (!link) throw new Error("Takımın Onshape bağlantısı yok");
+  if (!link) throw new Error("This project has no Onshape connection");
   const keys = await loadKeys(teamId);
   const counter = callCounter(teamId);
 
   // Yarıda kalmış (Onshape'e hiç ulaşamamış) eski çekimleri kapat
   await db
     .from("snapshots")
-    .update({ status: "failed", error: "Dışa aktarım başlatılamadı (zaman aşımı)" })
+    .update({ status: "failed", error: "Export could not be started (timed out)" })
     .eq("team_id", teamId)
     .eq("status", "pending")
     .is("translation_id", null)
@@ -112,7 +114,7 @@ export async function startExport(
     .insert({ team_id: teamId, trigger, label: label ?? null })
     .select("id")
     .single();
-  if (error || !snap) throw error ?? new Error("Snapshot oluşturulamadı");
+  if (error || !snap) throw error ?? new Error("Could not create snapshot");
 
   try {
     // Onshape API şemasına göre (assemblies export/gltf): grouping=true tüm assembly'yi
@@ -146,10 +148,28 @@ export async function startExport(
       })
       .eq("id", snap.id);
     if (upErr) console.error("snapshot translation_id kaydedilemedi", upErr);
-    if (!tid) console.error("Onshape çeviri yanıtında id yok", res);
+    if (!tid) console.error("Onshape translation response has no id", res);
+    // Çizimi en son kimlerin düzenlediği (1 API çağrısı; hata olursa önemsiz)
+    let recentEdits: RecentEdit[] | undefined;
+    try {
+      const hist = await onshapeJson<{ username?: string; date?: string; description?: string }[]>(
+        keys,
+        "GET",
+        `/documents/d/${link.document_id}/w/${link.workspace_id}/documenthistory`,
+        { onCall: counter.onCall },
+      );
+      recentEdits = hist
+        .filter((h) => h.username && h.date)
+        .sort((x, y) => Date.parse(y.date!) - Date.parse(x.date!))
+        .slice(0, 20)
+        .map((h) => ({ user: h.username!, at: h.date!, what: (h.description ?? "").slice(0, 120) }));
+    } catch (e) {
+      console.error("documenthistory", e);
+    }
     await db
       .from("onshape_links")
       .update({
+        ...(recentEdits ? { recent_edits: recentEdits } : {}),
         has_pending_changes: false,
         last_export_at: new Date().toISOString(),
         status: "exporting",
@@ -265,10 +285,10 @@ export async function completeTranslation(
       onCall: counter.onCall,
     });
     if (tr.requestState === "ACTIVE") return "pending";
-    if (tr.requestState === "FAILED") return await fail(tr.failureReason ?? "Onshape dışa aktarımı başarısız");
+    if (tr.requestState === "FAILED") return await fail(tr.failureReason ?? "Onshape export failed");
 
     const fileId = tr.resultExternalDataIds?.[0];
-    if (!fileId) return await fail("Onshape sonuç dosyası döndürmedi");
+    if (!fileId) return await fail("Onshape returned no result file");
     const fileRes = await onshapeFetch(
       keys,
       "GET",
@@ -285,7 +305,7 @@ export async function completeTranslation(
     if (fmt.bytes.length > MAX_STORAGE_BYTES) {
       const mb = (fmt.bytes.length / 1e6).toFixed(1);
       return await fail(
-        `Model sıkıştırıldıktan sonra bile ${mb} MB, depolama sınırı 50 MB. ONSHAPE_MESH_RESOLUTION=COARSE deneyin.`,
+        `Model is ${mb} MB even after compression; the storage limit is 50 MB. Try ONSHAPE_MESH_RESOLUTION=COARSE.`,
       );
     }
     const bytes = fmt.bytes;
@@ -294,7 +314,7 @@ export async function completeTranslation(
     const up = await db.storage
       .from("models")
       .upload(path, bytes, { contentType: fmt.mime, upsert: true });
-    if (up.error) return await fail(`Depolama hatası: ${up.error.message}`);
+    if (up.error) return await fail(`Storage error: ${up.error.message}`);
 
     await db
       .from("snapshots")
@@ -309,7 +329,7 @@ export async function completeTranslation(
     if (self) {
       await db
         .from("snapshots")
-        .update({ status: "failed", error: "Yerini daha yeni bir görüntü aldı" })
+        .update({ status: "failed", error: "Replaced by a newer snapshot" })
         .eq("team_id", snap.team_id)
         .eq("status", "pending")
         .lt("created_at", self.created_at);

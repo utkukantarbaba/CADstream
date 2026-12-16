@@ -21,7 +21,7 @@ export function OnshapeSettings({
         method: "POST",
         body: JSON.stringify({ url, accessKey: accessKey || undefined, secretKey: secretKey || undefined }),
       });
-      setMsg(r.webhookWarning ?? `Bağlandı: ${r.documentName}. İlk görüntü birkaç dakika içinde gelecek.`);
+      setMsg(r.webhookWarning ?? `Connected: ${r.documentName}. The first snapshot will arrive in a few minutes.`);
       setAccessKey("");
       setSecretKey("");
     } catch (err) {
@@ -32,7 +32,7 @@ export function OnshapeSettings({
   }
 
   async function disconnect() {
-    if (!window.confirm("Onshape bağlantısı kaldırılsın mı? Eski görüntüler ve notlar kalır.")) return;
+    if (!window.confirm("Remove the Onshape connection? Old snapshots and notes are kept.")) return;
     setBusy(true);
     try {
       await apiFetch(`/api/teams/${team.id}/onshape`, { method: "DELETE" });
@@ -47,32 +47,31 @@ export function OnshapeSettings({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm" onClick={onClose}>
       <form onSubmit={save} onClick={(e) => e.stopPropagation()} className="card w-full max-w-lg space-y-3 p-6">
-        <h2 className="text-lg font-semibold">Onshape bağlantısı</h2>
+        <h2 className="text-lg font-semibold">Onshape connection</h2>
         <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-500">
-          <li>Onshape&apos;te robotun <b>assembly</b> sekmesini aç ve adres çubuğundaki bağlantıyı kopyala.</li>
+          <li>In Onshape, open your robot&apos;s <b>assembly</b> tab and copy the link from the address bar.</li>
           <li>
-            Onshape&apos;te sağ üstten <b>My account → Developer → API keys</b> bölümünde anahtar oluştur
-            (Read ve Write izinleri yeterli). Gizli anahtarı bir kez gösterir, hemen kopyala.
+            In Onshape, create a key under <b>My account → Developer → API keys</b>
+            (Read and Write permissions are enough). The secret key is shown only once, so copy it right away.
           </li>
         </ol>
         <input className="input" placeholder="https://cad.onshape.com/documents/…/w/…/e/…" value={url}
           onChange={(e) => setUrl(e.target.value)} required />
-        <input className="input font-mono" placeholder={link ? "Access key (değiştirmeyeceksen boş bırak)" : "Access key"}
+        <input className="input font-mono" placeholder={link ? "Access key (leave empty to keep)" : "Access key"}
           value={accessKey} onChange={(e) => setAccessKey(e.target.value)} required={!link} autoComplete="off" />
         <input className="input font-mono" type="password"
-          placeholder={link ? "Secret key (değiştirmeyeceksen boş bırak)" : "Secret key"}
+          placeholder={link ? "Secret key (leave empty to keep)" : "Secret key"}
           value={secretKey} onChange={(e) => setSecretKey(e.target.value)} required={!link} autoComplete="off" />
         <p className="text-xs text-slate-400">
-          Anahtarlar sunucuda şifrelenerek saklanır, takım üyeleri göremez. Ücretsiz Onshape hesabında yılda
-          2.500 API çağrısı hakkı var; site bunu korumak için en fazla {process.env.NEXT_PUBLIC_AUTO_SYNC_MIN_MINUTES ?? 10} dakikada
-          bir otomatik günceller.
-          {link && ` Şu ana kadar kullanılan: ${link.api_calls_used} çağrı.`}
+          Keys are stored encrypted on the server and are never shown to members. A free Onshape account gets
+          2,500 API calls per year; to protect that, the site auto-updates at most once every {process.env.NEXT_PUBLIC_AUTO_SYNC_MIN_MINUTES ?? 10} minutes.
+          {link && ` Used so far: ${link.api_calls_used} calls.`}
         </p>
         {msg && <p className="text-sm text-amber-600">{msg}</p>}
         <div className="flex gap-2">
-          <button className="btn-primary" disabled={busy}>{busy ? "Kaydediliyor…" : "Kaydet ve bağlan"}</button>
-          {link && <button type="button" className="btn text-red-600" onClick={disconnect} disabled={busy}>Bağlantıyı kaldır</button>}
-          <button type="button" className="btn ml-auto" onClick={onClose}>Kapat</button>
+          <button className="btn-primary" disabled={busy}>{busy ? "Saving…" : "Save and connect"}</button>
+          {link && <button type="button" className="btn text-red-600" onClick={disconnect} disabled={busy}>Disconnect</button>}
+          <button type="button" className="btn ml-auto" onClick={onClose}>Close</button>
         </div>
       </form>
     </div>

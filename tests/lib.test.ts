@@ -121,7 +121,7 @@ describe("normalizeModelFile", () => {
   });
 
   it("tanımadığı içerikte ilk baytları söyler", () => {
-    expect(() => normalizeModelFile(enc("hello world"))).toThrow(/ilk baytlar: 68 65/);
+    expect(() => normalizeModelFile(enc("hello world"))).toThrow(/first bytes: 68 65/);
   });
 });
 

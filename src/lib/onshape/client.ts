@@ -76,7 +76,7 @@ export async function onshapeFetch(
     }
     return res;
   }
-  throw new OnshapeError("Çok fazla yönlendirme", 508);
+  throw new OnshapeError("Too many redirects", 508);
 }
 
 export async function onshapeJson<T>(

@@ -132,11 +132,11 @@ export default function ModelViewer(props: Props) {
   const groupRef = useRef<Group>(null);
   return (
     <div
-      className={`relative h-full w-full bg-[radial-gradient(ellipse_at_top,#ffffff_0%,#eef2f7_45%,#d9e0ea_100%)] ${props.pinMode ? "cursor-crosshair" : ""}`}
+      className={`relative h-full w-full bg-[radial-gradient(ellipse_at_top,#f3f5f8_0%,#cdd4de_55%,#9ba6b6_100%)] ${props.pinMode ? "cursor-crosshair" : ""}`}
     >
       {!props.url && (
         <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-slate-500">
-          Henüz model yok. Takım sahibi Onshape bağlantısını kurduğunda robot burada görünecek.
+          No model yet. The robot will appear here once the owner connects Onshape.
         </div>
       )}
       <Canvas
@@ -166,12 +166,12 @@ export default function ModelViewer(props: Props) {
             </Bounds>
           </Suspense>
         )}
-        <gridHelper args={[10, 50, "#b6c2d3", "#d5dce6"]} />
+        <gridHelper args={[10, 50, "#8a96a8", "#b3bcc9"]} />
         <OrbitControls makeDefault />
       </Canvas>
       {props.pinMode && (
         <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-blue-600 px-4 py-1.5 text-sm font-medium text-white shadow-lg">
-          Notu iğnelemek için modelde bir noktaya tıkla
+          Click a point on the model to pin your note
         </div>
       )}
     </div>

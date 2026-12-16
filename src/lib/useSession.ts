@@ -17,5 +17,5 @@ export function useSession() {
 
 export function displayNameOf(session: Session) {
   const meta = session.user.user_metadata as { display_name?: string };
-  return meta.display_name || session.user.email?.split("@")[0] || "Üye";
+  return meta.display_name || session.user.email?.split("@")[0] || "Member";
 }
