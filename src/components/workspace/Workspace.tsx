@@ -40,6 +40,7 @@ export function Workspace() {
   const [selectedSnapId, setSelectedSnapId] = useState<string | null>(null);
   const [followLatest, setFollowLatest] = useState(true);
   const [modelUrl, setModelUrl] = useState<string | null>(null);
+  const [modelStatus, setModelStatus] = useState<string | null>(null);
   const urlCache = useRef(new Map<string, string>());
   const lastCheckRef = useRef(0);
 
@@ -115,7 +116,7 @@ export function Workspace() {
   const shownSnapId = followLatest ? (ready.at(-1)?.id ?? null) : selectedSnapId;
   const shownSnap = ready.find((s) => s.id === shownSnapId) ?? null;
 
-  // Seçili görüntünün imzalı indirme adresi
+  // Seçili görüntüyü indir. Sıkıştırılmış (.gz) dosyalar tarayıcıda açılıp yerel bir adrese konur.
   useEffect(() => {
     if (!shownSnap?.storage_path) return;
     const cached = urlCache.current.get(shownSnap.id);
@@ -123,14 +124,31 @@ export function Workspace() {
       setModelUrl(cached);
       return;
     }
-    supabase()
-      .storage.from("models")
-      .createSignedUrl(shownSnap.storage_path, 60 * 60 * 6)
-      .then(({ data, error }) => {
-        if (error || !data) return setError(`Model indirilemedi: ${error?.message}`);
-        urlCache.current.set(shownSnap.id, data.signedUrl);
-        setModelUrl(data.signedUrl);
-      });
+    let cancelled = false;
+    const path = shownSnap.storage_path;
+    const id = shownSnap.id;
+    (async () => {
+      const { data, error } = await supabase().storage.from("models").createSignedUrl(path, 60 * 60 * 6);
+      if (error || !data) throw new Error(error?.message ?? "imzalı adres alınamadı");
+      let url = data.signedUrl;
+      if (path.endsWith(".gz")) {
+        setModelStatus("Model indiriliyor…");
+        const res = await fetch(url);
+        if (!res.ok || !res.body) throw new Error(`indirme ${res.status}`);
+        const blob = await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).blob();
+        url = URL.createObjectURL(new Blob([blob], { type: "model/gltf-binary" }));
+      }
+      urlCache.current.set(id, url);
+      if (!cancelled) {
+        setModelUrl(url);
+        setModelStatus(null);
+      }
+    })().catch((e) => {
+      if (!cancelled) setModelStatus(`Model indirilemedi: ${(e as Error).message}`);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [shownSnap?.id, shownSnap?.storage_path]);
 
   // Bekleyen değişiklikleri otomatik çek + webhook kaçarsa bekleyen çekimi kontrol et
@@ -232,7 +250,12 @@ export function Workspace() {
           {latestFailed && !pending && (
             <div className="bg-red-950 px-4 py-1 text-xs text-red-300">Son güncelleme başarısız: {latestFailed.error}</div>
           )}
-          <div className="min-h-0 flex-1">
+          <div className="relative min-h-0 flex-1">
+            {modelStatus && (
+              <div className="absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded bg-slate-800 px-3 py-1 text-sm text-slate-200">
+                {modelStatus}
+              </div>
+            )}
             <ModelViewer
               url={shownSnap ? modelUrl : null}
               pins={pinnedRoots}

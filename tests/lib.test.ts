@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { decrypt, encrypt } from "../src/lib/crypto";
 import { signHeaders } from "../src/lib/onshape/client";
 import { parseOnshapeUrl } from "../src/lib/onshape/url";
-import { gzipSync, zipSync } from "fflate";
+import { gunzipSync, gzipSync, zipSync } from "fflate";
 import { normalizeModelFile } from "../src/lib/model-file";
 import { isAutoSyncDue, type LinkRow } from "../src/lib/sync";
 
@@ -66,25 +66,60 @@ describe("isAutoSyncDue", () => {
 
 describe("normalizeModelFile", () => {
   const enc = (t: string) => new TextEncoder().encode(t);
-  it("GLB ve glTF tanır", () => {
-    expect(normalizeModelFile(enc("glTF\x02\x00\x00\x00")).ext).toBe("glb");
-    expect(normalizeModelFile(enc('  {"asset":{}}')).ext).toBe("gltf");
-  });
-  it("gzip açar", () => {
-    expect(normalizeModelFile(gzipSync(enc('{"asset":{}}'))).ext).toBe("gltf");
-  });
-  it("ZIP içindeki gltf + bin'i tek dosyaya gömer", () => {
-    const gltf = JSON.stringify({ asset: { version: "2.0" }, buffers: [{ uri: "model.bin", byteLength: 3 }] });
-    const zip = zipSync({ "out/model.gltf": enc(gltf), "out/model.bin": new Uint8Array([1, 2, 3]) });
+  const triangle = (name: string, x: number) => {
+    const pos = new Float32Array([x, 0, 0, x + 1, 0, 0, x, 1, 0]);
+    return {
+      json: {
+        asset: { version: "2.0" },
+        scenes: [{ nodes: [0] }],
+        nodes: [{ name, mesh: 0 }],
+        meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+        accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: "VEC3", min: [x, 0, 0], max: [x + 1, 1, 0] }],
+        bufferViews: [{ buffer: 0, byteLength: 36 }],
+        buffers: [{ uri: name + ".bin", byteLength: 36 }],
+      },
+      bin: new Uint8Array(pos.buffer),
+    };
+  };
+  const toGltf = (bytes: Uint8Array) => {
+    const glb = gunzipSync(bytes);
+    const dv = new DataView(glb.buffer, glb.byteOffset);
+    const jsonLen = dv.getUint32(12, true);
+    return { glb, json: JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + jsonLen))) };
+  };
+
+  it("ZIP'teki birden çok glTF'yi tek sıkıştırılmış GLB'de birleştirir", async () => {
+    const a = triangle("a", 0);
+    const b = triangle("b", 5);
+    const zip = zipSync({
+      "x/a.gltf": enc(JSON.stringify(a.json)), "x/a.bin": a.bin,
+      "x/b.gltf": enc(JSON.stringify(b.json)), "x/b.bin": b.bin,
+    });
     const r = normalizeModelFile(zip);
-    expect(r.ext).toBe("gltf");
-    const parsed = JSON.parse(new TextDecoder().decode(r.bytes));
-    expect(parsed.buffers[0].uri).toBe("data:application/octet-stream;base64,AQID");
+    expect(r.ext).toBe("glb.gz");
+    expect(r.meta.docs).toBe(2);
+    const { glb, json } = toGltf(r.bytes);
+    expect(new TextDecoder().decode(glb.subarray(0, 4))).toBe("glTF");
+    expect(json.buffers).toEqual([{ byteLength: 72 }]);
+    expect(json.bufferViews[1]).toMatchObject({ buffer: 0, byteOffset: 36 });
+    expect(json.scenes[0].nodes).toEqual([0, 1]);
+
+    // three.js ile gerçekten açılabildiğini doğrula
+    const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
+    const ab = glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength);
+    const gltf = await new GLTFLoader().parseAsync(ab, "");
+    const meshes: string[] = [];
+    gltf.scene.traverse((o) => { if ((o as { isMesh?: boolean }).isMesh) meshes.push(o.name); });
+    expect(meshes).toHaveLength(2);
   });
-  it("ZIP içindeki GLB'yi alır", () => {
-    const zip = zipSync({ "a.glb": enc("glTF\x02\x00\x00\x00") });
-    expect(normalizeModelFile(zip).ext).toBe("glb");
+
+  it("gömülü buffer'lı tek glTF'yi de çevirir", () => {
+    const a = triangle("a", 0);
+    a.json.buffers[0].uri = "data:application/octet-stream;base64," + Buffer.from(a.bin).toString("base64");
+    const r = normalizeModelFile(gzipSync(enc(JSON.stringify(a.json))));
+    expect(toGltf(r.bytes).json.nodes).toHaveLength(1);
   });
+
   it("tanımadığı içerikte ilk baytları söyler", () => {
     expect(() => normalizeModelFile(enc("hello world"))).toThrow(/ilk baytlar: 68 65/);
   });

@@ -10,6 +10,8 @@ export const AUTO_SYNC_MIN_MINUTES = Number(process.env.AUTO_SYNC_MIN_MINUTES ??
 /** Elle "Şimdi güncelle" için en kısa aralık (dakika). */
 export const MANUAL_SYNC_MIN_MINUTES = Number(process.env.MANUAL_SYNC_MIN_MINUTES ?? 2);
 const EXPORT_LOCK_SECONDS = 180;
+/** Supabase ücretsiz planında tek dosya sınırı 50 MB. */
+const MAX_STORAGE_BYTES = 49 * 1024 * 1024;
 /** Onshape çeviri kimliği almadan bu kadar bekleyen çekim yarıda kalmış sayılır. */
 export const STALE_PENDING_MS = 3 * 60_000;
 
@@ -210,6 +212,13 @@ export async function completeTranslation(translationId: string): Promise<string
     } catch (e) {
       return await fail(e instanceof Error ? e.message : String(e));
     }
+    await db.from("snapshots").update({ meta: fmt.meta }).eq("id", snap.id);
+    if (fmt.bytes.length > MAX_STORAGE_BYTES) {
+      const mb = (fmt.bytes.length / 1e6).toFixed(1);
+      return await fail(
+        `Model sıkıştırıldıktan sonra bile ${mb} MB, depolama sınırı 50 MB. ONSHAPE_MESH_RESOLUTION=COARSE deneyin.`,
+      );
+    }
     const bytes = fmt.bytes;
 
     const path = `${snap.team_id}/${snap.id}.${fmt.ext}`;
@@ -224,7 +233,6 @@ export async function completeTranslation(translationId: string): Promise<string
         status: "ready",
         storage_path: path,
         ready_at: new Date().toISOString(),
-        meta: fmt.meta ?? null,
       })
       .eq("id", snap.id);
     // Bu çekimden önce başlayıp hâlâ bekleyenler artık gereksiz
