@@ -1,6 +1,13 @@
 import { gunzipSync, unzipSync } from "fflate";
+import { gltfStats, mergeGltfs } from "@/lib/gltf-merge";
 
-export type ModelFile = { bytes: Uint8Array; ext: "glb" | "gltf"; mime: string };
+export type ModelFile = {
+  bytes: Uint8Array;
+  ext: "glb" | "gltf";
+  mime: string;
+  /** Teşhis bilgisi: gelen paketin içeriği */
+  meta?: Record<string, unknown>;
+};
 
 const MIME: Record<string, string> = {
   bin: "application/octet-stream",
@@ -46,7 +53,7 @@ function embedResources(gltfText: string, files: Record<string, Uint8Array>, dir
       item.uri = `data:${MIME[ext] ?? "application/octet-stream"};base64,${toBase64(data)}`;
     }
   }
-  return new TextEncoder().encode(JSON.stringify(gltf));
+  return gltf;
 }
 
 /**
@@ -57,18 +64,36 @@ export function normalizeModelFile(input: Uint8Array): ModelFile {
   let bytes = input;
   if (isGzip(bytes)) bytes = gunzipSync(bytes);
   if (isGlb(bytes)) return { bytes, ext: "glb", mime: "model/gltf-binary" };
-  if (isJson(bytes)) return { bytes, ext: "gltf", mime: "model/gltf+json" };
+  if (isJson(bytes)) {
+    const merged = mergeGltfs([JSON.parse(new TextDecoder().decode(bytes))]);
+    return {
+      bytes: new TextEncoder().encode(JSON.stringify(merged)),
+      ext: "gltf",
+      mime: "model/gltf+json",
+      meta: { stats: gltfStats(merged) },
+    };
+  }
   if (isZip(bytes)) {
     const files = unzipSync(bytes);
     const names = Object.keys(files).filter((n) => !n.startsWith("__MACOSX"));
-    const glb = names.find((n) => n.toLowerCase().endsWith(".glb"));
-    if (glb) return { bytes: files[glb], ext: "glb", mime: "model/gltf-binary" };
-    const gltf = names.find((n) => n.toLowerCase().endsWith(".gltf"));
-    if (gltf) {
-      const dir = gltf.includes("/") ? gltf.slice(0, gltf.lastIndexOf("/") + 1) : "";
-      const text = new TextDecoder().decode(files[gltf]);
-      return { bytes: embedResources(text, files, dir), ext: "gltf", mime: "model/gltf+json" };
+    const listing = names.map((n) => ({ name: n, size: files[n].length }));
+    const gltfNames = names.filter((n) => n.toLowerCase().endsWith(".gltf"));
+    if (gltfNames.length) {
+      // Onshape bazen her parçayı ayrı .gltf olarak verir: hepsini tek sahnede birleştir
+      const docs = gltfNames.map((n) => {
+        const dir = n.includes("/") ? n.slice(0, n.lastIndexOf("/") + 1) : "";
+        return embedResources(new TextDecoder().decode(files[n]), files, dir);
+      });
+      const merged = mergeGltfs(docs);
+      return {
+        bytes: new TextEncoder().encode(JSON.stringify(merged)),
+        ext: "gltf",
+        mime: "model/gltf+json",
+        meta: { zip: listing.slice(0, 50), files: listing.length, merged: gltfNames.length, stats: gltfStats(merged) },
+      };
     }
+    const glb = names.find((n) => n.toLowerCase().endsWith(".glb"));
+    if (glb) return { bytes: files[glb], ext: "glb", mime: "model/gltf-binary", meta: { zip: listing.slice(0, 50) } };
     throw new Error(`ZIP içinde glTF yok (${names.slice(0, 5).join(", ")})`);
   }
   const head = Array.from(bytes.slice(0, 8))

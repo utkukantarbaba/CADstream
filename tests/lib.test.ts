@@ -89,3 +89,28 @@ describe("normalizeModelFile", () => {
     expect(() => normalizeModelFile(enc("hello world"))).toThrow(/ilk baytlar: 68 65/);
   });
 });
+
+describe("mergeGltfs", () => {
+  it("dizinleri kaydırıp tüm kök düğümleri tek sahnede toplar", async () => {
+    const { mergeGltfs } = await import("../src/lib/gltf-merge");
+    const part = (name: string) => ({
+      asset: { version: "2.0" },
+      scenes: [{ nodes: [0] }, { nodes: [1] }],
+      nodes: [{ name, mesh: 0 }, { name: name + "2", mesh: 0, translation: [1, 0, 0] }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1, material: 0 }] }],
+      materials: [{ pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1] } }],
+      accessors: [{ bufferView: 0, count: 3 }, { bufferView: 1, count: 3 }],
+      bufferViews: [{ buffer: 0, byteLength: 36 }, { buffer: 0, byteLength: 6 }],
+      buffers: [{ uri: "data:application/octet-stream;base64,AA==", byteLength: 42 }],
+    });
+    const m = mergeGltfs([part("a"), part("b")]);
+    expect(m.scenes).toHaveLength(1);
+    expect(m.scenes[0].nodes).toEqual([0, 1, 2, 3]);
+    expect(m.nodes[2].mesh).toBe(1);
+    expect(m.meshes[1].primitives[0].attributes.POSITION).toBe(2);
+    expect(m.meshes[1].primitives[0].indices).toBe(3);
+    expect(m.meshes[1].primitives[0].material).toBe(1);
+    expect(m.bufferViews[2].buffer).toBe(1);
+    expect(m.accessors[3].bufferView).toBe(3);
+  });
+});

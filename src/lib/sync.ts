@@ -220,7 +220,12 @@ export async function completeTranslation(translationId: string): Promise<string
 
     await db
       .from("snapshots")
-      .update({ status: "ready", storage_path: path, ready_at: new Date().toISOString() })
+      .update({
+        status: "ready",
+        storage_path: path,
+        ready_at: new Date().toISOString(),
+        meta: fmt.meta ?? null,
+      })
       .eq("id", snap.id);
     // Bu çekimden önce başlayıp hâlâ bekleyenler artık gereksiz
     const { data: self } = await db.from("snapshots").select("created_at").eq("id", snap.id).single();

@@ -74,6 +74,7 @@ create table if not exists public.snapshots (
   created_at timestamptz not null default now(),
   ready_at timestamptz
 );
+alter table public.snapshots add column if not exists meta jsonb; -- teşhis: gelen paketin içeriği
 create index if not exists snapshots_team_idx on public.snapshots(team_id, created_at desc);
 
 -- Notlar / sorular / tavsiyeler --------------------------------------------
