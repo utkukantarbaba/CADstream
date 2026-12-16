@@ -153,7 +153,7 @@ begin
   if base = '' or base is null then base := 'takim'; end if;
   candidate := base;
   while exists (select 1 from teams where slug = candidate) loop
-    candidate := base || '-' || substr(encode(gen_random_bytes(3), 'hex'), 1, 4);
+    candidate := base || '-' || substr(md5(gen_random_uuid()::text), 1, 4);
   end loop;
   insert into teams(name, team_number, slug, created_by)
     values (p_name, p_team_number, candidate, auth.uid()) returning * into t;
