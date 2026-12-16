@@ -38,11 +38,12 @@ Onshape ──(webhook: değişiklik / versiyon / dışa aktarım bitti)──�
 
 ### 2. Vercel
 1. [vercel.com](https://vercel.com) üzerinde bu GitHub reposunu içe aktar (Next.js otomatik tanınır).
-2. **Environment Variables** kısmına `.env.example` dosyasındaki değişkenleri gir:
-   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
-   - `ENCRYPTION_KEY`: uzun rastgele bir metin (örn. `openssl rand -hex 32`). Sonradan değiştirme.
-   - `APP_URL`: sitenin adresi, örn. `https://cadstream.vercel.app`
-3. Deploy et.
+2. Supabase panelinde **Organization → Integrations → Vercel** ile Supabase projesini Vercel
+   projesine bağla. Supabase anahtarlarını (`NEXT_PUBLIC_SUPABASE_URL`, anon/publishable ve
+   service role/secret anahtarı) Vercel'e kendisi yazar ve güncel tutar.
+3. İsteğe bağlı: `ENCRYPTION_KEY` (yoksa service role anahtarından türetilir) ve `APP_URL`
+   (yoksa Vercel'in üretim adresi kullanılır).
+4. `main` dalına her push yeni bir sürüm yayınlar.
 
 ### 3. Onshape
 1. Onshape'te sağ üstten **My account → Developer → API keys** bölümünden bir anahtar oluştur
