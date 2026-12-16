@@ -59,10 +59,11 @@ export function NotesPanel(p: Props) {
             <button type="button" key={k} onClick={() => setKind(k)}
               className="flex-1 rounded-lg border px-2 py-1.5 text-xs font-semibold transition"
               style={{
-                borderColor: kind === k ? KIND_COLOR[k] : "#e2e8f0",
+                borderColor: kind === k ? "#0f172a" : "#e2e8f0",
                 color: kind === k ? "#fff" : "#475569",
-                background: kind === k ? KIND_COLOR[k] : "#fff",
+                background: kind === k ? "#0f172a" : "#fff",
               }}>
+              <span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ background: KIND_COLOR[k] }} />
               {KIND_LABEL[k]}
             </button>
           ))}

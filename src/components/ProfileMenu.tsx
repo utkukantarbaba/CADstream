@@ -1,0 +1,80 @@
+"use client";
+import type { Session } from "@supabase/supabase-js";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { supabase } from "@/lib/supabase/browser";
+import { displayNameOf } from "@/lib/useSession";
+
+export function initialsOf(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toLocaleUpperCase("tr"))
+    .join("");
+}
+
+/** Sağ üstteki profil düğmesi ve açılır menüsü */
+export function ProfileMenu({ session }: { session: Session }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const name = displayNameOf(session);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+
+  async function signOut() {
+    await supabase().auth.signOut();
+    router.replace("/");
+  }
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        onClick={() => setOpen(!open)}
+        className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+        aria-haspopup="menu"
+        aria-expanded={open}
+      >
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">
+          {initialsOf(name) || "?"}
+        </span>
+        <span className="hidden max-w-32 truncate sm:inline">{name}</span>
+        <span className="text-slate-400">▾</span>
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-sm shadow-xl"
+        >
+          <div className="border-b border-slate-100 px-4 py-3">
+            <div className="truncate font-semibold text-slate-900">{name}</div>
+            <div className="truncate text-xs text-slate-500">{session.user.email}</div>
+          </div>
+          <Link href="/" className="block px-4 py-2 text-slate-700 hover:bg-slate-50" onClick={() => setOpen(false)}>
+            Projelerim
+          </Link>
+          <Link href="/profile" className="block px-4 py-2 text-slate-700 hover:bg-slate-50" onClick={() => setOpen(false)}>
+            Profil ve ayarlar
+          </Link>
+          <button onClick={signOut} className="block w-full border-t border-slate-100 px-4 py-2 text-left text-red-600 hover:bg-red-50">
+            Çıkış yap
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -212,3 +212,11 @@ insert into storage.buckets (id, name, public) values ('models', 'models', false
 drop policy if exists "members read models" on storage.objects;
 create policy "members read models" on storage.objects for select
   using (bucket_id = 'models' and public.is_team_member(((storage.foldername(name))[1])::uuid));
+
+-- Kullanıcı adını değiştirince tüm projelerdeki üye adını da güncelle
+create or replace function public.update_my_display_name(p_name text)
+returns void language sql security definer set search_path = public as $$
+  update team_members set display_name = left(trim(p_name), 60) where user_id = auth.uid();
+$$;
+revoke execute on function public.update_my_display_name(text) from public, anon;
+grant execute on function public.update_my_display_name(text) to authenticated;

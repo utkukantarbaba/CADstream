@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, supabase } from "@/lib/supabase/browser";
 import { timeAgo, type Note, type OnshapeLink, type Snapshot, type Team, type Vec3 } from "@/lib/types";
+import { ProfileMenu } from "@/components/ProfileMenu";
 import { displayNameOf, useSession } from "@/lib/useSession";
 import { NotesPanel } from "./NotesPanel";
 import { OnshapeSettings } from "./OnshapeSettings";
@@ -244,6 +245,7 @@ export function Workspace() {
               <button className="btn" onClick={() => setShowSettings(true)}>Onshape ayarları</button>
             </>
           )}
+          <ProfileMenu session={session} />
         </div>
       </header>
 

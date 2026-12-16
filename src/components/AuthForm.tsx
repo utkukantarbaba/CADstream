@@ -1,9 +1,11 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { supabase } from "@/lib/supabase/browser";
 
-export function AuthForm() {
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+export function AuthForm({ initialMode = "signin" }: { initialMode?: "signin" | "signup" }) {
+  const router = useRouter();
+  const [mode, setMode] = useState<"signin" | "signup">(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -26,8 +28,9 @@ export function AuthForm() {
     setBusy(false);
     if (error) return setMsg(error.message);
     if (mode === "signup" && !data.session) {
-      setMsg("Kayıt tamam. E-postana gelen bağlantıyla hesabını doğrula, sonra giriş yap.");
+      return setMsg("Kayıt tamam. E-postana gelen bağlantıyla hesabını doğrula, sonra giriş yap.");
     }
+    router.replace("/");
   }
 
   return (
