@@ -70,7 +70,7 @@ export function Landing() {
         <section className="mx-auto max-w-6xl px-4 py-16">
           <h2 className="text-center text-2xl font-bold tracking-tight">See it in action</h2>
           <p className="mt-2 text-center text-sm text-slate-500">Screenshots of a real FRC robot in CADstream.</p>
-          <div className="mt-10 grid gap-8 lg:grid-cols-2">
+          <div className="mt-10 grid items-start gap-8 lg:grid-cols-2">
             <figure>
               <Frame>
                 <Image src={SCREENS.model.src} width={SCREENS.model.w} height={SCREENS.model.h}
@@ -80,10 +80,10 @@ export function Landing() {
             </figure>
             <figure>
               <Frame>
-                <Image src={SCREENS.projects.src} width={SCREENS.projects.w} height={SCREENS.projects.h}
-                  alt="The projects page" className="h-auto w-full" />
+                <Image src={SCREENS.panels.src} width={SCREENS.panels.w} height={SCREENS.panels.h}
+                  alt="Project members, recent Onshape edits and team notes" className="h-auto w-full" />
               </Frame>
-              <figcaption className="mt-3 text-sm text-slate-500">Create as many projects as you need, each with its own members and notes.</figcaption>
+              <figcaption className="mt-3 text-sm text-slate-500">Members, who last edited the CAD, and team notes, side by side with the robot.</figcaption>
             </figure>
           </div>
         </section>
