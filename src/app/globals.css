@@ -3,7 +3,10 @@
 :root {
   --background: #f4f4f5;
   --foreground: #18181b;
-  --accent: #d6262d;
+  --accent: #4aff28;
+  --accent-hover: #3ee81e;
+  --accent-ink: #1d9a0a;
+  --accent-fg: #0a0a0a;
 }
 
 @theme inline {
@@ -44,7 +47,7 @@ h3,
     @apply inline-flex items-center justify-center gap-1.5 rounded-full border border-neutral-300 bg-white px-4 py-1.5 text-sm font-semibold text-neutral-800 transition hover:border-neutral-400 hover:bg-neutral-50 active:scale-[0.98] disabled:opacity-50;
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#b81f25] active:scale-[0.98] disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-semibold text-[var(--accent-fg)] shadow-sm transition hover:bg-[var(--accent-hover)] active:scale-[0.98] disabled:opacity-50;
   }
   .btn-ghost-dark {
     @apply inline-flex items-center justify-center gap-1.5 rounded-full border border-white/70 px-5 py-2 text-sm font-semibold text-white transition hover:bg-white/10;

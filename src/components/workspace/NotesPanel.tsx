@@ -131,7 +131,7 @@ function NoteItem({
 
   return (
     <li onClick={onSelect}
-      className={`cursor-pointer rounded-xl border bg-white p-3 text-sm shadow-sm transition hover:shadow-md ${selected ? "border-red-400 ring-4 ring-red-500/10" : "border-neutral-200"} ${note.resolved ? "opacity-60" : ""}`}
+      className={`cursor-pointer rounded-xl border bg-white p-3 text-sm shadow-sm transition hover:shadow-md ${selected ? "border-[var(--accent-ink)] ring-4 ring-[#4aff28]/20" : "border-neutral-200"} ${note.resolved ? "opacity-60" : ""}`}
       style={{ borderLeftWidth: 4, borderLeftColor: KIND_COLOR[note.kind] }}>
       <div className="mb-1 flex items-center gap-2 text-xs">
         {pinNo && (

@@ -106,10 +106,10 @@ export function Landing() {
         </section>
 
         {/* Accent strip */}
-        <section className="bg-[var(--accent)] text-white">
+        <section className="bg-[var(--accent)] text-[var(--accent-fg)]">
           <div className="mx-auto flex max-w-6xl flex-col items-center justify-center gap-4 px-6 py-4 text-center text-sm sm:flex-row">
             <span>Free for student robotics teams. Works with a free Onshape account.</span>
-            <Link href="/login?mode=signup" className="btn-ghost-dark py-1.5">Create your project</Link>
+            <Link href="/login?mode=signup" className="inline-flex items-center rounded-full bg-neutral-950 px-5 py-1.5 text-sm font-semibold text-white transition hover:bg-neutral-800">Create your project</Link>
           </div>
         </section>
 
@@ -134,7 +134,7 @@ export function Landing() {
           <div className="mt-10 grid gap-6 sm:grid-cols-3">
             {STEPS.map((s) => (
               <div key={s.n} className="border-t-2 border-neutral-900 pt-5">
-                <div className="font-display text-3xl font-semibold text-[var(--accent)]">{s.n}</div>
+                <div className="font-display text-3xl font-semibold text-[var(--accent-ink)]">{s.n}</div>
                 <h3 className="mt-3 text-lg font-semibold">{s.title}</h3>
                 <p className="mt-1 text-sm text-neutral-600">{s.body}</p>
               </div>

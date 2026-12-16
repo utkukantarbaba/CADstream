@@ -173,7 +173,7 @@ export default function ModelViewer(props: Props) {
         <OrbitControls makeDefault />
       </Canvas>
       {props.pinMode && (
-        <div className="pointer-events-none absolute left-1/2 top-3 -tranneutral-x-1/2 rounded-full bg-red-600 px-4 py-1.5 text-sm font-medium text-white shadow-lg">
+        <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--accent-fg)] shadow-lg">
           Click a point on the model to pin your note
         </div>
       )}

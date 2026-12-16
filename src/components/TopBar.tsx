@@ -13,7 +13,7 @@ export function TopBar({ children }: { children?: React.ReactNode }) {
         <Link href="/" className="flex items-center gap-2" title="Home">
           <LogoMark />
           <span className="font-display text-lg font-semibold tracking-tight text-neutral-900">
-            CAD<span className="text-[var(--accent)]">stream</span>
+            CAD<span className="text-[var(--accent-ink)]">stream</span>
           </span>
         </Link>
         {children && <div className="ml-2 flex min-w-0 items-center gap-2">{children}</div>}
