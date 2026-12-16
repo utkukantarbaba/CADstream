@@ -66,7 +66,7 @@ export async function POST(req: Request) {
     case "onshape.model.translation.complete":
       if (payload.translationId) {
         const tid = payload.translationId;
-        after(() => completeTranslation(tid).catch((e) => console.error(e)));
+        after(() => completeTranslation(tid, teamId).catch((e) => console.error(e)));
       }
       break;
   }

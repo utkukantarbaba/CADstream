@@ -129,10 +129,11 @@ export async function startExport(
       excludeHiddenEntities: true,
       resolution: (process.env.ONSHAPE_MESH_RESOLUTION ?? "coarse").toLowerCase(),
     };
-    let res: { id: string };
+    type TrReq = { id?: string; translationId?: string; requestId?: string };
+    let res: TrReq;
     try {
       // Onshape arayüzündeki "Export" ile aynı uç nokta
-      res = await onshapeJson<{ id: string }>(
+      res = await onshapeJson<TrReq>(
         keys,
         "POST",
         `/documents/d/${link.document_id}/w/${link.workspace_id}/translate`,
@@ -143,14 +144,23 @@ export async function startExport(
       if (!(e instanceof OnshapeError) || (e.status !== 404 && e.status !== 405)) throw e;
       const { elementId: _unused, ...rest } = body;
       void _unused;
-      res = await onshapeJson<{ id: string }>(
+      res = await onshapeJson<TrReq>(
         keys,
         "POST",
         `/assemblies/d/${link.document_id}/w/${link.workspace_id}/e/${link.element_id}/translations`,
         { body: rest, onCall: counter.onCall },
       );
     }
-    await db.from("snapshots").update({ translation_id: res.id }).eq("id", snap.id);
+    const tid = res.id ?? res.translationId ?? res.requestId ?? null;
+    const { error: upErr } = await db
+      .from("snapshots")
+      .update({
+        translation_id: tid,
+        meta: { translateResponse: JSON.stringify(res).slice(0, 2000) },
+      })
+      .eq("id", snap.id);
+    if (upErr) console.error("snapshot translation_id kaydedilemedi", upErr);
+    if (!tid) console.error("Onshape çeviri yanıtında id yok", res);
     await db
       .from("onshape_links")
       .update({
@@ -174,6 +184,35 @@ export async function startExport(
   }
 }
 
+/**
+ * Kimliksiz kalmış bekleyen çekim için belgenin son çevirilerini listeler (1 API çağrısı)
+ * ve henüz hiçbir çekime ait olmayan en yeni çeviriyi bu çekime bağlar.
+ */
+export async function adoptOrphanTranslation(teamId: string, snapshotId: string): Promise<string | null> {
+  const db = supabaseAdmin();
+  const link = await loadLink(teamId);
+  if (!link) return null;
+  const keys = await loadKeys(teamId);
+  const counter = callCounter(teamId);
+  try {
+    const list = await onshapeJson<{ items?: { id: string }[] }>(
+      keys,
+      "GET",
+      `/translations/d/${link.document_id}?offset=0&limit=5`,
+      { onCall: counter.onCall },
+    );
+    const ids = (list.items ?? []).map((t) => t.id);
+    if (ids.length === 0) return null;
+    const { data: used } = await db.from("snapshots").select("translation_id").in("translation_id", ids);
+    const usedSet = new Set((used ?? []).map((u) => u.translation_id));
+    const tid = ids.find((x) => !usedSet.has(x)) ?? null;
+    if (tid) await db.from("snapshots").update({ translation_id: tid }).eq("id", snapshotId);
+    return tid;
+  } finally {
+    await counter.flush();
+  }
+}
+
 type Translation = {
   id: string;
   requestState: "ACTIVE" | "DONE" | "FAILED";
@@ -186,13 +225,33 @@ type Translation = {
  * Dışa aktarım bittiyse dosyayı indirip Supabase Storage'a koyar (2 API çağrısı).
  * Webhook'tan ya da istemcinin yedek kontrolünden çağrılır.
  */
-export async function completeTranslation(translationId: string): Promise<string> {
+export async function completeTranslation(
+  translationId: string,
+  teamId?: string,
+): Promise<string> {
   const db = supabaseAdmin();
-  const { data: snap } = await db
+  let { data: snap } = await db
     .from("snapshots")
     .select("id, team_id, status")
     .eq("translation_id", translationId)
     .maybeSingle();
+  if (!snap && teamId) {
+    // Çeviri kimliği kaydedilememişse, takımın kimliksiz bekleyen son çekimini sahiplen
+    const { data: orphan } = await db
+      .from("snapshots")
+      .select("id, team_id, status")
+      .eq("team_id", teamId)
+      .eq("status", "pending")
+      .is("translation_id", null)
+      .gt("created_at", new Date(Date.now() - 30 * 60_000).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (orphan) {
+      await db.from("snapshots").update({ translation_id: translationId }).eq("id", orphan.id);
+      snap = orphan;
+    }
+  }
   if (!snap) return "unknown-translation";
   if (snap.status !== "pending") return snap.status;
 

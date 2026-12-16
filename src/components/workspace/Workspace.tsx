@@ -107,9 +107,9 @@ export function Workspace() {
   }, [team]);
 
   const ready = useMemo(() => snapshots.filter((s) => s.status === "ready"), [snapshots]);
-  // Onshape'ten çeviri kimliği alamadan 3 dakikadan uzun bekleyen çekim yarıda kalmıştır, sayma
+  // Onshape'ten çeviri kimliği alamadan 15 dakikadan uzun bekleyen çekim yarıda kalmıştır, sayma
   const pending = snapshots.findLast(
-    (s) => s.status === "pending" && (s.translation_id || now - Date.parse(s.created_at) < 180_000),
+    (s) => s.status === "pending" && (s.translation_id || now - Date.parse(s.created_at) < 900_000),
   );
   const latestFailed = snapshots.length > 0 && snapshots[snapshots.length - 1].status === "failed"
     ? snapshots[snapshots.length - 1] : null;
