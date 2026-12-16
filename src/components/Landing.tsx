@@ -47,7 +47,7 @@ export function Landing() {
           </div>
           <BrowserFrame className="mx-auto mt-14 max-w-5xl">
             <Image src="/screens/workspace.jpg" alt="CADstream proje sayfası: ortada robotun 3D görüntüsü, sağda takım notları"
-              width={1600} height={1038} priority className="h-auto w-full" />
+              width={800} height={518} priority className="h-auto w-full" />
           </BrowserFrame>
         </section>
 
@@ -68,13 +68,13 @@ export function Landing() {
           <div className="mt-10 grid gap-6 lg:grid-cols-2">
             <figure>
               <BrowserFrame>
-                <Image src="/screens/model.jpg" alt="Robot assembly'sinin yakından 3D görüntüsü" width={1200} height={800} className="h-auto w-full" />
+                <Image src="/screens/model.png" alt="Robot assembly'sinin yakından 3D görüntüsü" width={510} height={360} className="h-auto w-full" />
               </BrowserFrame>
               <figcaption className="mt-3 text-sm text-slate-500">Assembly, Onshape&apos;teki yerleşimiyle birebir görünür.</figcaption>
             </figure>
             <figure>
               <BrowserFrame>
-                <Image src="/screens/projects.jpg" alt="Projeler sayfası" width={1200} height={800} className="h-auto w-full" />
+                <Image src="/screens/projects.jpg" alt="Projeler sayfası" width={800} height={518} className="h-auto w-full" />
               </BrowserFrame>
               <figcaption className="mt-3 text-sm text-slate-500">Birden çok proje oluştur, her biri kendi notları ve üyeleriyle.</figcaption>
             </figure>
