@@ -32,7 +32,7 @@ export function AuthForm() {
 
   return (
     <form onSubmit={submit} className="card w-full max-w-sm space-y-3 p-6">
-      <h2 className="text-lg font-semibold">{mode === "signin" ? "Giriş yap" : "Hesap oluştur"}</h2>
+      <h2 className="text-xl font-bold tracking-tight">{mode === "signin" ? "Giriş yap" : "Hesap oluştur"}</h2>
       {mode === "signup" && (
         <input className="input" placeholder="Adın (takımda görünecek)" value={name}
           onChange={(e) => setName(e.target.value)} required minLength={2} />
@@ -44,8 +44,8 @@ export function AuthForm() {
       <button className="btn-primary w-full" disabled={busy}>
         {busy ? "Bekle…" : mode === "signin" ? "Giriş yap" : "Kayıt ol"}
       </button>
-      {msg && <p className="text-sm text-amber-300">{msg}</p>}
-      <button type="button" className="text-sm text-slate-400 underline"
+      {msg && <p className="text-sm text-amber-600">{msg}</p>}
+      <button type="button" className="text-sm text-slate-500 underline"
         onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>
         {mode === "signin" ? "Hesabın yok mu? Kayıt ol" : "Zaten hesabın var mı? Giriş yap"}
       </button>

@@ -1,5 +1,5 @@
 "use client";
-import { Bounds, Html, OrbitControls, useGLTF } from "@react-three/drei";
+import { Bounds, Environment, Html, Lightformer, OrbitControls, useGLTF } from "@react-three/drei";
 import { Canvas, type ThreeEvent } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import {
@@ -61,8 +61,11 @@ function optimize(scene: Object3D): Object3D {
   for (const { material, geoms } of groups.values()) {
     const merged = mergeGeometries(geoms, false);
     if (!merged) continue;
-    const mat = material.clone() as Material & { side: Side };
+    const mat = material.clone() as Material & { side: Side; roughness?: number; metalness?: number };
     mat.side = DoubleSide;
+    // Onshape'teki gibi hafif parlak, metalimsi görünüm
+    if (mat.roughness !== undefined) mat.roughness = 0.45;
+    if (mat.metalness !== undefined) mat.metalness = 0.2;
     out.add(new Mesh(merged, mat));
   }
   return out.children.length ? out : scene;
@@ -128,9 +131,11 @@ function Pins({ pins, selectedNoteId, onSelectNote }: Pick<Props, "pins" | "sele
 export default function ModelViewer(props: Props) {
   const groupRef = useRef<Group>(null);
   return (
-    <div className={`relative h-full w-full ${props.pinMode ? "cursor-crosshair" : ""}`}>
+    <div
+      className={`relative h-full w-full bg-[radial-gradient(ellipse_at_top,#ffffff_0%,#eef2f7_45%,#d9e0ea_100%)] ${props.pinMode ? "cursor-crosshair" : ""}`}
+    >
       {!props.url && (
-        <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-slate-400">
+        <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-slate-500">
           Henüz model yok. Takım sahibi Onshape bağlantısını kurduğunda robot burada görünecek.
         </div>
       )}
@@ -138,12 +143,19 @@ export default function ModelViewer(props: Props) {
         camera={{ position: [1.5, 1.2, 1.5], fov: 45, near: 0.001, far: 1000 }}
         dpr={[1, 1.5]}
         frameloop="demand"
+        gl={{ alpha: true, antialias: true }}
       >
-        <color attach="background" args={["#0b1020"]} />
-        <ambientLight intensity={0.6} />
-        <directionalLight position={[5, 8, 5]} intensity={1.6} />
-        <directionalLight position={[-5, -3, -4]} intensity={0.5} />
-        <hemisphereLight args={["#dbeafe", "#1e293b", 0.5]} />
+        <ambientLight intensity={0.35} />
+        <directionalLight position={[5, 8, 5]} intensity={1.4} />
+        <directionalLight position={[-6, 4, -4]} intensity={0.6} color="#dbeafe" />
+        <hemisphereLight args={["#ffffff", "#94a3b8", 0.6]} />
+        {/* Stüdyo ışığı yansımaları (dışarıdan dosya indirmez) */}
+        <Environment resolution={128}>
+          <Lightformer intensity={2} position={[0, 5, -9]} scale={[10, 10, 1]} />
+          <Lightformer intensity={1.5} position={[-5, 1, -1]} rotation-y={Math.PI / 2} scale={[20, 2, 1]} />
+          <Lightformer intensity={1.5} position={[5, 1, 1]} rotation-y={-Math.PI / 2} scale={[20, 2, 1]} />
+          <Lightformer intensity={1} position={[0, 8, 0]} rotation-x={Math.PI / 2} scale={[10, 10, 1]} />
+        </Environment>
         {props.url && (
           <Suspense fallback={null}>
             <Bounds fit clip observe margin={1.2} key={props.url}>
@@ -154,11 +166,11 @@ export default function ModelViewer(props: Props) {
             </Bounds>
           </Suspense>
         )}
-        <gridHelper args={[10, 50, "#334155", "#1e293b"]} />
+        <gridHelper args={[10, 50, "#b6c2d3", "#d5dce6"]} />
         <OrbitControls makeDefault />
       </Canvas>
       {props.pinMode && (
-        <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded bg-sky-600 px-3 py-1 text-sm">
+        <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-blue-600 px-4 py-1.5 text-sm font-medium text-white shadow-lg">
           Notu iğnelemek için modelde bir noktaya tıkla
         </div>
       )}

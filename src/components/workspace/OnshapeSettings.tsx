@@ -45,10 +45,10 @@ export function OnshapeSettings({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm" onClick={onClose}>
       <form onSubmit={save} onClick={(e) => e.stopPropagation()} className="card w-full max-w-lg space-y-3 p-6">
         <h2 className="text-lg font-semibold">Onshape bağlantısı</h2>
-        <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-400">
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-500">
           <li>Onshape&apos;te robotun <b>assembly</b> sekmesini aç ve adres çubuğundaki bağlantıyı kopyala.</li>
           <li>
             Onshape&apos;te sağ üstten <b>My account → Developer → API keys</b> bölümünde anahtar oluştur
@@ -62,16 +62,16 @@ export function OnshapeSettings({
         <input className="input font-mono" type="password"
           placeholder={link ? "Secret key (değiştirmeyeceksen boş bırak)" : "Secret key"}
           value={secretKey} onChange={(e) => setSecretKey(e.target.value)} required={!link} autoComplete="off" />
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-400">
           Anahtarlar sunucuda şifrelenerek saklanır, takım üyeleri göremez. Ücretsiz Onshape hesabında yılda
           2.500 API çağrısı hakkı var; site bunu korumak için en fazla {process.env.NEXT_PUBLIC_AUTO_SYNC_MIN_MINUTES ?? 10} dakikada
           bir otomatik günceller.
           {link && ` Şu ana kadar kullanılan: ${link.api_calls_used} çağrı.`}
         </p>
-        {msg && <p className="text-sm text-amber-300">{msg}</p>}
+        {msg && <p className="text-sm text-amber-600">{msg}</p>}
         <div className="flex gap-2">
           <button className="btn-primary" disabled={busy}>{busy ? "Kaydediliyor…" : "Kaydet ve bağlan"}</button>
-          {link && <button type="button" className="btn text-red-400" onClick={disconnect} disabled={busy}>Bağlantıyı kaldır</button>}
+          {link && <button type="button" className="btn text-red-600" onClick={disconnect} disabled={busy}>Bağlantıyı kaldır</button>}
           <button type="button" className="btn ml-auto" onClick={onClose}>Kapat</button>
         </div>
       </form>

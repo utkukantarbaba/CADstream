@@ -12,7 +12,7 @@ import { Timeline } from "./Timeline";
 
 const ModelViewer = dynamic(() => import("./ModelViewer"), {
   ssr: false,
-  loading: () => <div className="flex h-full items-center justify-center text-slate-400">3D görüntüleyici yükleniyor…</div>,
+  loading: () => <div className="flex h-full items-center justify-center text-slate-500">3D görüntüleyici yükleniyor…</div>,
 });
 
 const AUTO_MIN = Number(process.env.NEXT_PUBLIC_AUTO_SYNC_MIN_MINUTES ?? 10);
@@ -195,12 +195,12 @@ export function Workspace() {
   if (error) {
     return (
       <div className="p-6">
-        <p className="text-red-400">{error}</p>
+        <p className="text-red-600">{error}</p>
         <Link href="/" className="underline">Ana sayfaya dön</Link>
       </div>
     );
   }
-  if (!session || !team) return <p className="p-6 text-slate-400">Yükleniyor…</p>;
+  if (!session || !team) return <p className="p-6 text-slate-500">Yükleniyor…</p>;
 
   const isOwner = role === "owner";
   let status: string;
@@ -214,31 +214,32 @@ export function Workspace() {
 
   return (
     <div className="flex h-screen flex-col">
-      <header className="flex flex-wrap items-center gap-3 border-b border-slate-800 px-4 py-2">
-        <Link href="/" className="text-slate-400 hover:text-white">←</Link>
+      <header className="z-10 flex flex-wrap items-center gap-3 border-b border-slate-200/80 bg-white/80 px-4 py-2.5 shadow-sm backdrop-blur">
+        <Link href="/" className="brand-mark h-8 w-8 text-xs" title="Ana sayfa">CS</Link>
         <div>
-          <h1 className="font-semibold leading-tight">
-            {team.name} {team.team_number && <span className="text-slate-400">#{team.team_number}</span>}
+          <h1 className="font-bold leading-tight tracking-tight">
+            {team.name} {team.team_number && <span className="text-slate-500">#{team.team_number}</span>}
           </h1>
           {link?.document_name && (
-            <a href={link.document_url} target="_blank" rel="noreferrer" className="text-xs text-slate-400 hover:underline">
+            <a href={link.document_url} target="_blank" rel="noreferrer" className="text-xs text-slate-500 hover:underline">
               {link.document_name}
             </a>
           )}
         </div>
-        <span className={`rounded-full px-2 py-0.5 text-xs ${link?.status === "error" ? "bg-red-900 text-red-200" : "bg-slate-800 text-slate-300"}`}>
+        <span className={`chip ${link?.status === "error" ? "border-red-200 bg-red-50 text-red-700" : pending ? "border-amber-200 bg-amber-50 text-amber-700" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${link?.status === "error" ? "bg-red-500" : pending ? "animate-pulse bg-amber-500" : "bg-emerald-500"}`} />
           {link?.status === "error" ? `Hata: ${link.last_error?.slice(0, 120)}` : status}
         </span>
         <div className="ml-auto flex items-center gap-2">
-          {syncMsg && <span className="text-xs text-amber-300">{syncMsg}</span>}
-          <label className="flex items-center gap-1 text-xs text-slate-400">
+          {syncMsg && <span className="text-xs text-amber-600">{syncMsg}</span>}
+          <label className="flex items-center gap-1 text-xs text-slate-500">
             <input type="checkbox" checked={zUp} onChange={(e) => setZUp(e.target.checked)} /> Z yukarı
           </label>
           {link && <button className="btn" onClick={manualSync} disabled={!!pending}>Şimdi güncelle</button>}
           {isOwner && (
             <>
-              <span className="text-xs text-slate-400" title="Takım arkadaşların bu kodla katılır">
-                Davet kodu: <code className="text-slate-200">{team.invite_code}</code>
+              <span className="text-xs text-slate-500" title="Takım arkadaşların bu kodla katılır">
+                Davet kodu: <code className="rounded-md bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-800">{team.invite_code}</code>
               </span>
               <button className="btn" onClick={() => setShowSettings(true)}>Onshape ayarları</button>
             </>
@@ -246,14 +247,15 @@ export function Workspace() {
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <section className="flex min-h-[50vh] flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 lg:flex-row">
+        <section className="card flex min-h-[50vh] flex-1 flex-col overflow-hidden">
           {latestFailed && !pending && (
-            <div className="bg-red-950 px-4 py-1 text-xs text-red-300">Son güncelleme başarısız: {latestFailed.error}</div>
+            <div className="border-b border-red-100 bg-red-50 px-4 py-1.5 text-xs text-red-700">Son güncelleme başarısız: {latestFailed.error}</div>
           )}
           <div className="relative min-h-0 flex-1">
             {modelStatus && (
-              <div className="absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded bg-slate-800 px-3 py-1 text-sm text-slate-200">
+              <div className="absolute left-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full bg-white/90 px-4 py-1.5 text-sm font-medium text-slate-700 shadow-lg ring-1 ring-slate-200 backdrop-blur">
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
                 {modelStatus}
               </div>
             )}
@@ -282,7 +284,7 @@ export function Workspace() {
             onFollowLatest={() => setFollowLatest(true)}
           />
         </section>
-        <aside className="flex h-[50vh] w-full flex-col border-slate-800 lg:h-auto lg:w-96 lg:border-l">
+        <aside className="card flex h-[50vh] w-full flex-col overflow-hidden lg:h-auto lg:w-96">
           <NotesPanel
             teamId={team.id}
             userId={session.user.id}

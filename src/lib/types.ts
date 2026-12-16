@@ -58,9 +58,9 @@ export const KIND_LABEL: Record<NoteKind, string> = {
 };
 
 export const KIND_COLOR: Record<NoteKind, string> = {
-  note: "#38bdf8",
+  note: "#0ea5e9",
   question: "#f59e0b",
-  suggestion: "#34d399",
+  suggestion: "#10b981",
 };
 
 export const TRIGGER_LABEL: Record<Snapshot["trigger"], string> = {

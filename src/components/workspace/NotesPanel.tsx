@@ -52,14 +52,16 @@ export function NotesPanel(p: Props) {
 
   return (
     <div className="flex h-full flex-col">
-      <form onSubmit={add} className="space-y-2 border-b border-slate-800 p-3">
+      <form onSubmit={add} className="space-y-2.5 border-b border-slate-200 bg-slate-50/60 p-3">
+        <h2 className="text-sm font-semibold text-slate-700">Takım notları</h2>
         <div className="flex gap-1">
           {(Object.keys(KIND_LABEL) as NoteKind[]).map((k) => (
             <button type="button" key={k} onClick={() => setKind(k)}
-              className="flex-1 rounded-md border px-2 py-1 text-xs"
+              className="flex-1 rounded-lg border px-2 py-1.5 text-xs font-semibold transition"
               style={{
-                borderColor: kind === k ? KIND_COLOR[k] : "#334155",
-                color: kind === k ? KIND_COLOR[k] : undefined,
+                borderColor: kind === k ? KIND_COLOR[k] : "#e2e8f0",
+                color: kind === k ? "#fff" : "#475569",
+                background: kind === k ? KIND_COLOR[k] : "#fff",
               }}>
               {KIND_LABEL[k]}
             </button>
@@ -72,26 +74,30 @@ export function NotesPanel(p: Props) {
             {p.pinMode ? "İptal" : p.pendingPin ? "📍 İğne seçildi" : "📍 Modele iğnele"}
           </button>
           {p.pendingPin && !p.pinMode && (
-            <button type="button" className="text-xs text-slate-400 underline" onClick={p.clearPendingPin}>
+            <button type="button" className="text-xs text-slate-500 underline" onClick={p.clearPendingPin}>
               iğneyi kaldır
             </button>
           )}
           <button className="btn-primary ml-auto" disabled={!body.trim()}>Gönder</button>
         </div>
-        {error && <p className="text-xs text-red-400">{error}</p>}
+        {error && <p className="text-xs text-red-600">{error}</p>}
       </form>
 
       <div className="flex gap-1 overflow-x-auto px-3 py-2 text-xs">
         {(["all", "open", "note", "question", "suggestion"] as const).map((f) => (
           <button key={f} onClick={() => setFilter(f)}
-            className={`rounded-full px-2 py-0.5 ${filter === f ? "bg-slate-700" : "text-slate-400"}`}>
+            className={`rounded-full px-2.5 py-1 font-medium transition ${filter === f ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-slate-100"}`}>
             {f === "all" ? "Tümü" : f === "open" ? "Açık" : KIND_LABEL[f]}
           </button>
         ))}
       </div>
 
       <ul className="flex-1 space-y-2 overflow-y-auto px-3 pb-3">
-        {shown.length === 0 && <li className="text-sm text-slate-500">Henüz not yok.</li>}
+        {shown.length === 0 && (
+          <li className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-400">
+            Henüz not yok. İlk notu sen bırak!
+          </li>
+        )}
         {shown.map((n) => (
           <NoteItem key={n.id} note={n} replies={replies(n.id)} pinNo={p.pinIndex.get(n.id)}
             selected={p.selectedNoteId === n.id} onSelect={() => p.onSelectNote(n.id)}
@@ -124,37 +130,38 @@ function NoteItem({
 
   return (
     <li onClick={onSelect}
-      className={`rounded-lg border p-3 text-sm ${selected ? "border-sky-500" : "border-slate-800"} ${note.resolved ? "opacity-60" : ""}`}>
+      className={`cursor-pointer rounded-xl border bg-white p-3 text-sm shadow-sm transition hover:shadow-md ${selected ? "border-blue-400 ring-4 ring-blue-500/10" : "border-slate-200"} ${note.resolved ? "opacity-60" : ""}`}
+      style={{ borderLeftWidth: 4, borderLeftColor: KIND_COLOR[note.kind] }}>
       <div className="mb-1 flex items-center gap-2 text-xs">
         {pinNo && (
           <span className="flex h-5 w-5 items-center justify-center rounded-full font-bold text-slate-950"
             style={{ background: KIND_COLOR[note.kind] }}>{pinNo}</span>
         )}
-        <span style={{ color: KIND_COLOR[note.kind] }}>{KIND_LABEL[note.kind]}</span>
-        <span className="font-medium text-slate-200">{note.author_name}</span>
-        <span className="text-slate-500">{timeAgo(note.created_at)}</span>
-        {note.resolved && <span className="rounded bg-emerald-900 px-1 text-emerald-300">çözüldü</span>}
+        <span className="font-semibold" style={{ color: KIND_COLOR[note.kind] }}>{KIND_LABEL[note.kind]}</span>
+        <span className="font-medium text-slate-800">{note.author_name}</span>
+        <span className="text-slate-400">{timeAgo(note.created_at)}</span>
+        {note.resolved && <span className="rounded bg-emerald-100 px-1 text-emerald-700">çözüldü</span>}
       </div>
       <p className="whitespace-pre-wrap break-words">{note.body}</p>
 
       {replies.length > 0 && (
-        <ul className="mt-2 space-y-1 border-l border-slate-700 pl-2">
+        <ul className="mt-2 space-y-1 border-l border-slate-200 pl-2">
           {replies.map((r) => (
             <li key={r.id} className="text-xs">
-              <span className="font-medium text-slate-300">{r.author_name}: </span>
+              <span className="font-medium text-slate-600">{r.author_name}: </span>
               <span className="whitespace-pre-wrap">{r.body}</span>
             </li>
           ))}
         </ul>
       )}
 
-      <div className="mt-2 flex gap-3 text-xs text-slate-400" onClick={(e) => e.stopPropagation()}>
+      <div className="mt-2 flex gap-3 text-xs font-medium text-slate-500" onClick={(e) => e.stopPropagation()}>
         <button onClick={() => setOpen(!open)}>Yanıtla</button>
         <button onClick={() => sb.from("notes").update({ resolved: !note.resolved }).eq("id", note.id)}>
           {note.resolved ? "Yeniden aç" : "Çözüldü işaretle"}
         </button>
         {canDelete && (
-          <button className="ml-auto text-red-400" onClick={() => sb.from("notes").delete().eq("id", note.id)}>
+          <button className="ml-auto text-red-600" onClick={() => sb.from("notes").delete().eq("id", note.id)}>
             Sil
           </button>
         )}
