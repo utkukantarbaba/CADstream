@@ -13,10 +13,10 @@ const INTERVAL = 6000;
 
 /** Example UI shown over each hero image, so the hero looks like the product in use */
 const DEMO = [
-  { pin: [62, 37], kind: "Question", color: "#f59e0b", who: "Deniz", text: "Is there enough clearance on the 36T gear?", status: "Updated from Onshape · just now" },
-  { pin: [66, 34], kind: "Suggestion", color: "#10b981", who: "Ece", text: "Two more rivets on this gusset would stiffen it.", status: "Pinned to Drive module" },
-  { pin: [63, 50], kind: "Note", color: "#0ea5e9", who: "Mert", text: "Belt tension is set, ready to print the plate.", status: "Mert edited Belt drive · 3 min ago" },
-  { pin: [70, 33], kind: "Note", color: "#0ea5e9", who: "Deniz", text: "Compare with last week: gear ratio changed.", status: "Snapshot 13 of 13 · Version created" },
+  { pin: [64, 32], kind: "Question", color: "#f59e0b", who: "Deniz", text: "Is there enough clearance on the 36T gear?", status: "Updated from Onshape · just now" },
+  { pin: [53, 51], kind: "Suggestion", color: "#10b981", who: "Ece", text: "Two more rivets on this gusset would stiffen it.", status: "Pinned to Drive module" },
+  { pin: [76, 53], kind: "Note", color: "#0ea5e9", who: "Mert", text: "Belt tension is set, ready to print the plate.", status: "Mert edited Belt drive · 3 min ago" },
+  { pin: [62.5, 30], kind: "Note", color: "#0ea5e9", who: "Deniz", text: "Compare with last week: gear ratio changed.", status: "Snapshot 13 of 13 · Version created" },
 ];
 const VIEWERS = [
   { i: "DK", c: "#4aff28", fg: "#0a0a0a" },
