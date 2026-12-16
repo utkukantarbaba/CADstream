@@ -9,7 +9,11 @@ export type Team = {
 
 export type RecentEdit = { user: string; at: string; what: string };
 
+export type Assembly = { id: string; name: string };
+
 export type OnshapeLink = {
+  element_id: string;
+  assemblies?: Assembly[] | null;
   recent_edits?: RecentEdit[] | null;
   team_id: string;
   document_url: string;
@@ -25,6 +29,7 @@ export type OnshapeLink = {
 
 export type Snapshot = {
   id: string;
+  element_id?: string | null;
   team_id: string;
   trigger: "initial" | "change" | "version" | "manual";
   label: string | null;

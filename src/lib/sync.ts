@@ -10,6 +10,24 @@ export function dedupeEdits(list: RecentEdit[]): RecentEdit[] {
   return list.filter((e, i) => i === 0 || e.user !== list[i - 1].user || e.what !== list[i - 1].what);
 }
 
+export type AssemblyInfo = { id: string; name: string };
+
+/** Dokümandaki bütün assembly sekmeleri (1 API çağrısı) */
+export async function listAssemblies(
+  keys: OnshapeKeys,
+  documentId: string,
+  workspaceId: string,
+  onCall?: () => void,
+): Promise<AssemblyInfo[]> {
+  const els = await onshapeJson<{ id: string; elementType: string; name: string }[]>(
+    keys,
+    "GET",
+    `/documents/d/${documentId}/w/${workspaceId}/elements?elementType=ASSEMBLY`,
+    { onCall },
+  );
+  return els.filter((e) => e.elementType === "ASSEMBLY").map((e) => ({ id: e.id, name: e.name }));
+}
+
 export type SnapshotTrigger = "initial" | "change" | "version" | "manual";
 
 /** Otomatik çekimler arasındaki en kısa süre (dakika). Yıllık API kotasını korur. */
@@ -89,6 +107,7 @@ export async function startExport(
   teamId: string,
   trigger: SnapshotTrigger,
   label?: string,
+  elementId?: string,
 ): Promise<{ snapshotId: string } | null> {
   const db = supabaseAdmin();
   const { data: locked } = await db.rpc("try_lock_export", {
@@ -104,6 +123,8 @@ export async function startExport(
   if (!link) throw new Error("This project has no Onshape connection");
   const keys = await loadKeys(teamId);
   const counter = callCounter(teamId);
+  const element = elementId ?? link.element_id;
+  const isMain = element === link.element_id;
 
   // Yarıda kalmış (Onshape'e hiç ulaşamamış) eski çekimleri kapat
   await db
@@ -116,7 +137,7 @@ export async function startExport(
 
   const { data: snap, error } = await db
     .from("snapshots")
-    .insert({ team_id: teamId, trigger, label: label ?? null })
+    .insert({ team_id: teamId, trigger, label: label ?? null, element_id: element })
     .select("id")
     .single();
   if (error || !snap) throw error ?? new Error("Could not create snapshot");
@@ -141,7 +162,7 @@ export async function startExport(
     const res = await onshapeJson<TrReq>(
       keys,
       "POST",
-      `/assemblies/d/${link.document_id}/w/${link.workspace_id}/e/${link.element_id}/export/gltf`,
+      `/assemblies/d/${link.document_id}/w/${link.workspace_id}/e/${element}/export/gltf`,
       { body, onCall: counter.onCall },
     );
     const tid = res.id ?? null;
@@ -156,7 +177,8 @@ export async function startExport(
     if (!tid) console.error("Onshape translation response has no id", res);
     // Çizimi en son kimlerin düzenlediği (1 API çağrısı; hata olursa önemsiz)
     let recentEdits: RecentEdit[] | undefined;
-    try {
+    // Sadece ana assembly'de: diğer assembly'ler için kotadan yemesin
+    if (isMain) try {
       const hist = await onshapeJson<{ username?: string; date?: string; description?: string }[]>(
         keys,
         "GET",
@@ -249,14 +271,14 @@ export async function completeTranslation(
   const db = supabaseAdmin();
   let { data: snap } = await db
     .from("snapshots")
-    .select("id, team_id, status")
+    .select("id, team_id, status, element_id")
     .eq("translation_id", translationId)
     .maybeSingle();
   if (!snap && teamId) {
     // Çeviri kimliği kaydedilememişse, takımın kimliksiz bekleyen son çekimini sahiplen
     const { data: orphan } = await db
       .from("snapshots")
-      .select("id, team_id, status")
+      .select("id, team_id, status, element_id")
       .eq("team_id", teamId)
       .eq("status", "pending")
       .is("translation_id", null)
@@ -338,6 +360,7 @@ export async function completeTranslation(
         .update({ status: "failed", error: "Replaced by a newer snapshot" })
         .eq("team_id", snap.team_id)
         .eq("status", "pending")
+        .eq("element_id", snap.element_id ?? link.element_id)
         .lt("created_at", self.created_at);
     }
     await db

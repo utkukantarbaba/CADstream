@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, supabase } from "@/lib/supabase/browser";
-import { timeAgo, type Note, type OnshapeLink, type Snapshot, type Team, type Vec3 } from "@/lib/types";
+import { timeAgo, type Assembly, type Note, type OnshapeLink, type Snapshot, type Team, type Vec3 } from "@/lib/types";
 import { initialsOf } from "@/components/ProfileMenu";
 import { TopBar } from "@/components/TopBar";
 import { displayNameOf, useSession } from "@/lib/useSession";
@@ -56,6 +56,9 @@ export function Workspace() {
   const [zUp, setZUp] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
+  // Which assembly of the document is shown (null = the one linked in settings)
+  const [pickedEl, setPickedEl] = useState<string | null>(null);
+  const [refreshingList, setRefreshingList] = useState(false);
   // Durum metnindeki "x dk" sayaçları için yarım dakikada bir yenilenen saat
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -119,13 +122,25 @@ export function Workspace() {
     };
   }, [team]);
 
-  const ready = useMemo(() => snapshots.filter((s) => s.status === "ready"), [snapshots]);
+  const mainEl = link?.element_id ?? null;
+  const el = pickedEl ?? mainEl;
+  const elOf = useCallback((s: Snapshot) => s.element_id ?? mainEl, [mainEl]);
+  const elSnaps = useMemo(() => snapshots.filter((s) => elOf(s) === el), [snapshots, elOf, el]);
+  const ready = useMemo(() => elSnaps.filter((s) => s.status === "ready"), [elSnaps]);
+  const assemblies: Assembly[] = useMemo(() => {
+    const list = link?.assemblies ?? [];
+    if (mainEl && !list.some((a) => a.id === mainEl)) {
+      return [{ id: mainEl, name: link?.document_name?.split(" / ").at(-1) ?? "Main assembly" }, ...list];
+    }
+    return list;
+  }, [link?.assemblies, link?.document_name, mainEl]);
   // Onshape'ten çeviri kimliği alamadan 15 dakikadan uzun bekleyen çekim yarıda kalmıştır, sayma
   const pending = snapshots.findLast(
     (s) => s.status === "pending" && (s.translation_id || now - Date.parse(s.created_at) < 900_000),
   );
-  const latestFailed = snapshots.length > 0 && snapshots[snapshots.length - 1].status === "failed"
-    ? snapshots[snapshots.length - 1] : null;
+  const elPending = pending && elOf(pending) === el ? pending : undefined;
+  const latestFailed = elSnaps.length > 0 && elSnaps[elSnaps.length - 1].status === "failed"
+    ? elSnaps[elSnaps.length - 1] : null;
   const shownSnapId = followLatest ? (ready.at(-1)?.id ?? null) : selectedSnapId;
   const shownSnap = ready.find((s) => s.id === shownSnapId) ?? null;
 
@@ -190,18 +205,43 @@ export function Workspace() {
     return () => clearInterval(id);
   }, [team, link, pending]);
 
+  // The assembly list is fetched once (1 API call) for links made before multi-assembly support
+  const listAskedRef = useRef(false);
+  const refreshAssemblies = useCallback(async () => {
+    if (!team) return;
+    setRefreshingList(true);
+    try {
+      const r = await apiFetch(`/api/teams/${team.id}/assemblies`, { method: "POST" });
+      setLink((l) => (l ? { ...l, assemblies: r.assemblies as Assembly[] } : l));
+    } catch (e) {
+      setSyncMsg((e as Error).message);
+    } finally {
+      setRefreshingList(false);
+    }
+  }, [team]);
+  useEffect(() => {
+    if (!link || link.assemblies || listAskedRef.current) return;
+    listAskedRef.current = true;
+    refreshAssemblies();
+  }, [link, refreshAssemblies]);
+
   const manualSync = useCallback(async () => {
     if (!team) return;
     setSyncMsg(null);
     try {
-      const r = await apiFetch(`/api/teams/${team.id}/sync`, { method: "POST", body: JSON.stringify({ mode: "manual" }) });
+      const r = await apiFetch(`/api/teams/${team.id}/sync`, { method: "POST", body: JSON.stringify({ mode: "manual", elementId: el }) });
       setSyncMsg(r.started ? "Requesting a new snapshot from Onshape…" : "An update is already running.");
     } catch (e) {
       setSyncMsg((e as Error).message);
     }
-  }, [team]);
+  }, [team, el]);
 
-  const pinnedRoots = useMemo(() => notes.filter((n) => n.position && !n.parent_id), [notes]);
+  // Pins only belong to the assembly whose snapshot they were placed on
+  const snapEl = useMemo(() => new Map(snapshots.map((s) => [s.id, elOf(s)])), [snapshots, elOf]);
+  const pinnedRoots = useMemo(
+    () => notes.filter((n) => n.position && !n.parent_id && (n.snapshot_id ? snapEl.get(n.snapshot_id) ?? mainEl : mainEl) === el),
+    [notes, snapEl, mainEl, el],
+  );
   const pinIndex = useMemo(() => new Map(pinnedRoots.map((n, i) => [n.id, i + 1])), [pinnedRoots]);
 
 
@@ -316,9 +356,44 @@ export function Workspace() {
           )}
           <div className="relative min-h-0 flex-1">
             {modelStatus && (
-              <div className="absolute left-1/2 top-3 z-10 flex -tranneutral-x-1/2 items-center gap-2 rounded-full bg-white/95 px-4 py-1.5 text-sm font-medium text-neutral-700 shadow-lg ring-1 ring-neutral-200">
+              <div className="absolute left-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full bg-white/95 px-4 py-1.5 text-sm font-medium text-neutral-700 shadow-lg ring-1 ring-neutral-200">
                 <span className="h-3 w-3 animate-spin rounded-full border-2 border-neutral-800 border-t-transparent" />
                 {modelStatus}
+              </div>
+            )}
+            {link && assemblies.length > 0 && (
+              <div className="absolute left-3 top-3 z-10 flex items-center gap-1 rounded-full bg-black/50 py-1 pl-3 pr-1 text-xs text-white backdrop-blur">
+                <span className="text-neutral-300">Assembly</span>
+                <select
+                  className="max-w-48 cursor-pointer rounded-full bg-transparent px-1 py-0.5 font-semibold text-white outline-none [&>option]:text-neutral-900"
+                  value={el ?? ""}
+                  onChange={(e) => {
+                    setPickedEl(e.target.value === mainEl ? null : e.target.value);
+                    setFollowLatest(true);
+                    setSyncMsg(null);
+                  }}>
+                  {assemblies.map((a) => (
+                    <option key={a.id} value={a.id}>{a.name}{a.id === mainEl ? " (main)" : ""}</option>
+                  ))}
+                </select>
+                <button className="rounded-full px-2 py-0.5 text-neutral-300 hover:bg-white/15 hover:text-white disabled:opacity-50"
+                  title="Refresh the assembly list from Onshape (1 API call)" onClick={refreshAssemblies} disabled={refreshingList}>
+                  {refreshingList ? "…" : "↻"}
+                </button>
+              </div>
+            )}
+            {link && ready.length === 0 && !elPending && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center p-6">
+                <div className="max-w-sm rounded-xl bg-white/95 p-5 text-center shadow-xl">
+                  <h3 className="font-semibold text-neutral-900">This assembly is not loaded yet</h3>
+                  <p className="mt-1 text-sm text-neutral-600">
+                    Loading it asks Onshape for a 3D export. That uses about 3 API calls from your yearly quota.
+                  </p>
+                  <button className="btn-primary mt-4" onClick={manualSync} disabled={!!pending}>
+                    {pending ? "Another export is running…" : "Load this assembly"}
+                  </button>
+                  {syncMsg && <p className="mt-2 text-xs text-neutral-500">{syncMsg}</p>}
+                </div>
               </div>
             )}
             <div className="absolute right-3 top-3 z-10 flex items-center gap-2">
@@ -343,7 +418,7 @@ export function Workspace() {
             />
           </div>
           <Timeline
-            snapshots={snapshots}
+            snapshots={elSnaps}
             selectedId={shownSnapId}
             followLatest={followLatest}
             onSelect={(id) => {

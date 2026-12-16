@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import { errorResponse, HttpError, requireMember } from "@/lib/api-auth";
 import {
   isAutoSyncDue,
@@ -19,18 +20,29 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[teamId]/
   try {
     const { teamId } = await ctx.params;
     await requireMember(req, teamId);
-    const { mode } = (await req.json().catch(() => ({}))) as { mode?: string };
+    const { mode, elementId } = (await req.json().catch(() => ({}))) as { mode?: string; elementId?: string };
     const link = await loadLink(teamId);
     if (!link) throw new HttpError(400, "Connect Onshape first");
 
     if (mode === "manual") {
-      const since = minutesSince(link.last_export_at);
+      const element = elementId || link.element_id;
+      const { data: row } = await supabaseAdmin()
+        .from("onshape_links").select("assemblies").eq("team_id", teamId).single();
+      const known = ((row?.assemblies ?? []) as { id: string }[]).some((a) => a.id === element);
+      if (element !== link.element_id && !known) throw new HttpError(400, "Unknown assembly");
+      // Aynı assembly'yi kısa sürede tekrar çekmeyi engelle
+      const { data: last } = await supabaseAdmin()
+        .from("snapshots").select("created_at, element_id")
+        .eq("team_id", teamId).neq("status", "failed")
+        .order("created_at", { ascending: false }).limit(20);
+      const lastForEl = (last ?? []).find((s) => (s.element_id ?? link.element_id) === element);
+      const since = minutesSince(lastForEl?.created_at ?? null);
       if (since < MANUAL_SYNC_MIN_MINUTES) {
         const wait = Math.ceil(MANUAL_SYNC_MIN_MINUTES - since);
         throw new HttpError(429, `Updated just now. Try again in ${wait} min.`);
       }
       // Onshape'in dışa aktarım isteği 30 sn'yi bulabiliyor; yanıtı bekletmeden arka planda başlat
-      after(() => startExport(teamId, "manual", "Manual update").catch((e) => console.error(e)));
+      after(() => startExport(teamId, "manual", "Manual update", element).catch((e) => console.error(e)));
       return Response.json({ started: true });
     }
     if (!isAutoSyncDue(link)) return Response.json({ started: false });

@@ -223,3 +223,7 @@ grant execute on function public.update_my_display_name(text) to authenticated;
 
 -- Onshape belge geçmişinden son düzenlemeler (kim, ne zaman, ne)
 alter table public.onshape_links add column if not exists recent_edits jsonb;
+
+-- Birden fazla assembly: dokümandaki assembly listesi ve her görüntünün assembly'si
+alter table public.onshape_links add column if not exists assemblies jsonb;
+alter table public.snapshots add column if not exists element_id text;

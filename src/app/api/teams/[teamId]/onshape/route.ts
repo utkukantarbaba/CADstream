@@ -4,7 +4,7 @@ import { encrypt } from "@/lib/crypto";
 import { onshapeFetch, onshapeJson, type OnshapeKeys } from "@/lib/onshape/client";
 import { parseOnshapeUrl } from "@/lib/onshape/url";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { callCounter, loadKeys, startExport } from "@/lib/sync";
+import { callCounter, listAssemblies, loadKeys, startExport, type AssemblyInfo } from "@/lib/sync";
 
 export const maxDuration = 120;
 
@@ -60,22 +60,16 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[teamId]/
 
     // 1) Doküman ve sekmeyi doğrula (2 çağrı)
     let docName: string | undefined;
+    let assemblies: AssemblyInfo[] = [];
     try {
       const doc = await onshapeJson<{ name: string }>(keys, "GET", `/documents/${target.documentId}`, {
         onCall: counter.onCall,
       });
       docName = doc.name;
-      const elements = await onshapeJson<{ id: string; elementType: string; name: string }[]>(
-        keys,
-        "GET",
-        `/documents/d/${target.documentId}/w/${target.workspaceId}/elements?elementId=${target.elementId}`,
-        { onCall: counter.onCall },
-      );
-      const el = elements.find((e) => e.id === target.elementId);
-      if (!el) throw new HttpError(400, "This tab was not found in the document");
-      if (el.elementType !== "ASSEMBLY") {
-        throw new HttpError(400, `The selected tab is not an assembly (${el.elementType}). Open the assembly tab.`);
-      }
+      // Bütün assembly sekmeleri tek çağrıda; seçilen sekme de bunların arasında olmalı
+      assemblies = await listAssemblies(keys, target.documentId, target.workspaceId, counter.onCall);
+      const el = assemblies.find((e) => e.id === target.elementId);
+      if (!el) throw new HttpError(400, "The selected tab is not an assembly in this document. Open an assembly tab.");
       docName = `${doc.name} / ${el.name}`;
     } catch (e) {
       if (e instanceof HttpError) throw e;
@@ -106,6 +100,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[teamId]/
       document_id: target.documentId,
       workspace_id: target.workspaceId,
       element_id: target.elementId,
+      assemblies,
       document_name: docName,
       webhook_id: null,
       status: "connected",
