@@ -17,6 +17,9 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { KIND_COLOR, type Note, type Vec3 } from "@/lib/types";
 
+/** ?still in the URL keeps the camera fixed after the first fit (used for screenshots) */
+const STILL = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("still");
+
 type Props = {
   url: string | null;
   pins: Note[];
@@ -158,7 +161,7 @@ export default function ModelViewer(props: Props) {
         </Environment>
         {props.url && (
           <Suspense fallback={null}>
-            <Bounds fit clip observe margin={1.2} key={props.url}>
+            <Bounds fit clip observe={!STILL} margin={1.2} key={props.url}>
               <group ref={groupRef} rotation={props.zUp ? [-Math.PI / 2, 0, 0] : [0, 0, 0]}>
                 <Model url={props.url} pinMode={props.pinMode} onPlacePin={props.onPlacePin} onReady={props.onReady} />
                 <Pins pins={props.pins} selectedNoteId={props.selectedNoteId} onSelectNote={props.onSelectNote} />
