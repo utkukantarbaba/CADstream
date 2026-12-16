@@ -41,6 +41,7 @@ export function Workspace() {
   const [followLatest, setFollowLatest] = useState(true);
   const [modelUrl, setModelUrl] = useState<string | null>(null);
   const [modelStatus, setModelStatus] = useState<string | null>(null);
+  const clearModelStatus = useCallback(() => setModelStatus(null), []);
   const urlCache = useRef(new Map<string, string>());
   const lastCheckRef = useRef(0);
 
@@ -141,7 +142,7 @@ export function Workspace() {
       urlCache.current.set(id, url);
       if (!cancelled) {
         setModelUrl(url);
-        setModelStatus(null);
+        setModelStatus("Model hazırlanıyor…");
       }
     })().catch((e) => {
       if (!cancelled) setModelStatus(`Model indirilemedi: ${(e as Error).message}`);
@@ -267,6 +268,7 @@ export function Workspace() {
                 setPinMode(false);
               }}
               zUp={zUp}
+              onReady={clearModelStatus}
             />
           </div>
           <Timeline

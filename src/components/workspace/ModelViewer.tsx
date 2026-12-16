@@ -1,7 +1,7 @@
 "use client";
 import { Bounds, Html, OrbitControls, useGLTF } from "@react-three/drei";
 import { Canvas, type ThreeEvent } from "@react-three/fiber";
-import { Suspense, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import {
   BufferAttribute,
   type BufferGeometry,
@@ -25,6 +25,7 @@ type Props = {
   pinMode: boolean;
   onPlacePin: (p: Vec3) => void;
   zUp: boolean;
+  onReady?: () => void;
 };
 
 /**
@@ -67,10 +68,23 @@ function optimize(scene: Object3D): Object3D {
   return out.children.length ? out : scene;
 }
 
-function Model({ url, pinMode, onPlacePin }: { url: string; pinMode: boolean; onPlacePin: (p: Vec3) => void }) {
+function Model({
+  url,
+  pinMode,
+  onPlacePin,
+  onReady,
+}: {
+  url: string;
+  pinMode: boolean;
+  onPlacePin: (p: Vec3) => void;
+  onReady?: () => void;
+}) {
   const { scene } = useGLTF(url);
   // Her görüntü için ayrı, birleştirilmiş kopya: orijinal önbellekteki sahne bozulmasın
   const cloned = useMemo(() => optimize(scene.clone(true)), [scene]);
+  useEffect(() => {
+    onReady?.();
+  }, [cloned, onReady]);
   return (
     <primitive
       object={cloned}
@@ -131,16 +145,10 @@ export default function ModelViewer(props: Props) {
         <directionalLight position={[-5, -3, -4]} intensity={0.5} />
         <hemisphereLight args={["#dbeafe", "#1e293b", 0.5]} />
         {props.url && (
-          <Suspense
-            fallback={
-              <Html center>
-                <span className="whitespace-nowrap text-slate-300">Model yükleniyor…</span>
-              </Html>
-            }
-          >
+          <Suspense fallback={null}>
             <Bounds fit clip observe margin={1.2} key={props.url}>
               <group ref={groupRef} rotation={props.zUp ? [-Math.PI / 2, 0, 0] : [0, 0, 0]}>
-                <Model url={props.url} pinMode={props.pinMode} onPlacePin={props.onPlacePin} />
+                <Model url={props.url} pinMode={props.pinMode} onPlacePin={props.onPlacePin} onReady={props.onReady} />
                 <Pins pins={props.pins} selectedNoteId={props.selectedNoteId} onSelectNote={props.onSelectNote} />
               </group>
             </Bounds>
