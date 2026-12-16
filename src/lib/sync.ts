@@ -1,5 +1,5 @@
 import { decrypt } from "@/lib/crypto";
-import { onshapeFetch, onshapeJson, type OnshapeKeys } from "@/lib/onshape/client";
+import { OnshapeError, onshapeFetch, onshapeJson, type OnshapeKeys } from "@/lib/onshape/client";
 import { normalizeModelFile, type ModelFile } from "@/lib/model-file";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -115,22 +115,41 @@ export async function startExport(
   if (error || !snap) throw error ?? new Error("Snapshot oluşturulamadı");
 
   try {
-    const res = await onshapeJson<{ id: string }>(
-      keys,
-      "POST",
-      `/assemblies/d/${link.document_id}/w/${link.workspace_id}/e/${link.element_id}/export/gltf`,
-      {
-        body: {
-          storeInDocument: false,
-          notifyUser: false,
-          meshParams: {
-            resolution: process.env.ONSHAPE_MESH_RESOLUTION ?? "MEDIUM",
-            unit: "METER",
-          },
-        },
-        onCall: counter.onCall,
-      },
-    );
+    // grouping: true assembly'yi parçalar yerinde olacak şekilde tek dosya verir
+    // (export/gltf uç noktasında her parça ayrı ve konumsuz geliyordu).
+    const body = {
+      elementId: link.element_id,
+      formatName: "GLTF",
+      storeInDocument: false,
+      notifyUser: false,
+      triggerAutoDownload: false,
+      grouping: true,
+      flattenAssemblies: false,
+      yAxisIsUp: true,
+      excludeHiddenEntities: true,
+      resolution: (process.env.ONSHAPE_MESH_RESOLUTION ?? "coarse").toLowerCase(),
+    };
+    let res: { id: string };
+    try {
+      // Onshape arayüzündeki "Export" ile aynı uç nokta
+      res = await onshapeJson<{ id: string }>(
+        keys,
+        "POST",
+        `/documents/d/${link.document_id}/w/${link.workspace_id}/translate`,
+        { body, onCall: counter.onCall },
+      );
+    } catch (e) {
+      // 4xx yanıtlar kotadan düşmez; uç nokta yoksa assembly çeviri uç noktasını dene
+      if (!(e instanceof OnshapeError) || (e.status !== 404 && e.status !== 405)) throw e;
+      const { elementId: _unused, ...rest } = body;
+      void _unused;
+      res = await onshapeJson<{ id: string }>(
+        keys,
+        "POST",
+        `/assemblies/d/${link.document_id}/w/${link.workspace_id}/e/${link.element_id}/translations`,
+        { body: rest, onCall: counter.onCall },
+      );
+    }
     await db.from("snapshots").update({ translation_id: res.id }).eq("id", snap.id);
     await db
       .from("onshape_links")

@@ -2,7 +2,19 @@
 import { Bounds, Html, OrbitControls, useGLTF } from "@react-three/drei";
 import { Canvas, type ThreeEvent } from "@react-three/fiber";
 import { Suspense, useMemo, useRef } from "react";
-import type { Group } from "three";
+import {
+  BufferAttribute,
+  type BufferGeometry,
+  type Color,
+  DoubleSide,
+  Group,
+  type Material,
+  Matrix4,
+  Mesh,
+  type Object3D,
+  type Side,
+} from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { KIND_COLOR, type Note, type Vec3 } from "@/lib/types";
 
 type Props = {
@@ -15,10 +27,50 @@ type Props = {
   zUp: boolean;
 };
 
+/**
+ * Yüzlerce parçalı CAD modelini hızlı çizmek için aynı malzemeyi kullanan tüm yüzeyleri
+ * tek geometride birleştirir (binlerce çizim çağrısı -> birkaç tane). Eskiz çizgileri ve
+ * noktalar atlanır; yalnızca katı yüzeyler gösterilir.
+ */
+function optimize(scene: Object3D): Object3D {
+  scene.updateMatrixWorld(true);
+  const rootInv = new Matrix4().copy(scene.matrixWorld).invert();
+  const groups = new Map<string, { material: Material; geoms: BufferGeometry[] }>();
+  scene.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+    const g = mesh.geometry.clone();
+    g.applyMatrix4(new Matrix4().multiplyMatrices(rootInv, mesh.matrixWorld));
+    for (const name of Object.keys(g.attributes)) {
+      if (name !== "position" && name !== "normal") g.deleteAttribute(name);
+    }
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (!g.index) {
+      const n = g.attributes.position.count;
+      g.setIndex(new BufferAttribute(Uint32Array.from({ length: n }, (_, i) => i), 1));
+    }
+    const geo = g;
+    const mat = mesh.material as Material & { color?: Color };
+    const key = mat.color ? mat.color.getHexString() + (mat.transparent ? "t" : "") : mat.uuid;
+    const entry = groups.get(key) ?? { material: mat, geoms: [] };
+    entry.geoms.push(geo);
+    groups.set(key, entry);
+  });
+  const out = new Group();
+  for (const { material, geoms } of groups.values()) {
+    const merged = mergeGeometries(geoms, false);
+    if (!merged) continue;
+    const mat = material.clone() as Material & { side: Side };
+    mat.side = DoubleSide;
+    out.add(new Mesh(merged, mat));
+  }
+  return out.children.length ? out : scene;
+}
+
 function Model({ url, pinMode, onPlacePin }: { url: string; pinMode: boolean; onPlacePin: (p: Vec3) => void }) {
   const { scene } = useGLTF(url);
-  // Her görüntü için ayrı kopya: aynı dosya iki kez yüklenirse sahne paylaşılmasın
-  const cloned = useMemo(() => scene.clone(true), [scene]);
+  // Her görüntü için ayrı, birleştirilmiş kopya: orijinal önbellekteki sahne bozulmasın
+  const cloned = useMemo(() => optimize(scene.clone(true)), [scene]);
   return (
     <primitive
       object={cloned}
@@ -68,7 +120,11 @@ export default function ModelViewer(props: Props) {
           Henüz model yok. Takım sahibi Onshape bağlantısını kurduğunda robot burada görünecek.
         </div>
       )}
-      <Canvas camera={{ position: [1.5, 1.2, 1.5], fov: 45, near: 0.001, far: 1000 }} dpr={[1, 2]}>
+      <Canvas
+        camera={{ position: [1.5, 1.2, 1.5], fov: 45, near: 0.001, far: 1000 }}
+        dpr={[1, 1.5]}
+        frameloop="demand"
+      >
         <color attach="background" args={["#0b1020"]} />
         <ambientLight intensity={0.6} />
         <directionalLight position={[5, 8, 5]} intensity={1.6} />
