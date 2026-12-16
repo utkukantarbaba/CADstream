@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { LogoMark } from "@/components/Logo";
 import { ProfileMenu } from "@/components/ProfileMenu";
 import { useSession } from "@/lib/useSession";
 
@@ -10,7 +11,7 @@ export function TopBar({ children }: { children?: React.ReactNode }) {
     <nav className="sticky top-0 z-40 border-b border-neutral-200 bg-white">
       <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-4">
         <Link href="/" className="flex items-center gap-2" title="Home">
-          <span className="font-display flex h-8 w-8 items-center justify-center rounded-md bg-[var(--accent)] text-xs font-bold text-white">CS</span>
+          <LogoMark />
           <span className="font-display text-lg font-semibold tracking-tight text-neutral-900">
             CAD<span className="text-[var(--accent)]">stream</span>
           </span>

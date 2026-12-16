@@ -8,7 +8,7 @@ const display = Exo_2({ variable: "--font-display", subsets: ["latin", "latin-ex
 
 export const metadata: Metadata = {
   title: "CADstream",
-  description: "Live 3D view of your FRC robot's Onshape assembly, with team notes",
+  description: "Live 3D view of your team's Onshape assemblies, with notes pinned to parts",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

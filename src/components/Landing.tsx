@@ -9,7 +9,7 @@ const HIGHLIGHTS = ["Live 3D assembly", "Notes pinned to parts", "Who edited wha
 const FEATURES = [
   {
     title: "Live 3D assembly",
-    body: "Every time the robot changes in Onshape, the latest assembly shows up here automatically. Rotate, zoom and inspect it in the browser.",
+    body: "Every time the design changes in Onshape, the latest assembly shows up here automatically. Rotate, zoom and inspect it in the browser.",
   },
   {
     title: "Notes pinned to parts",
@@ -17,18 +17,25 @@ const FEATURES = [
   },
   {
     title: "Who edited what",
-    body: "See who is on the project and who last changed the CAD in Onshape, right next to the robot.",
+    body: "See who is on the project and who last changed the CAD in Onshape, right next to the model.",
   },
   {
     title: "Design history",
-    body: "Scrub back through earlier snapshots to see how the robot evolved over the build season.",
+    body: "Scrub back through earlier snapshots to see how the design evolved over the build season.",
   },
 ];
 
+const GALLERY = [
+  { label: "Competition robot", note: "1,300+ parts", img: SCREENS.model },
+  { label: "Gearbox", note: "Plates, gears, shafts", img: SCREENS.gearbox },
+  { label: "Drive module", note: "Tube, gusset, wheel", img: SCREENS.bracket },
+  { label: "Belt drive", note: "Pulleys and belt", img: SCREENS.pulley },
+];
+
 const STEPS = [
-  { n: "01", title: "Create a project", body: "Sign up and create a project for your robot." },
+  { n: "01", title: "Create a project", body: "Sign up and create a project for your robot, mechanism or part." },
   { n: "02", title: "Connect Onshape", body: "Paste your assembly link and Onshape API keys once." },
-  { n: "03", title: "Invite your team", body: "Share the invite code so everyone sees the same robot, live." },
+  { n: "03", title: "Invite your team", body: "Share the invite code so everyone sees the same model, live." },
 ];
 
 export function Landing() {
@@ -38,16 +45,16 @@ export function Landing() {
       <main>
         {/* Hero: full-width dark image with the robot, text on the left */}
         <section className="relative overflow-hidden bg-neutral-950 text-white">
-          <Image src={SCREENS.model.src} width={SCREENS.model.w} height={SCREENS.model.h} priority alt=""
+          <Image src={SCREENS.gearbox.src} width={SCREENS.gearbox.w} height={SCREENS.gearbox.h} priority alt=""
             className="absolute right-0 top-0 h-full w-auto max-w-none object-cover opacity-90 md:w-[62%]" />
           <div className="absolute inset-0 bg-gradient-to-r from-neutral-950 via-neutral-950/85 to-neutral-950/10" />
           <div className="relative mx-auto max-w-6xl px-6 pb-10 pt-20 sm:pt-28">
             <h1 className="max-w-2xl text-4xl font-semibold leading-[1.1] tracking-tight sm:text-6xl">
-              The live 3D view for your FRC robot&apos;s CAD
+              The live 3D view of your team&apos;s CAD
             </h1>
             <p className="mt-5 max-w-xl text-base text-neutral-300 sm:text-lg">
-              CADstream turns your Onshape robot assembly into a live 3D view for the whole team. Explore the robot
-              without opening Onshape and leave notes right on the parts.
+              CADstream turns any Onshape assembly, from a competition robot to a single gearbox, into a live 3D view
+              for the whole team. Explore it without opening Onshape and leave notes right on the parts.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <LandingCta dark />
@@ -65,10 +72,10 @@ export function Landing() {
         {/* White split section */}
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-20 lg:grid-cols-2">
           <div>
-            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Your whole team, on the same robot</h2>
+            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Your whole team, on the same design</h2>
             <p className="mt-4 text-neutral-600">
               Programmers, builders and mentors rarely open the CAD, but they all need to see it. CADstream puts the
-              robot, the people working on it and the conversation about it on one page.
+              model, the people working on it and the conversation about it on one page.
             </p>
             <ul className="mt-6 space-y-3 text-sm text-neutral-700">
               {FEATURES.map((f) => (
@@ -85,10 +92,36 @@ export function Landing() {
           </Frame>
         </section>
 
+
+        {/* Gallery: any assembly, not only robots */}
+        <section className="mx-auto max-w-6xl px-6 py-20">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">From full robots to a single bracket</h2>
+              <p className="mt-3 max-w-2xl text-neutral-600">
+                Drivetrains, gearboxes, intakes, belt runs or one gusset: if it is an assembly in Onshape, your team can
+                see it here.
+              </p>
+            </div>
+          </div>
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {GALLERY.map((g) => (
+              <figure key={g.label} className="group overflow-hidden rounded-xl border border-neutral-200 bg-neutral-900">
+                <Image src={g.img.src} width={g.img.w} height={g.img.h} alt={g.label}
+                  className="aspect-[4/3] h-auto w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                <figcaption className="flex items-center justify-between bg-white px-4 py-3 text-sm">
+                  <span className="font-medium text-neutral-900">{g.label}</span>
+                  <span className="text-xs text-neutral-500">{g.note}</span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+
         {/* Accent strip */}
         <section className="bg-[var(--accent)] text-white">
           <div className="mx-auto flex max-w-6xl flex-col items-center justify-center gap-4 px-6 py-4 text-center text-sm sm:flex-row">
-            <span>Free for FRC teams. Works with a free Onshape account.</span>
+            <span>Free for student robotics teams. Works with a free Onshape account.</span>
             <Link href="/login?mode=signup" className="btn-ghost-dark py-1.5">Create your project</Link>
           </div>
         </section>
@@ -103,7 +136,7 @@ export function Landing() {
             </p>
             <Frame dark className="mt-12">
               <Image src={SCREENS.workspace.src} width={SCREENS.workspace.w} height={SCREENS.workspace.h}
-                alt="A CADstream project page with the robot in the middle" className="h-auto w-full" />
+                alt="A CADstream project page with a robot in the middle" className="h-auto w-full" />
             </Frame>
           </div>
         </section>
@@ -125,13 +158,13 @@ export function Landing() {
         {/* Black CTA strip */}
         <section className="bg-black text-white">
           <div className="mx-auto flex max-w-6xl flex-col items-center justify-center gap-4 px-6 py-6 text-center sm:flex-row">
-            <span className="text-sm">Bring your robot&apos;s CAD to every teammate&apos;s screen.</span>
+            <span className="text-sm">Bring your CAD to every teammate&apos;s screen.</span>
             <div className="flex gap-3"><LandingCta dark /></div>
           </div>
         </section>
       </main>
       <footer className="bg-neutral-950 py-8 text-center text-xs text-neutral-500">
-        CADstream · An Onshape viewer for FRC teams. Onshape is a trademark of PTC Inc.; CADstream is an independent project.
+        CADstream · Built for robotics and engineering teams. Onshape is a trademark of PTC Inc.; CADstream is an independent project.
       </footer>
     </div>
   );
