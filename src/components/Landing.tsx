@@ -94,7 +94,7 @@ export function Landing() {
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {GALLERY.map((g) => (
               <figure key={g.label} className="group overflow-hidden rounded-xl border border-neutral-200 bg-neutral-900">
-                <Image src={g.img.src} width={g.img.w} height={g.img.h} alt={g.label}
+                <Image src={g.img.src} width={g.img.w} height={g.img.h} alt={g.label} sizes="(min-width: 1024px) 25vw, 50vw"
                   className="aspect-[4/3] h-auto w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                 <figcaption className="flex items-center justify-between bg-white px-4 py-3 text-sm">
                   <span className="font-medium text-neutral-900">{g.label}</span>

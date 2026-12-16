@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import { SCREENS } from "@/components/screens";
 
 const TABS = [
-  { title: "Live 3D assembly", body: "The latest Onshape assembly, every part in place. Rotate and zoom in the browser.", img: SCREENS.gearbox },
-  { title: "Notes pinned to parts", body: "Click a spot on the model to leave a note, question or suggestion for the team.", img: SCREENS.bracket },
-  { title: "Who edited what", body: "See who is on the project and who last changed the CAD in Onshape.", img: SCREENS.pulley },
-  { title: "Design history", body: "Scrub back through earlier snapshots to see how the design evolved.", img: SCREENS.model },
+  { title: "Live 3D assembly", body: "The latest Onshape assembly, every part in place. Rotate and zoom in the browser.", img: SCREENS.heroGearbox },
+  { title: "Notes pinned to parts", body: "Click a spot on the model to leave a note, question or suggestion for the team.", img: SCREENS.heroBracket },
+  { title: "Who edited what", body: "See who is on the project and who last changed the CAD in Onshape.", img: SCREENS.heroPulley },
+  { title: "Design history", body: "Scrub back through earlier snapshots to see how the design evolved.", img: SCREENS.heroGearbox2 },
 ];
 const INTERVAL = 6000;
 
@@ -16,8 +16,8 @@ export function HeroImage({ active }: { active: number }) {
   return (
     <>
       {TABS.map((t, i) => (
-        <Image key={t.title} src={t.img.src} width={t.img.w} height={t.img.h} priority={i === 0} alt=""
-          className={`absolute right-0 top-0 h-full w-auto max-w-none object-cover transition-opacity duration-700 md:w-[62%] ${i === active ? "opacity-90" : "opacity-0"}`} />
+        <Image key={t.title} src={t.img.src} width={t.img.w} height={t.img.h} priority={i === 0} sizes="100vw" alt=""
+          className={`absolute right-0 top-0 h-full w-auto max-w-none transition-opacity duration-700 ${i === active ? "opacity-100" : "opacity-0"}`} />
       ))}
     </>
   );
@@ -33,9 +33,9 @@ export function HeroTabs({ children }: { children: React.ReactNode }) {
   }, [active, paused]);
 
   return (
-    <section className="relative overflow-hidden bg-neutral-950 text-white">
+    <section className="relative overflow-hidden bg-[linear-gradient(to_bottom,#5c5f66_0%,#4c4d52_25%,#37383c_55%,#2a2b2f_75%,#1a1b1f_100%)] text-white">
       <HeroImage active={active} />
-      <div className="absolute inset-0 bg-gradient-to-r from-neutral-950 via-neutral-950/85 to-neutral-950/10" />
+      <div className="absolute inset-0 bg-gradient-to-r from-black/45 via-black/20 to-transparent" />
       <div className="relative mx-auto max-w-6xl px-6 pb-10 pt-20 sm:pt-28">
         {children}
         <div className="mt-20 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4" role="tablist"
