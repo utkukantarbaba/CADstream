@@ -129,6 +129,16 @@ drop policy if exists "author or owner deletes notes" on public.notes;
 create policy "author or owner deletes notes" on public.notes for delete
   using (author_id = auth.uid() or public.is_team_owner(team_id));
 
+-- Tablo izinleri (yeni Supabase projelerinde otomatik verilmiyor; satırları RLS süzer)
+grant usage on schema public to anon, authenticated, service_role;
+grant select, update on public.teams to authenticated;
+grant select, delete on public.team_members to authenticated;
+grant select on public.onshape_links to authenticated;
+grant select on public.snapshots to authenticated;
+grant select, insert, update, delete on public.notes to authenticated;
+grant all on public.teams, public.team_members, public.onshape_links,
+  public.onshape_credentials, public.snapshots, public.notes to service_role;
+
 -- Takım oluşturma / katılma (RPC) -------------------------------------------
 create or replace function public.create_team(p_name text, p_team_number int, p_display_name text)
 returns public.teams language plpgsql security definer set search_path = public as $$
@@ -170,7 +180,8 @@ create or replace function public.add_api_calls(p_team uuid, p_n int)
 returns void language sql security definer set search_path = public as $$
   update onshape_links set api_calls_used = api_calls_used + p_n where team_id = p_team;
 $$;
-revoke execute on function public.add_api_calls(uuid, int) from anon, authenticated;
+revoke execute on function public.add_api_calls(uuid, int) from public, anon, authenticated;
+grant execute on function public.add_api_calls(uuid, int) to service_role;
 
 -- Aynı anda tek çekim: kilidi almaya çalış (sadece sunucu)
 create or replace function public.try_lock_export(p_team uuid, p_seconds int)
@@ -182,7 +193,10 @@ begin
   get diagnostics n = row_count;
   return n > 0;
 end $$;
-revoke execute on function public.try_lock_export(uuid, int) from anon, authenticated;
+revoke execute on function public.try_lock_export(uuid, int) from public, anon, authenticated;
+grant execute on function public.try_lock_export(uuid, int) to service_role;
+grant execute on function public.create_team(text, int, text) to authenticated;
+grant execute on function public.join_team(text, text) to authenticated;
 
 -- Canlı yayın (Realtime) -----------------------------------------------------
 do $$ begin
