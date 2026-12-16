@@ -1,10 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
+import { HeroTabs } from "@/components/HeroTabs";
 import { LandingCta } from "@/components/LandingCta";
 import { TopBar } from "@/components/TopBar";
 import { SCREENS } from "@/components/screens";
-
-const HIGHLIGHTS = ["Live 3D assembly", "Notes pinned to parts", "Who edited what", "Design history"];
 
 const FEATURES = [
   {
@@ -44,11 +43,7 @@ export function Landing() {
       <TopBar />
       <main>
         {/* Hero: full-width dark image with the robot, text on the left */}
-        <section className="relative overflow-hidden bg-neutral-950 text-white">
-          <Image src={SCREENS.gearbox.src} width={SCREENS.gearbox.w} height={SCREENS.gearbox.h} priority alt=""
-            className="absolute right-0 top-0 h-full w-auto max-w-none object-cover opacity-90 md:w-[62%]" />
-          <div className="absolute inset-0 bg-gradient-to-r from-neutral-950 via-neutral-950/85 to-neutral-950/10" />
-          <div className="relative mx-auto max-w-6xl px-6 pb-10 pt-20 sm:pt-28">
+        <HeroTabs>
             <h1 className="max-w-2xl text-4xl font-semibold leading-[1.1] tracking-tight sm:text-6xl">
               The live 3D view of your team&apos;s CAD
             </h1>
@@ -59,15 +54,7 @@ export function Landing() {
             <div className="mt-8 flex flex-wrap gap-3">
               <LandingCta dark />
             </div>
-            <div className="mt-20 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-              {HIGHLIGHTS.map((h, i) => (
-                <div key={h} className={`border-b-2 pb-2 text-sm font-medium ${i === 0 ? "border-[var(--accent)]" : "border-white/40"}`}>
-                  {h}
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+        </HeroTabs>
 
         {/* White split section */}
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-20 lg:grid-cols-2">
