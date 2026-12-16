@@ -48,7 +48,7 @@ export function AuthForm({ initialMode = "signin" }: { initialMode?: "signin" | 
         {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Sign up"}
       </button>
       {msg && <p className="text-sm text-amber-600">{msg}</p>}
-      <button type="button" className="text-sm text-slate-500 underline"
+      <button type="button" className="text-sm text-neutral-500 underline"
         onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>
         {mode === "signin" ? "No account yet? Sign up" : "Already have an account? Sign in"}
       </button>

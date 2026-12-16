@@ -115,7 +115,7 @@ function Pins({ pins, selectedNoteId, onSelectNote }: Pick<Props, "pins" | "sele
             <button
               onClick={() => onSelectNote(n.id)}
               title={n.body.slice(0, 80)}
-              className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-white text-xs font-bold text-slate-950 shadow"
+              className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-white text-xs font-bold text-neutral-950 shadow"
               style={{
                 background: KIND_COLOR[n.kind],
                 transform: selectedNoteId === n.id ? "scale(1.4)" : undefined,
@@ -135,10 +135,10 @@ export default function ModelViewer(props: Props) {
   const groupRef = useRef<Group>(null);
   return (
     <div
-      className={`relative h-full w-full bg-[radial-gradient(ellipse_at_top,#f3f5f8_0%,#cdd4de_55%,#9ba6b6_100%)] ${props.pinMode ? "cursor-crosshair" : ""}`}
+      className={`relative h-full w-full bg-[radial-gradient(ellipse_at_top,#62656b_0%,#3a3c41_50%,#1c1d20_100%)] ${props.pinMode ? "cursor-crosshair" : ""}`}
     >
       {!props.url && (
-        <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-slate-500">
+        <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-neutral-300">
           No model yet. The robot will appear here once the owner connects Onshape.
         </div>
       )}
@@ -150,8 +150,8 @@ export default function ModelViewer(props: Props) {
       >
         <ambientLight intensity={0.35} />
         <directionalLight position={[5, 8, 5]} intensity={1.4} />
-        <directionalLight position={[-6, 4, -4]} intensity={0.6} color="#dbeafe" />
-        <hemisphereLight args={["#ffffff", "#94a3b8", 0.6]} />
+        <directionalLight position={[-6, 4, -4]} intensity={0.6} color="#ffffff" />
+        <hemisphereLight args={["#ffffff", "#6b6b6b", 0.7]} />
         {/* Stüdyo ışığı yansımaları (dışarıdan dosya indirmez) */}
         <Environment resolution={128}>
           <Lightformer intensity={2} position={[0, 5, -9]} scale={[10, 10, 1]} />
@@ -169,11 +169,11 @@ export default function ModelViewer(props: Props) {
             </Bounds>
           </Suspense>
         )}
-        <gridHelper args={[10, 50, "#8a96a8", "#b3bcc9"]} />
+        <gridHelper args={[10, 50, "#6d7076", "#4a4c51"]} />
         <OrbitControls makeDefault />
       </Canvas>
       {props.pinMode && (
-        <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-blue-600 px-4 py-1.5 text-sm font-medium text-white shadow-lg">
+        <div className="pointer-events-none absolute left-1/2 top-3 -tranneutral-x-1/2 rounded-full bg-red-600 px-4 py-1.5 text-sm font-medium text-white shadow-lg">
           Click a point on the model to pin your note
         </div>
       )}

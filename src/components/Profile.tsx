@@ -66,28 +66,28 @@ export function Profile() {
       <TopBar />
       <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
         <div className="flex items-center gap-4">
-          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-900 text-lg font-bold text-white">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-neutral-900 text-lg font-bold text-white">
             {initialsOf(displayNameOf(session))}
           </span>
           <div>
             <h1 className="text-2xl font-bold tracking-tight">{displayNameOf(session)}</h1>
-            <p className="text-sm text-slate-500">{session.user.email}</p>
+            <p className="text-sm text-neutral-500">{session.user.email}</p>
           </div>
         </div>
 
         <form onSubmit={saveName} className="card space-y-3 p-5">
           <h2 className="font-semibold">Profile</h2>
           <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-700">Display name</span>
+            <span className="font-medium text-neutral-700">Display name</span>
             <input className="input" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={60} />
           </label>
           <label className="block space-y-1 text-sm">
-            <span className="font-medium text-slate-700">Email</span>
-            <input className="input bg-slate-50 text-slate-500" value={session.user.email ?? ""} disabled />
+            <span className="font-medium text-neutral-700">Email</span>
+            <input className="input bg-neutral-50 text-neutral-500" value={session.user.email ?? ""} disabled />
           </label>
           <div className="flex items-center gap-3">
             <button className="btn-primary">Save</button>
-            {nameMsg && <span className="text-sm text-slate-500">{nameMsg}</span>}
+            {nameMsg && <span className="text-sm text-neutral-500">{nameMsg}</span>}
           </div>
         </form>
 
@@ -101,18 +101,18 @@ export function Profile() {
           </div>
           <div className="flex items-center gap-3">
             <button className="btn-primary">Change password</button>
-            {pwMsg && <span className="text-sm text-slate-500">{pwMsg}</span>}
+            {pwMsg && <span className="text-sm text-neutral-500">{pwMsg}</span>}
           </div>
         </form>
 
         <section className="card p-5">
           <h2 className="mb-3 font-semibold">My projects</h2>
           {memberships === null ? (
-            <p className="text-sm text-slate-400">Loading…</p>
+            <p className="text-sm text-neutral-400">Loading…</p>
           ) : memberships.length === 0 ? (
-            <p className="text-sm text-slate-400">You are not in any project yet.</p>
+            <p className="text-sm text-neutral-400">You are not in any project yet.</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-neutral-100">
               {memberships.map((m) => m.teams && (
                 <li key={m.teams.id} className="flex items-center gap-3 py-2.5 text-sm">
                   <Link href={`/t/${m.teams.slug}`} className="font-medium hover:underline">{m.teams.name}</Link>

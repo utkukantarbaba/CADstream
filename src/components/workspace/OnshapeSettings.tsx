@@ -45,10 +45,10 @@ export function OnshapeSettings({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/40 p-4 backdrop-blur-sm" onClick={onClose}>
       <form onSubmit={save} onClick={(e) => e.stopPropagation()} className="card w-full max-w-lg space-y-3 p-6">
         <h2 className="text-lg font-semibold">Onshape connection</h2>
-        <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-500">
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-neutral-500">
           <li>In Onshape, open your robot&apos;s <b>assembly</b> tab and copy the link from the address bar.</li>
           <li>
             In Onshape, create a key under <b>My account → Developer → API keys</b>
@@ -62,7 +62,7 @@ export function OnshapeSettings({
         <input className="input font-mono" type="password"
           placeholder={link ? "Secret key (leave empty to keep)" : "Secret key"}
           value={secretKey} onChange={(e) => setSecretKey(e.target.value)} required={!link} autoComplete="off" />
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-neutral-400">
           Keys are stored encrypted on the server and are never shown to members. A free Onshape account gets
           2,500 API calls per year; to protect that, the site auto-updates at most once every {process.env.NEXT_PUBLIC_AUTO_SYNC_MIN_MINUTES ?? 10} minutes.
           {link && ` Used so far: ${link.api_calls_used} calls.`}

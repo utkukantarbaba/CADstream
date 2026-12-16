@@ -56,30 +56,32 @@ function ProjectList({ displayName }: { displayName: string }) {
   }, [load]);
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <div className="mb-6 flex flex-wrap items-end gap-3">
+    <>
+    <section className="border-b-2 border-[var(--accent)] bg-neutral-900 text-white">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-end gap-4 px-4 py-10">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Your projects</h1>
-          <p className="text-sm text-slate-500">Each project connects to one Onshape assembly and has its own members and notes.</p>
+          <h1 className="text-3xl font-semibold tracking-tight">Your projects</h1>
+          <p className="mt-1 text-sm text-neutral-400">Each project connects to one Onshape assembly and has its own members and notes.</p>
         </div>
         <div className="ml-auto flex gap-2">
-          <button className="btn" onClick={() => { setShowJoin(true); setShowNew(false); }}>Join with invite code</button>
+          <button className="btn-ghost-dark" onClick={() => { setShowJoin(true); setShowNew(false); }}>Join with invite code</button>
           <button className="btn-primary" onClick={() => { setShowNew(true); setShowJoin(false); }}>+ New project</button>
         </div>
       </div>
-
+    </section>
+    <main className="mx-auto max-w-6xl px-4 py-8">
       {showNew && <NewProject displayName={displayName} onDone={() => { setShowNew(false); load(); }} />}
       {showJoin && <JoinProject displayName={displayName} onDone={() => { setShowJoin(false); load(); }} />}
       {msg && <p className="mb-4 text-sm text-red-600">{msg}</p>}
 
       {projects === null ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {[0, 1, 2].map((i) => <div key={i} className="card h-40 animate-pulse bg-slate-50" />)}
+          {[0, 1, 2].map((i) => <div key={i} className="card h-40 animate-pulse bg-neutral-50" />)}
         </div>
       ) : projects.length === 0 ? (
         <div className="card flex flex-col items-center gap-3 p-10 text-center">
           <div className="text-lg font-semibold">No projects yet</div>
-          <p className="max-w-md text-sm text-slate-500">
+          <p className="max-w-md text-sm text-neutral-500">
             Create your first project, connect your Onshape assembly and invite your teammates with the invite code.
           </p>
           <button className="btn-primary" onClick={() => setShowNew(true)}>+ New project</button>
@@ -88,8 +90,8 @@ function ProjectList({ displayName }: { displayName: string }) {
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {projects.map((p) => (
             <li key={p.id}>
-              <Link href={`/t/${p.slug}`} className="card group block overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
-                <div className="relative flex h-28 items-center justify-center bg-[radial-gradient(ellipse_at_top,#f1f4f8_0%,#cfd6e0_60%,#aab4c2_100%)]">
+              <Link href={`/t/${p.slug}`} className="card group block overflow-hidden transition hover:-tranneutral-y-0.5 hover:shadow-lg">
+                <div className="relative flex h-28 items-center justify-center bg-[radial-gradient(ellipse_at_top,#5a5d62_0%,#34363a_60%,#1f2023_100%)]">
                   <CubeIcon />
                   {p.team_number && (
                     <span className="chip absolute left-3 top-3">FRC #{p.team_number}</span>
@@ -98,12 +100,12 @@ function ProjectList({ displayName }: { displayName: string }) {
                 <div className="space-y-1 p-4">
                   <div className="flex items-center gap-2">
                     <span className="truncate font-semibold">{p.name}</span>
-                    <span className="ml-auto text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-900">→</span>
+                    <span className="ml-auto text-neutral-300 transition group-hover:tranneutral-x-0.5 group-hover:text-neutral-900">→</span>
                   </div>
-                  <div className="truncate text-sm text-slate-500">
+                  <div className="truncate text-sm text-neutral-500">
                     {p.link?.document_name ?? "Onshape not connected"}
                   </div>
-                  <div className="flex gap-3 pt-1 text-xs text-slate-400">
+                  <div className="flex gap-3 pt-1 text-xs text-neutral-400">
                     <span>{p.members} {p.members === 1 ? "member" : "members"}</span>
                     {p.link?.last_export_at && <span>Updated {timeAgo(p.link.last_export_at)}</span>}
                   </div>
@@ -114,12 +116,13 @@ function ProjectList({ displayName }: { displayName: string }) {
         </ul>
       )}
     </main>
+    </>
   );
 }
 
 function CubeIcon() {
   return (
-    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="1.2" strokeLinejoin="round">
+    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#c9cbcf" strokeWidth="1.2" strokeLinejoin="round">
       <path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z" />
       <path d="m3 7 9 5 9-5M12 12v10" />
     </svg>
@@ -144,12 +147,12 @@ function NewProject({ displayName, onDone }: { displayName: string; onDone: () =
   return (
     <form onSubmit={submit} className="card mb-6 grid gap-3 p-5 sm:grid-cols-[1fr_200px_auto] sm:items-end">
       <label className="space-y-1 text-sm">
-        <span className="font-medium text-slate-700">Project name</span>
+        <span className="font-medium text-neutral-700">Project name</span>
         <input className="input" placeholder="e.g. 2026 Competition Robot" value={name}
           onChange={(e) => setName(e.target.value)} required minLength={2} autoFocus />
       </label>
       <label className="space-y-1 text-sm">
-        <span className="font-medium text-slate-700">FRC team number (optional)</span>
+        <span className="font-medium text-neutral-700">FRC team number (optional)</span>
         <input className="input" placeholder="6838" inputMode="numeric" value={number}
           onChange={(e) => setNumber(e.target.value.replace(/\D/g, ""))} />
       </label>
@@ -172,7 +175,7 @@ function JoinProject({ displayName, onDone }: { displayName: string; onDone: () 
   return (
     <form onSubmit={submit} className="card mb-6 grid gap-3 p-5 sm:grid-cols-[1fr_auto] sm:items-end">
       <label className="space-y-1 text-sm">
-        <span className="font-medium text-slate-700">Invite code</span>
+        <span className="font-medium text-neutral-700">Invite code</span>
         <input className="input font-mono" placeholder="e.g. 3fa9c21b04de" value={code}
           onChange={(e) => setCode(e.target.value)} required autoFocus />
       </label>

@@ -45,32 +45,32 @@ export function ProfileMenu({ session }: { session: Session }) {
     <div className="relative" ref={ref}>
       <button
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-2 rounded-full border border-white/15 bg-white/5 py-1 pl-1 pr-3 text-sm font-medium text-white transition hover:bg-white/10"
+        className="flex items-center gap-2 rounded-full border border-neutral-200 bg-white py-1 pl-1 pr-3 text-sm font-medium text-neutral-800 transition hover:bg-neutral-50"
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-xs font-bold text-slate-900">
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-neutral-800 text-xs font-bold text-white">
           {initialsOf(name) || "?"}
         </span>
         <span className="hidden max-w-32 truncate sm:inline">{name}</span>
-        <span className="text-slate-400">▾</span>
+        <span className="text-neutral-400">▾</span>
       </button>
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-sm text-slate-900 shadow-xl"
+          className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-xl border border-neutral-200 bg-white py-1 text-sm text-neutral-900 shadow-xl"
         >
-          <div className="border-b border-slate-100 px-4 py-3">
-            <div className="truncate font-semibold text-slate-900">{name}</div>
-            <div className="truncate text-xs text-slate-500">{session.user.email}</div>
+          <div className="border-b border-neutral-100 px-4 py-3">
+            <div className="truncate font-semibold text-neutral-900">{name}</div>
+            <div className="truncate text-xs text-neutral-500">{session.user.email}</div>
           </div>
-          <Link href="/projects" className="block px-4 py-2 text-slate-700 hover:bg-slate-50" onClick={() => setOpen(false)}>
+          <Link href="/projects" className="block px-4 py-2 text-neutral-700 hover:bg-neutral-50" onClick={() => setOpen(false)}>
             My projects
           </Link>
-          <Link href="/profile" className="block px-4 py-2 text-slate-700 hover:bg-slate-50" onClick={() => setOpen(false)}>
+          <Link href="/profile" className="block px-4 py-2 text-neutral-700 hover:bg-neutral-50" onClick={() => setOpen(false)}>
             Profile & settings
           </Link>
-          <button onClick={signOut} className="block w-full border-t border-slate-100 px-4 py-2 text-left text-red-600 hover:bg-red-50">
+          <button onClick={signOut} className="block w-full border-t border-neutral-100 px-4 py-2 text-left text-red-600 hover:bg-red-50">
             Sign out
           </button>
         </div>

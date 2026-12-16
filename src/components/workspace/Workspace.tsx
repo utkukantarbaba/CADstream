@@ -14,7 +14,7 @@ import { Timeline } from "./Timeline";
 
 const ModelViewer = dynamic(() => import("./ModelViewer"), {
   ssr: false,
-  loading: () => <div className="flex h-full items-center justify-center text-slate-500">Loading 3D viewer…</div>,
+  loading: () => <div className="flex h-full items-center justify-center text-neutral-500">Loading 3D viewer…</div>,
 });
 
 const AUTO_MIN = Number(process.env.NEXT_PUBLIC_AUTO_SYNC_MIN_MINUTES ?? 10);
@@ -215,7 +215,7 @@ export function Workspace() {
     return (
       <div className="min-h-full">
         <TopBar />
-        <p className="p-6 text-slate-500">Loading…</p>
+        <p className="p-6 text-neutral-500">Loading…</p>
       </div>
     );
   }
@@ -237,69 +237,68 @@ export function Workspace() {
   return (
     <div className="flex h-screen flex-col">
       <TopBar>
-        <Link href="/projects" className="hidden text-sm text-slate-300 hover:text-white sm:inline">My projects</Link>
-        <span className="hidden text-slate-600 sm:inline">/</span>
-        <span className="mr-2 hidden max-w-48 truncate text-sm font-semibold text-white sm:inline">{team.name}</span>
+        <span className="hidden text-neutral-300 sm:inline">/</span>
+        <span className="mr-2 hidden max-w-48 truncate text-sm font-semibold text-neutral-800 sm:inline">{team.name}</span>
       </TopBar>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 xl:flex-row">
         {/* Sol panel: proje bilgisi, üyeler, son düzenlemeler */}
         <aside className="card flex w-full shrink-0 flex-col overflow-hidden xl:w-72">
-          <div className="border-b border-slate-200 p-4">
-            <h1 className="text-lg font-bold leading-tight tracking-tight">{team.name}</h1>
-            {team.team_number && <div className="text-sm text-slate-500">FRC Team #{team.team_number}</div>}
+          <div className="border-b-2 border-[var(--accent)] bg-neutral-900 p-4 text-white">
+            <h1 className="text-xl font-semibold leading-tight tracking-tight">{team.name}</h1>
+            {team.team_number && <div className="text-sm text-neutral-400">FRC Team #{team.team_number}</div>}
             {link?.document_name && (
               <a href={link.document_url} target="_blank" rel="noreferrer"
-                className="mt-2 block truncate text-xs font-medium text-slate-600 underline-offset-2 hover:underline">
+                className="mt-2 block truncate text-xs font-medium text-neutral-300 underline-offset-2 hover:text-white hover:underline">
                 Onshape: {link.document_name} ↗
               </a>
             )}
-            <div className={`mt-3 flex items-start gap-2 rounded-lg px-2.5 py-2 text-xs ${isError ? "bg-red-50 text-red-700" : pending ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-700"}`}>
+            <div className={`mt-3 flex items-start gap-2 rounded-lg px-2.5 py-2 text-xs ${isError ? "bg-red-50 text-red-700" : pending ? "bg-amber-50 text-amber-800" : "bg-white/10 text-neutral-200"}`}>
               <span className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${isError ? "bg-red-500" : pending ? "animate-pulse bg-amber-500" : "bg-emerald-500"}`} />
               <span className="break-words">{isError ? `Error: ${link?.last_error?.slice(0, 160)}` : status}</span>
             </div>
             {isOwner && (
               <div className="mt-3 space-y-2">
-                <div className="flex items-center justify-between rounded-lg border border-dashed border-slate-300 px-2.5 py-1.5 text-xs" title="Teammates join with this code">
-                  <span className="text-slate-500">Invite code</span>
-                  <code className="font-semibold text-slate-900">{team.invite_code}</code>
+                <div className="flex items-center justify-between rounded-lg border border-dashed border-white/25 px-2.5 py-1.5 text-xs" title="Teammates join with this code">
+                  <span className="text-neutral-400">Invite code</span>
+                  <code className="font-semibold text-white">{team.invite_code}</code>
                 </div>
-                <button className="btn w-full" onClick={() => setShowSettings(true)}>Onshape settings</button>
+                <button className="btn-ghost-dark w-full py-1.5" onClick={() => setShowSettings(true)}>Onshape settings</button>
               </div>
             )}
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <section className="border-b border-slate-200 p-4">
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Members · {members.length}</h2>
+            <section className="border-b border-neutral-200 p-4">
+              <h2 className="mb-2 border-l-2 border-[var(--accent)] pl-2 text-xs font-semibold uppercase tracking-wide text-neutral-600">Members · {members.length}</h2>
               <ul className="space-y-2">
                 {members.map((m) => (
                   <li key={m.user_id} className="flex items-center gap-2 text-sm">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-800 text-[11px] font-bold text-white">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-neutral-800 text-[11px] font-bold text-white">
                       {initialsOf(m.display_name) || "?"}
                     </span>
-                    <span className="truncate">{m.display_name}{m.user_id === session.user.id && <span className="text-slate-400"> (you)</span>}</span>
+                    <span className="truncate">{m.display_name}{m.user_id === session.user.id && <span className="text-neutral-400"> (you)</span>}</span>
                     {m.role === "owner" && <span className="chip ml-auto py-0 text-[10px]">Owner</span>}
                   </li>
                 ))}
               </ul>
             </section>
             <section className="p-4">
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Recently edited in Onshape</h2>
+              <h2 className="mb-2 border-l-2 border-[var(--accent)] pl-2 text-xs font-semibold uppercase tracking-wide text-neutral-600">Recently edited in Onshape</h2>
               {recentEdits.length > 0 ? (
                 <ul className="space-y-2.5">
                   {recentEdits.slice(0, 10).map((e, i) => (
                     <li key={i} className="text-sm">
                       <div className="flex items-baseline gap-2">
                         <span className="truncate font-medium">{e.user}</span>
-                        <span className="ml-auto shrink-0 text-xs text-slate-400">{timeAgo(e.at)}</span>
+                        <span className="ml-auto shrink-0 text-xs text-neutral-400">{timeAgo(e.at)}</span>
                       </div>
-                      {e.what && <div className="truncate text-xs text-slate-500" title={e.what}>{e.what}</div>}
+                      {e.what && <div className="truncate text-xs text-neutral-500" title={e.what}>{e.what}</div>}
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-xs text-slate-400">Shown after the next update from Onshape.</p>
+                <p className="text-xs text-neutral-400">Shown after the next update from Onshape.</p>
               )}
             </section>
           </div>
@@ -312,17 +311,17 @@ export function Workspace() {
           )}
           <div className="relative min-h-0 flex-1">
             {modelStatus && (
-              <div className="absolute left-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full bg-white/95 px-4 py-1.5 text-sm font-medium text-slate-700 shadow-lg ring-1 ring-slate-200">
-                <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-800 border-t-transparent" />
+              <div className="absolute left-1/2 top-3 z-10 flex -tranneutral-x-1/2 items-center gap-2 rounded-full bg-white/95 px-4 py-1.5 text-sm font-medium text-neutral-700 shadow-lg ring-1 ring-neutral-200">
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-neutral-800 border-t-transparent" />
                 {modelStatus}
               </div>
             )}
             <div className="absolute right-3 top-3 z-10 flex items-center gap-2">
-              {syncMsg && <span className="rounded-md bg-white/95 px-2 py-1 text-xs text-slate-600 shadow">{syncMsg}</span>}
-              <label className="flex items-center gap-1 rounded-lg bg-white/95 px-2 py-1.5 text-xs text-slate-600 shadow-sm ring-1 ring-slate-200">
+              {syncMsg && <span className="rounded-md bg-white/95 px-2 py-1 text-xs text-neutral-600 shadow">{syncMsg}</span>}
+              <label className="flex items-center gap-1 rounded-full bg-black/40 px-3 py-1.5 text-xs text-white backdrop-blur">
                 <input type="checkbox" checked={zUp} onChange={(e) => setZUp(e.target.checked)} /> Z up
               </label>
-              {link && <button className="btn shadow-sm" onClick={manualSync} disabled={!!pending}>Update now</button>}
+              {link && <button className="btn-primary py-1.5" onClick={manualSync} disabled={!!pending}>Update now</button>}
             </div>
             <ModelViewer
               url={shownSnap ? modelUrl : null}
