@@ -230,6 +230,9 @@ export function Workspace() {
     status = left > 0 ? `New changes in Onshape, updating in ~${left} min` : "Pulling new changes…";
   } else status = link.last_export_at ? `Up to date · ${timeAgo(link.last_export_at)}` : "Connected";
   const isError = link?.status === "error";
+  const recentEdits = (link?.recent_edits ?? []).filter(
+    (e, i, all) => e.user !== "System" && (i === 0 || e.user !== all[i - 1].user || e.what !== all[i - 1].what),
+  );
 
   return (
     <div className="flex h-screen flex-col">
@@ -283,9 +286,9 @@ export function Workspace() {
             </section>
             <section className="p-4">
               <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Recently edited in Onshape</h2>
-              {link?.recent_edits && link.recent_edits.length > 0 ? (
+              {recentEdits.length > 0 ? (
                 <ul className="space-y-2.5">
-                  {link.recent_edits.slice(0, 10).map((e, i) => (
+                  {recentEdits.slice(0, 10).map((e, i) => (
                     <li key={i} className="text-sm">
                       <div className="flex items-baseline gap-2">
                         <span className="truncate font-medium">{e.user}</span>

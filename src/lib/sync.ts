@@ -5,6 +5,11 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export type RecentEdit = { user: string; at: string; what: string };
 
+/** Art arda gelen aynı kişi + aynı işlem kayıtlarını tek satıra indirir */
+export function dedupeEdits(list: RecentEdit[]): RecentEdit[] {
+  return list.filter((e, i) => i === 0 || e.user !== list[i - 1].user || e.what !== list[i - 1].what);
+}
+
 export type SnapshotTrigger = "initial" | "change" | "version" | "manual";
 
 /** Otomatik çekimler arasındaki en kısa süre (dakika). Yıllık API kotasını korur. */
@@ -158,11 +163,12 @@ export async function startExport(
         `/documents/d/${link.document_id}/w/${link.workspace_id}/documenthistory`,
         { onCall: counter.onCall },
       );
-      recentEdits = hist
-        .filter((h) => h.username && h.date)
-        .sort((x, y) => Date.parse(y.date!) - Date.parse(x.date!))
-        .slice(0, 20)
-        .map((h) => ({ user: h.username!, at: h.date!, what: (h.description ?? "").slice(0, 120) }));
+      recentEdits = dedupeEdits(
+        hist
+          .filter((h) => h.username && h.date && h.username !== "System")
+          .sort((x, y) => Date.parse(y.date!) - Date.parse(x.date!))
+          .map((h) => ({ user: h.username!, at: h.date!, what: (h.description ?? "").slice(0, 120) })),
+      ).slice(0, 20);
     } catch (e) {
       console.error("documenthistory", e);
     }
