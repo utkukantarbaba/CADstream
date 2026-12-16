@@ -19,7 +19,7 @@ const ModelViewer = dynamic(() => import("./ModelViewer"), {
 
 const AUTO_MIN = Number(process.env.NEXT_PUBLIC_AUTO_SYNC_MIN_MINUTES ?? 1440);
 
-type Member = { user_id: string; display_name: string; role: "owner" | "member"; joined_at: string };
+type Member = { user_id: string; display_name: string; role: "owner" | "member"; joined_at: string; last_seen_at?: string | null };
 
 type Row = { id: string };
 function upsertById<T extends Row>(list: T[], row: T) {
@@ -41,6 +41,8 @@ export function Workspace() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // Members who have this project open right now (Supabase Realtime presence)
+  const [online, setOnline] = useState<Set<string>>(new Set());
 
   const [selectedSnapId, setSelectedSnapId] = useState<string | null>(null);
   const [followLatest, setFollowLatest] = useState(true);
@@ -80,7 +82,7 @@ export function Workspace() {
       if (!t) return setError("Project not found, or you are not a member.");
       setTeam(t as Team);
       const [m, l, s, n] = await Promise.all([
-        sb.from("team_members").select("user_id, display_name, role, joined_at").eq("team_id", t.id).order("joined_at"),
+        sb.from("team_members").select("user_id, display_name, role, joined_at, last_seen_at").eq("team_id", t.id).order("joined_at"),
         sb.from("onshape_links").select("*").eq("team_id", t.id).maybeSingle(),
         sb.from("snapshots").select("*").eq("team_id", t.id).order("created_at"),
         sb.from("notes").select("*").eq("team_id", t.id).order("created_at"),
@@ -100,7 +102,7 @@ export function Workspace() {
     const sb = supabase();
     const filter = `team_id=eq.${team.id}`;
     const ch = sb
-      .channel(`team:${team.id}`)
+      .channel(`team:${team.id}`, { config: { presence: { key: session?.user.id ?? "anon" } } })
       .on("postgres_changes", { event: "*", schema: "public", table: "notes", filter }, (p) => {
         if (p.eventType === "DELETE") setNotes((x) => x.filter((n) => n.id !== (p.old as Note).id));
         else setNotes((x) => upsertById(x, p.new as Note));
@@ -116,11 +118,41 @@ export function Workspace() {
       .on("postgres_changes", { event: "*", schema: "public", table: "onshape_links", filter }, (p) => {
         setLink(p.eventType === "DELETE" ? null : (p.new as OnshapeLink));
       })
-      .subscribe();
+      .on("presence", { event: "sync" }, () => {
+        const ids = new Set(Object.keys(ch.presenceState()));
+        setOnline((prev) => {
+          // Someone who just left was last seen now
+          const left = [...prev].filter((id) => !ids.has(id));
+          if (left.length) {
+            const at = new Date().toISOString();
+            setMembers((ms) => ms.map((m) => (left.includes(m.user_id) ? { ...m, last_seen_at: at } : m)));
+          }
+          return ids;
+        });
+      })
+      .subscribe((st) => {
+        if (st === "SUBSCRIBED") ch.track({ at: Date.now() });
+      });
     return () => {
       sb.removeChannel(ch);
     };
-  }, [team]);
+  }, [team, session?.user.id]);
+
+  // Record "last seen" while the page is open (every 2 minutes, only when the tab is visible)
+  useEffect(() => {
+    if (!team || !session) return;
+    const sb = supabase();
+    const touch = () => {
+      if (document.visibilityState === "visible") sb.rpc("touch_team_presence", { p_team: team.id }).then(() => {});
+    };
+    touch();
+    const id = setInterval(touch, 120_000);
+    document.addEventListener("visibilitychange", touch);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", touch);
+    };
+  }, [team, session]);
 
   const mainEl = link?.element_id ?? null;
   const el = pickedEl ?? mainEl;
@@ -266,6 +298,11 @@ export function Workspace() {
   }
 
   const isOwner = role === "owner";
+  const onlineMembers = members.filter((m) => online.has(m.user_id));
+  // Viewing now first, then most recently seen
+  const sortedMembers = [...members].sort((a, b) =>
+    Number(online.has(b.user_id)) - Number(online.has(a.user_id)) ||
+    (b.last_seen_at ?? "").localeCompare(a.last_seen_at ?? ""));
   let status: string;
   if (!link) status = isOwner ? "Onshape not connected" : "Owner has not connected Onshape yet";
   else if (pending) status = "Getting a new snapshot from Onshape…";
@@ -315,17 +352,31 @@ export function Workspace() {
 
           <div className="min-h-0 flex-1 overflow-y-auto">
             <section className="border-b border-neutral-200 p-4">
-              <h2 className="mb-2 border-l-2 border-[var(--accent)] pl-2 text-xs font-semibold uppercase tracking-wide text-neutral-600">Members · {members.length}</h2>
+              <h2 className="mb-2 flex items-center border-l-2 border-[var(--accent)] pl-2 text-xs font-semibold uppercase tracking-wide text-neutral-600">
+                Members · {members.length}
+                <span className="ml-auto flex items-center gap-1 font-medium normal-case tracking-normal text-[var(--accent-ink)]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />{onlineMembers.length} viewing now
+                </span>
+              </h2>
               <ul className="space-y-2">
-                {members.map((m) => (
-                  <li key={m.user_id} className="flex items-center gap-2 text-sm">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-neutral-800 text-[11px] font-bold text-white">
-                      {initialsOf(m.display_name) || "?"}
-                    </span>
-                    <span className="truncate">{m.display_name}{m.user_id === session.user.id && <span className="text-neutral-400"> (you)</span>}</span>
-                    {m.role === "owner" && <span className="chip ml-auto py-0 text-[10px]">Owner</span>}
-                  </li>
-                ))}
+                {sortedMembers.map((m) => {
+                  const isOn = online.has(m.user_id);
+                  return (
+                    <li key={m.user_id} className="flex items-center gap-2 text-sm">
+                      <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-neutral-800 text-[11px] font-bold text-white">
+                        {initialsOf(m.display_name) || "?"}
+                        <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${isOn ? "bg-[var(--accent)]" : "bg-neutral-300"}`} />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate">{m.display_name}{m.user_id === session.user.id && <span className="text-neutral-400"> (you)</span>}</span>
+                        <span className={`block text-[11px] ${isOn ? "font-medium text-[var(--accent-ink)]" : "text-neutral-400"}`}>
+                          {isOn ? "Viewing now" : m.last_seen_at ? `Last seen ${timeAgo(m.last_seen_at)}` : "Not seen yet"}
+                        </span>
+                      </span>
+                      {m.role === "owner" && <span className="chip ml-auto py-0 text-[10px]">Owner</span>}
+                    </li>
+                  );
+                })}
               </ul>
             </section>
             <section className="p-4">

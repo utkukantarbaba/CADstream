@@ -227,3 +227,12 @@ alter table public.onshape_links add column if not exists recent_edits jsonb;
 -- Birden fazla assembly: dokümandaki assembly listesi ve her görüntünün assembly'si
 alter table public.onshape_links add column if not exists assemblies jsonb;
 alter table public.snapshots add column if not exists element_id text;
+
+-- Üyelerin projeye en son ne zaman baktığı
+alter table public.team_members add column if not exists last_seen_at timestamptz;
+create or replace function public.touch_team_presence(p_team uuid)
+returns void language sql security definer set search_path = public as $$
+  update team_members set last_seen_at = now() where team_id = p_team and user_id = auth.uid();
+$$;
+revoke execute on function public.touch_team_presence(uuid) from public, anon;
+grant execute on function public.touch_team_presence(uuid) to authenticated;
