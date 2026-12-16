@@ -21,7 +21,7 @@ Onshape ──(webhook: değişiklik / versiyon / dışa aktarım bitti)──�
   "snapshot" kaydı açar. Sayfası açık olan herkes yeni modeli anında görür.
 - **Kota koruması:** Ücretsiz/öğrenci Onshape hesaplarında API anahtarı yılda **2.500 çağrı**
   hakkı verir. Webhook bildirimleri kotadan düşmez, ama her dışa aktarım yaklaşık 3 çağrıdır.
-  Bu yüzden otomatik güncelleme en fazla `AUTO_SYNC_MIN_MINUTES` dakikada (varsayılan 10) bir
+  Bu yüzden otomatik güncelleme en fazla `AUTO_SYNC_MIN_MINUTES` dakikada (varsayılan 1440 = günde bir) bir
   yapılır. Onshape'te **versiyon oluşturmak** ya da sitede **"Şimdi güncelle"** demek hemen
   günceller. Ayarlar penceresinde kullanılan çağrı sayısı görünür.
 - Uygulama ileride Onshape App Store'da yayınlanırsa (OAuth) çağrı limiti tamamen kalkar.

@@ -13,7 +13,7 @@ export function dedupeEdits(list: RecentEdit[]): RecentEdit[] {
 export type SnapshotTrigger = "initial" | "change" | "version" | "manual";
 
 /** Otomatik çekimler arasındaki en kısa süre (dakika). Yıllık API kotasını korur. */
-export const AUTO_SYNC_MIN_MINUTES = Number(process.env.AUTO_SYNC_MIN_MINUTES ?? 10);
+export const AUTO_SYNC_MIN_MINUTES = Number(process.env.AUTO_SYNC_MIN_MINUTES ?? 1440);
 /** Elle "Şimdi güncelle" için en kısa aralık (dakika). */
 export const MANUAL_SYNC_MIN_MINUTES = Number(process.env.MANUAL_SYNC_MIN_MINUTES ?? 2);
 const EXPORT_LOCK_SECONDS = 180;

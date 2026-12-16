@@ -64,7 +64,7 @@ export function OnshapeSettings({
           value={secretKey} onChange={(e) => setSecretKey(e.target.value)} required={!link} autoComplete="off" />
         <p className="text-xs text-neutral-400">
           Keys are stored encrypted on the server and are never shown to members. A free Onshape account gets
-          2,500 API calls per year; to protect that, the site auto-updates at most once every {process.env.NEXT_PUBLIC_AUTO_SYNC_MIN_MINUTES ?? 10} minutes.
+          2,500 API calls per year; to protect that, the site auto-updates at most once a day. Creating a version in Onshape or pressing Update now refreshes right away.
           {link && ` Used so far: ${link.api_calls_used} calls.`}
         </p>
         {msg && <p className="text-sm text-amber-600">{msg}</p>}

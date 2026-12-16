@@ -53,10 +53,10 @@ describe("isAutoSyncDue", () => {
   };
   const now = Date.parse("2026-12-16T12:00:00Z");
   it("bekleyen değişiklik ve yeterli süre varsa true", () => {
-    expect(isAutoSyncDue({ ...base, last_export_at: "2026-12-16T11:40:00Z" }, now)).toBe(true);
+    expect(isAutoSyncDue({ ...base, last_export_at: "2026-12-15T11:40:00Z" }, now)).toBe(true);
   });
   it("son çekim yeniyse false", () => {
-    expect(isAutoSyncDue({ ...base, last_export_at: "2026-12-16T11:58:00Z" }, now)).toBe(false);
+    expect(isAutoSyncDue({ ...base, last_export_at: "2026-12-16T09:00:00Z" }, now)).toBe(false);
   });
   it("kilitliyse veya değişiklik yoksa false", () => {
     expect(isAutoSyncDue({ ...base, export_lock_until: "2026-12-16T12:01:00Z" }, now)).toBe(false);

@@ -17,7 +17,7 @@ const ModelViewer = dynamic(() => import("./ModelViewer"), {
   loading: () => <div className="flex h-full items-center justify-center text-neutral-500">Loading 3D viewer…</div>,
 });
 
-const AUTO_MIN = Number(process.env.NEXT_PUBLIC_AUTO_SYNC_MIN_MINUTES ?? 10);
+const AUTO_MIN = Number(process.env.NEXT_PUBLIC_AUTO_SYNC_MIN_MINUTES ?? 1440);
 
 type Member = { user_id: string; display_name: string; role: "owner" | "member"; joined_at: string };
 
@@ -227,7 +227,7 @@ export function Workspace() {
   else if (link.has_pending_changes) {
     const since = link.last_export_at ? (now - Date.parse(link.last_export_at)) / 60000 : AUTO_MIN;
     const left = Math.max(0, Math.ceil(AUTO_MIN - since));
-    status = left > 0 ? `New changes in Onshape, updating in ~${left} min` : "Pulling new changes…";
+    status = left > 0 ? `New changes in Onshape, auto-update in ~${left >= 120 ? `${Math.round(left / 60)} h` : `${left} min`}. Press Update now to refresh sooner.` : "Pulling new changes…";
   } else status = link.last_export_at ? `Up to date · ${timeAgo(link.last_export_at)}` : "Connected";
   const isError = link?.status === "error";
   const recentEdits = (link?.recent_edits ?? []).filter(
