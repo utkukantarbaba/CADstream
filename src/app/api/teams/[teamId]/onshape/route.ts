@@ -15,7 +15,9 @@ const WEBHOOK_EVENTS = [
 ];
 
 function appUrl(req: Request) {
-  return (process.env.APP_URL ?? new URL(req.url).origin).replace(/\/$/, "");
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const base = process.env.APP_URL || (vercel ? `https://${vercel}` : new URL(req.url).origin);
+  return base.replace(/\/$/, "");
 }
 
 async function unregisterWebhook(keys: OnshapeKeys, webhookId: string | null) {
