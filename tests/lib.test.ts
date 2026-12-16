@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { decrypt, encrypt } from "../src/lib/crypto";
 import { signHeaders } from "../src/lib/onshape/client";
 import { parseOnshapeUrl } from "../src/lib/onshape/url";
-import { detectModelFormat, isAutoSyncDue, type LinkRow } from "../src/lib/sync";
+import { gzipSync, zipSync } from "fflate";
+import { normalizeModelFile } from "../src/lib/model-file";
+import { isAutoSyncDue, type LinkRow } from "../src/lib/sync";
 
 const D = "0123456789abcdef01234567";
 const W = "89abcdef0123456789abcdef";
@@ -62,10 +64,28 @@ describe("isAutoSyncDue", () => {
   });
 });
 
-describe("detectModelFormat", () => {
+describe("normalizeModelFile", () => {
+  const enc = (t: string) => new TextEncoder().encode(t);
   it("GLB ve glTF tanır", () => {
-    expect(detectModelFormat(new TextEncoder().encode("glTF\x02\x00"))?.ext).toBe("glb");
-    expect(detectModelFormat(new TextEncoder().encode('  {"asset":{}}'))?.ext).toBe("gltf");
-    expect(detectModelFormat(new TextEncoder().encode("PK\x03\x04"))).toBeNull();
+    expect(normalizeModelFile(enc("glTF\x02\x00\x00\x00")).ext).toBe("glb");
+    expect(normalizeModelFile(enc('  {"asset":{}}')).ext).toBe("gltf");
+  });
+  it("gzip açar", () => {
+    expect(normalizeModelFile(gzipSync(enc('{"asset":{}}'))).ext).toBe("gltf");
+  });
+  it("ZIP içindeki gltf + bin'i tek dosyaya gömer", () => {
+    const gltf = JSON.stringify({ asset: { version: "2.0" }, buffers: [{ uri: "model.bin", byteLength: 3 }] });
+    const zip = zipSync({ "out/model.gltf": enc(gltf), "out/model.bin": new Uint8Array([1, 2, 3]) });
+    const r = normalizeModelFile(zip);
+    expect(r.ext).toBe("gltf");
+    const parsed = JSON.parse(new TextDecoder().decode(r.bytes));
+    expect(parsed.buffers[0].uri).toBe("data:application/octet-stream;base64,AQID");
+  });
+  it("ZIP içindeki GLB'yi alır", () => {
+    const zip = zipSync({ "a.glb": enc("glTF\x02\x00\x00\x00") });
+    expect(normalizeModelFile(zip).ext).toBe("glb");
+  });
+  it("tanımadığı içerikte ilk baytları söyler", () => {
+    expect(() => normalizeModelFile(enc("hello world"))).toThrow(/ilk baytlar: 68 65/);
   });
 });

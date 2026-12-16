@@ -1,5 +1,6 @@
 import { decrypt } from "@/lib/crypto";
 import { onshapeFetch, onshapeJson, type OnshapeKeys } from "@/lib/onshape/client";
+import { normalizeModelFile, type ModelFile } from "@/lib/model-file";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export type SnapshotTrigger = "initial" | "change" | "version" | "manual";
@@ -149,15 +150,6 @@ type Translation = {
   documentId?: string;
 };
 
-/** Dosya içeriğine bakıp uzantı ve MIME türünü belirler. */
-export function detectModelFormat(bytes: Uint8Array): { ext: string; mime: string } | null {
-  const head = new TextDecoder().decode(bytes.slice(0, 4));
-  if (head === "glTF") return { ext: "glb", mime: "model/gltf-binary" };
-  const firstChar = new TextDecoder().decode(bytes.slice(0, 64)).trimStart()[0];
-  if (firstChar === "{") return { ext: "gltf", mime: "model/gltf+json" };
-  return null;
-}
-
 /**
  * Dışa aktarım bittiyse dosyayı indirip Supabase Storage'a koyar (2 API çağrısı).
  * Webhook'tan ya da istemcinin yedek kontrolünden çağrılır.
@@ -201,9 +193,13 @@ export async function completeTranslation(translationId: string): Promise<string
       `/documents/d/${link.document_id}/externaldata/${fileId}`,
       { accept: "application/octet-stream", onCall: counter.onCall },
     );
-    const bytes = new Uint8Array(await fileRes.arrayBuffer());
-    const fmt = detectModelFormat(bytes);
-    if (!fmt) return await fail("Beklenmeyen dosya biçimi (glTF/GLB değil)");
+    let fmt: ModelFile;
+    try {
+      fmt = normalizeModelFile(new Uint8Array(await fileRes.arrayBuffer()));
+    } catch (e) {
+      return await fail(e instanceof Error ? e.message : String(e));
+    }
+    const bytes = fmt.bytes;
 
     const path = `${snap.team_id}/${snap.id}.${fmt.ext}`;
     const up = await db.storage
