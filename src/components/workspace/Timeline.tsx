@@ -22,7 +22,7 @@ export function Timeline({ snapshots, selectedId, followLatest, onSelect, onFoll
         onChange={(e) => onSelect(ready[Number(e.target.value)].id)} aria-label="Model history" />
       <span className="w-52 shrink-0 truncate text-right text-slate-600">
         {idx + 1}/{ready.length} · {formatTime(current.ready_at ?? current.created_at)} ·{" "}
-        {current.label ?? TRIGGER_LABEL[current.trigger]}
+        {TRIGGER_LABEL[current.trigger]}
       </span>
       <button onClick={onFollowLatest}
         className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${followLatest ? "bg-red-500 text-white shadow-md shadow-red-500/30" : "border border-slate-300 text-slate-600 hover:bg-slate-50"}`}>
