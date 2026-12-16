@@ -1,5 +1,5 @@
 import { decrypt } from "@/lib/crypto";
-import { OnshapeError, onshapeFetch, onshapeJson, type OnshapeKeys } from "@/lib/onshape/client";
+import { onshapeFetch, onshapeJson, type OnshapeKeys } from "@/lib/onshape/client";
 import { normalizeModelFile, type ModelFile } from "@/lib/model-file";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -115,43 +115,29 @@ export async function startExport(
   if (error || !snap) throw error ?? new Error("Snapshot oluşturulamadı");
 
   try {
-    // grouping: true assembly'yi parçalar yerinde olacak şekilde tek dosya verir
-    // (export/gltf uç noktasında her parça ayrı ve konumsuz geliyordu).
+    // Onshape API şemasına göre (assemblies export/gltf): grouping=true tüm assembly'yi
+    // parçalar yerinde olacak şekilde tek dosya verir; false iken her parça ayrı ve konumsuz
+    // dosya olarak .zip içinde geliyordu. Gizli öğeler (eskizler dahil) dışarıda bırakılır.
     const body = {
-      elementId: link.element_id,
-      formatName: "GLTF",
+      grouping: true,
+      excludeHiddenEntities: true,
+      isYAxisUp: true,
       storeInDocument: false,
       notifyUser: false,
       triggerAutoDownload: false,
-      grouping: true,
-      flattenAssemblies: false,
-      yAxisIsUp: true,
-      excludeHiddenEntities: true,
-      resolution: (process.env.ONSHAPE_MESH_RESOLUTION ?? "coarse").toLowerCase(),
+      meshParams: {
+        resolution: (process.env.ONSHAPE_MESH_RESOLUTION ?? "COARSE").toUpperCase(),
+        unit: "METER",
+      },
     };
-    type TrReq = { id?: string; translationId?: string; requestId?: string };
-    let res: TrReq;
-    try {
-      // Onshape arayüzündeki "Export" ile aynı uç nokta
-      res = await onshapeJson<TrReq>(
-        keys,
-        "POST",
-        `/documents/d/${link.document_id}/w/${link.workspace_id}/translate`,
-        { body, onCall: counter.onCall },
-      );
-    } catch (e) {
-      // 4xx yanıtlar kotadan düşmez; uç nokta yoksa assembly çeviri uç noktasını dene
-      if (!(e instanceof OnshapeError) || (e.status !== 404 && e.status !== 405)) throw e;
-      const { elementId: _unused, ...rest } = body;
-      void _unused;
-      res = await onshapeJson<TrReq>(
-        keys,
-        "POST",
-        `/assemblies/d/${link.document_id}/w/${link.workspace_id}/e/${link.element_id}/translations`,
-        { body: rest, onCall: counter.onCall },
-      );
-    }
-    const tid = res.id ?? res.translationId ?? res.requestId ?? null;
+    type TrReq = { id?: string };
+    const res = await onshapeJson<TrReq>(
+      keys,
+      "POST",
+      `/assemblies/d/${link.document_id}/w/${link.workspace_id}/e/${link.element_id}/export/gltf`,
+      { body, onCall: counter.onCall },
+    );
+    const tid = res.id ?? null;
     const { error: upErr } = await db
       .from("snapshots")
       .update({
@@ -201,7 +187,12 @@ export async function adoptOrphanTranslation(teamId: string, snapshotId: string)
       `/translations/d/${link.document_id}?offset=0&limit=5`,
       { onCall: counter.onCall },
     );
-    const ids = (list.items ?? []).map((t) => t.id);
+    const { data: snap } = await db.from("snapshots").select("created_at").eq("id", snapshotId).single();
+    const since = snap ? Math.floor(Date.parse(snap.created_at) / 1000) - 60 : 0;
+    // Onshape kimliklerinin ilk 8 hanesi oluşturulma zamanıdır; çekimden eski çevirileri alma
+    const ids = (list.items ?? [])
+      .map((t) => t.id)
+      .filter((x) => parseInt(x.slice(0, 8), 16) >= since);
     if (ids.length === 0) return null;
     const { data: used } = await db.from("snapshots").select("translation_id").in("translation_id", ids);
     const usedSet = new Set((used ?? []).map((u) => u.translation_id));
