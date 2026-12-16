@@ -41,6 +41,7 @@ export function Workspace() {
   const [followLatest, setFollowLatest] = useState(true);
   const [modelUrl, setModelUrl] = useState<string | null>(null);
   const urlCache = useRef(new Map<string, string>());
+  const lastCheckRef = useRef(0);
 
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
   const [pinMode, setPinMode] = useState(false);
@@ -105,7 +106,7 @@ export function Workspace() {
   }, [team]);
 
   const ready = useMemo(() => snapshots.filter((s) => s.status === "ready"), [snapshots]);
-  const pending = snapshots.find((s) => s.status === "pending");
+  const pending = snapshots.findLast((s) => s.status === "pending");
   const latestFailed = snapshots.length > 0 && snapshots[snapshots.length - 1].status === "failed"
     ? snapshots[snapshots.length - 1] : null;
   const shownSnapId = followLatest ? (ready.at(-1)?.id ?? null) : selectedSnapId;
@@ -138,7 +139,13 @@ export function Workspace() {
         if (link.has_pending_changes && since >= AUTO_MIN && !pending) {
           await apiFetch(`/api/teams/${team.id}/sync`, { method: "POST", body: JSON.stringify({ mode: "auto" }) });
         }
-        if (pending && Date.now() - Date.parse(pending.created_at) > 45_000) {
+        // Yedek kontrol her çağrıda kotadan yer; webhook gecikirse diye 2 dakikada bir sor
+        if (
+          pending &&
+          Date.now() - Date.parse(pending.created_at) > 90_000 &&
+          Date.now() - lastCheckRef.current > 120_000
+        ) {
+          lastCheckRef.current = Date.now();
           await apiFetch(`/api/snapshots/${pending.id}/check`, { method: "POST" });
         }
       } catch (e) {

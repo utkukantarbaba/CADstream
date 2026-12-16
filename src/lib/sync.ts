@@ -215,6 +215,16 @@ export async function completeTranslation(translationId: string): Promise<string
       .from("snapshots")
       .update({ status: "ready", storage_path: path, ready_at: new Date().toISOString() })
       .eq("id", snap.id);
+    // Bu çekimden önce başlayıp hâlâ bekleyenler artık gereksiz
+    const { data: self } = await db.from("snapshots").select("created_at").eq("id", snap.id).single();
+    if (self) {
+      await db
+        .from("snapshots")
+        .update({ status: "failed", error: "Yerini daha yeni bir görüntü aldı" })
+        .eq("team_id", snap.team_id)
+        .eq("status", "pending")
+        .lt("created_at", self.created_at);
+    }
     await db
       .from("onshape_links")
       .update({ status: "connected", last_error: null, export_lock_until: null })

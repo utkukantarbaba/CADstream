@@ -110,7 +110,6 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[teamId]/
       webhook_id: null,
       status: "connected",
       last_error: null,
-      export_lock_until: null,
       updated_at: new Date().toISOString(),
     });
     if (linkErr) throw linkErr;
