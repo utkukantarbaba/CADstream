@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { completeTranslation, isAutoSyncDue, loadLink, startExport } from "@/lib/sync";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 type WebhookPayload = {
   event?: string;

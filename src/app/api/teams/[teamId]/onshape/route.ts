@@ -6,7 +6,7 @@ import { parseOnshapeUrl } from "@/lib/onshape/url";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { callCounter, loadKeys, startExport } from "@/lib/sync";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const WEBHOOK_EVENTS = [
   "onshape.model.lifecycle.changed",

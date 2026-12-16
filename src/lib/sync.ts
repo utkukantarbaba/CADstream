@@ -10,6 +10,8 @@ export const AUTO_SYNC_MIN_MINUTES = Number(process.env.AUTO_SYNC_MIN_MINUTES ??
 /** Elle "Şimdi güncelle" için en kısa aralık (dakika). */
 export const MANUAL_SYNC_MIN_MINUTES = Number(process.env.MANUAL_SYNC_MIN_MINUTES ?? 2);
 const EXPORT_LOCK_SECONDS = 180;
+/** Onshape çeviri kimliği almadan bu kadar bekleyen çekim yarıda kalmış sayılır. */
+export const STALE_PENDING_MS = 3 * 60_000;
 
 export type LinkRow = {
   team_id: string;
@@ -93,6 +95,15 @@ export async function startExport(
   if (!link) throw new Error("Takımın Onshape bağlantısı yok");
   const keys = await loadKeys(teamId);
   const counter = callCounter(teamId);
+
+  // Yarıda kalmış (Onshape'e hiç ulaşamamış) eski çekimleri kapat
+  await db
+    .from("snapshots")
+    .update({ status: "failed", error: "Dışa aktarım başlatılamadı (zaman aşımı)" })
+    .eq("team_id", teamId)
+    .eq("status", "pending")
+    .is("translation_id", null)
+    .lt("created_at", new Date(Date.now() - STALE_PENDING_MS).toISOString());
 
   const { data: snap, error } = await db
     .from("snapshots")

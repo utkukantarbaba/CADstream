@@ -60,6 +60,7 @@ export async function onshapeFetch(
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
       redirect: "manual",
       cache: "no-store",
+      signal: AbortSignal.timeout(100_000),
     });
     if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
       url = new URL(res.headers.get("location")!, url);

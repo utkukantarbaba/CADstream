@@ -2,7 +2,7 @@ import { errorResponse, HttpError, requireMember } from "@/lib/api-auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { completeTranslation } from "@/lib/sync";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 /** Webhook gelmezse diye yedek kontrol: bekleyen çekimin durumunu Onshape'e sorar. */
 export async function POST(req: Request, ctx: RouteContext<"/api/snapshots/[id]/check">) {

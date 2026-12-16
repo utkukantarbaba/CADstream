@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { errorResponse, HttpError, requireMember } from "@/lib/api-auth";
 import {
   isAutoSyncDue,
@@ -7,7 +8,7 @@ import {
   startExport,
 } from "@/lib/sync";
 
-export const maxDuration = 30;
+export const maxDuration = 120;
 
 /**
  * mode=auto: sayfası açık olan bir üye, bekleyen değişiklik varsa ve son çekimden
@@ -28,12 +29,13 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[teamId]/
         const wait = Math.ceil(MANUAL_SYNC_MIN_MINUTES - since);
         throw new HttpError(429, `Az önce güncellendi. ${wait} dk sonra tekrar dene.`);
       }
-      const r = await startExport(teamId, "manual", "Elle güncelleme");
-      return Response.json({ started: !!r });
+      // Onshape'in dışa aktarım isteği 30 sn'yi bulabiliyor; yanıtı bekletmeden arka planda başlat
+      after(() => startExport(teamId, "manual", "Elle güncelleme").catch((e) => console.error(e)));
+      return Response.json({ started: true });
     }
     if (!isAutoSyncDue(link)) return Response.json({ started: false });
-    const r = await startExport(teamId, "change");
-    return Response.json({ started: !!r });
+    after(() => startExport(teamId, "change").catch((e) => console.error(e)));
+    return Response.json({ started: true });
   } catch (e) {
     return errorResponse(e);
   }

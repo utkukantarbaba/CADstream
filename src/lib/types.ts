@@ -26,6 +26,7 @@ export type Snapshot = {
   trigger: "initial" | "change" | "version" | "manual";
   label: string | null;
   status: "pending" | "ready" | "failed";
+  translation_id: string | null;
   storage_path: string | null;
   error: string | null;
   created_at: string;
