@@ -1,5 +1,5 @@
 "use client";
-import { Camera, Check, Cog, ListFilter, MapPin, MessageSquare, Search, UserRound, X } from "lucide-react";
+import { Camera, Check, ChevronLeft, ChevronRight, Cog, Ellipsis, ListFilter, MapPin, MessageSquare, Search, UserRound, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { initialsOf } from "@/components/ProfileMenu";
 import { supabase } from "@/lib/supabase/browser";
@@ -221,12 +221,34 @@ export function NotesPanel(p: Props) {
     { f: "assigned", label: "For you", n: counts.assigned, tone: counts.assigned ? "text-[var(--accent-ink)]" : "text-neutral-900" },
   ];
 
+  // A selected note opens as a conversation (with ‹ › to the neighbours in the list)
+  const selRoot = roots.find((n) => n.id === p.selectedNoteId) ?? null;
+  if (selRoot) {
+    const list = shown.some((n) => n.id === selRoot.id) ? shown : [...roots].sort((a, b) => b.created_at.localeCompare(a.created_at));
+    const i = list.findIndex((n) => n.id === selRoot.id);
+    const go = (d: number) => p.onSelectNote(list[(i + d + list.length) % list.length].id);
+    const nav = "flex h-7 w-7 items-center justify-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-30";
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="flex shrink-0 items-center gap-1 border-b border-neutral-200 px-2 py-1.5">
+          <button onClick={() => p.onSelectNote(null)} className="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900">
+            <ChevronLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> All notes
+          </button>
+          <span className="ml-auto mr-1 text-xs tabular-nums text-neutral-500">{i + 1} of {list.length}</span>
+          <button className={nav} disabled={list.length < 2} onClick={() => go(-1)} aria-label="Previous note"><ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden /></button>
+          <button className={nav} disabled={list.length < 2} onClick={() => go(1)} aria-label="Next note"><ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden /></button>
+        </div>
+        <NoteItem key={selRoot.id} thread note={selRoot} replies={repliesOf.get(selRoot.id) ?? []} pinNo={p.pinIndex.get(selRoot.id)}
+          selected onSelect={() => {}} canDelete={!p.readOnly && (selRoot.author_id === p.userId || p.isOwner)} names={names} {...p} />
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full flex-col">
       <div className="space-y-3 border-b border-neutral-200 p-4 pb-3">
         <div className="flex items-center gap-2">
-          <h2 className="text-base font-semibold tracking-tight text-neutral-900">Team notes</h2>
-          <span className="text-xs text-neutral-400">{counts.all} total</span>
+          <span className="text-xs text-neutral-500">{counts.all} {counts.all === 1 ? "note" : "notes"}, click one to open it</span>
           <button onClick={() => setShowFilters((v) => !v)} title="Search, filter and sort" aria-label="Search, filter and sort" aria-expanded={showFilters}
             className={`relative ml-auto rounded-md p-1.5 transition ${showFilters ? "bg-neutral-900 text-white" : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"}`}>
             <ListFilter className="h-4 w-4" strokeWidth={1.75} aria-hidden />
@@ -359,8 +381,9 @@ export function NotesPanel(p: Props) {
 }
 
 function NoteItem({
-  note, replies, pinNo, selected, onSelect, canDelete, teamId, userId, userName, onDeleted, names, isOwner, people, readOnly, onOpenView,
+  note, replies, pinNo, selected, onSelect, canDelete, teamId, userId, userName, onDeleted, names, isOwner, people, readOnly, onOpenView, thread = false,
 }: {
+  thread?: boolean;
   note: Note; replies: Note[]; pinNo?: number; selected: boolean; onSelect: () => void; names: string[];
   canDelete: boolean; teamId: string; userId: string; userName: string; onDeleted: (id: string) => void; isOwner: boolean;
   people: { id: string; name: string }[]; readOnly?: boolean; onOpenView: (n: Note) => void;
@@ -404,6 +427,127 @@ function NoteItem({
     if (error) setErr(error.message);
     else if (!count) setErr("You can't delete this.");
     else onDeleted(id);
+  }
+
+  if (thread) {
+    const chip = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold";
+    const due = note.due_date ? dueLabel(note.due_date) : null;
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="border-b border-neutral-200 p-4">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {pinNo && <span className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold text-neutral-950" style={{ background: color }} title="Pin number on the model">{pinNo}</span>}
+              <span className={chip} style={{ background: `${color}22`, color }}>{KIND_LABEL[note.kind]}</span>
+              {note.priority && <span className={`${chip} ${PRIORITY_STYLE[note.priority]}`}>{PRIORITY_LABEL[note.priority]}</span>}
+              {note.assignee_name && (
+                <span className={`${chip} ${note.assignee_id === userId ? "bg-[#4aff28]/30 text-neutral-900" : "bg-neutral-100 text-neutral-600"}`}>
+                  <UserRound className="h-3 w-3" strokeWidth={1.75} aria-hidden />{note.assignee_id === userId ? "You" : note.assignee_name}
+                </span>
+              )}
+              {note.resolved && <span className={`${chip} bg-emerald-50 text-emerald-700`}><Check className="h-3 w-3" strokeWidth={2} aria-hidden />Resolved</span>}
+            </div>
+            {editing ? (
+              <div className="mt-3 space-y-1.5">
+                <MentionBox value={draft} onChange={setDraft} names={names} onSubmit={saveEdit} placeholder="Edit note" autoFocus />
+                <div className="flex justify-end gap-2 text-xs">
+                  <button className="text-neutral-500" onClick={() => { setEditing(false); setDraft(note.body); }}>Cancel</button>
+                  <button className="btn-solid px-3 py-1 text-xs" onClick={saveEdit}>Save</button>
+                </div>
+              </div>
+            ) : (
+              <p className={`mt-3 whitespace-pre-wrap break-words text-[15px] font-medium leading-snug ${note.resolved ? "text-neutral-400 line-through decoration-neutral-300" : "text-neutral-900"}`}>
+                <RichText text={note.body} names={names} me={userName} />
+              </p>
+            )}
+            <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-xs text-neutral-500">
+              <span className="font-medium text-neutral-700">{note.author_name}</span> · {timeAgo(note.created_at)}
+              {note.part_name && <> · <span className="inline-flex items-center gap-1"><Cog className="h-3 w-3" strokeWidth={1.75} aria-hidden />{note.part_name}</span></>}
+              {due && <> · <span className={due.overdue && !note.resolved ? "font-semibold text-red-600" : ""}>Due {due.text}</span></>}
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              {(note.camera || note.part_name) && (
+                <button className="btn px-2.5 py-1 text-xs" onClick={() => onOpenView(note)} title="Fly the 3D view to this note">
+                  <Camera className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Show on model
+                </button>
+              )}
+              {!readOnly && (
+                <button className={note.resolved ? "btn px-2.5 py-1 text-xs" : "btn-primary px-2.5 py-1 text-xs"}
+                  onClick={() => sb.from("notes").update({ resolved: !note.resolved }).eq("id", note.id)}>
+                  {note.resolved ? "Reopen" : <><Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> Resolve</>}
+                </button>
+              )}
+              {!readOnly && (
+                <span className="relative">
+                  <button className={`btn px-2 py-1 text-xs ${editDetails ? "border-neutral-500" : ""}`} onClick={() => setEditDetails(!editDetails)} aria-label="More" title="Assign, priority, due date, edit, delete">
+                    <Ellipsis className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
+                  </button>
+                </span>
+              )}
+            </div>
+            {editDetails && !readOnly && (
+              <div className="mt-3 space-y-2 rounded-lg bg-neutral-50 p-2.5 text-xs">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <select className="input col-span-2 py-1 text-xs" value={note.assignee_id ?? ""} aria-label="Assign to"
+                    onChange={(e) => {
+                      const who = people.find((m) => m.id === e.target.value);
+                      setDetail({ assignee_id: who?.id ?? null, assignee_name: who?.name ?? null });
+                    }}>
+                    <option value="">Not assigned</option>
+                    {people.map((m) => <option key={m.id} value={m.id}>Assign to {m.name}{m.id === userId ? " (me)" : ""}</option>)}
+                  </select>
+                  <select className="input py-1 text-xs" value={note.priority ?? ""} aria-label="Priority"
+                    onChange={(e) => setDetail({ priority: (e.target.value || null) as Priority | null })}>
+                    <option value="">Normal priority</option>
+                    <option value="critical">Critical</option>
+                    <option value="high">High</option>
+                    <option value="low">Low</option>
+                  </select>
+                  <input type="date" className="input py-1 text-xs" value={note.due_date ?? ""} aria-label="Due date"
+                    onChange={(e) => setDetail({ due_date: e.target.value || null })} />
+                </div>
+                <div className="flex gap-3 font-medium">
+                  {note.author_id === userId && !editing && <button className="text-neutral-600 hover:text-neutral-900" onClick={() => { setEditing(true); setEditDetails(false); }}>Edit text</button>}
+                  {canDelete && <button className="ml-auto text-red-600 hover:underline" onClick={() => remove(note.id)}>Delete note</button>}
+                </div>
+              </div>
+            )}
+            {err && <p className="mt-2 text-xs text-red-600">{err}</p>}
+          </div>
+
+          <div className="p-4">
+            <h4 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">
+              {replies.length ? `${replies.length} ${replies.length === 1 ? "reply" : "replies"}` : "No replies yet"}
+            </h4>
+            <div className="space-y-3.5">
+              {replies.map((r) => (
+                <div key={r.id} className="group/r flex gap-2.5 text-sm">
+                  <Avatar name={r.author_name} size={8} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 text-xs">
+                      <span className="font-semibold text-neutral-900">{r.author_name}</span>
+                      <span className="text-neutral-400">{timeAgo(r.created_at)}</span>
+                      {!readOnly && (r.author_id === userId || isOwner) && (
+                        <button className="ml-auto text-neutral-400 opacity-0 transition hover:text-red-600 group-hover/r:opacity-100" onClick={() => remove(r.id)} title="Delete reply" aria-label="Delete reply"><X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>
+                      )}
+                    </div>
+                    <p className="mt-1 whitespace-pre-wrap break-words rounded-xl rounded-tl-sm bg-neutral-100 px-3 py-2 leading-relaxed text-neutral-800"><RichText text={r.body} names={names} me={userName} /></p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+        {!readOnly && (
+          <div className="shrink-0 space-y-2 border-t border-neutral-200 p-3">
+            <MentionBox value={reply} onChange={setReply} names={names.filter((n) => n !== userName)} onSubmit={sendReply} rows={2} dropUp placeholder="Reply, @ to mention… (Ctrl/⌘ + Enter)" />
+            <div className="flex justify-end">
+              <button className="btn-solid py-1.5" disabled={!reply.trim()} onClick={sendReply}>Send</button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
   }
 
   return (
@@ -495,7 +639,7 @@ function NoteItem({
         )}
         {err && <p className="mt-1 text-xs text-red-600">{err}</p>}
 
-      {(replies.length > 0 || (replying && !readOnly)) && (
+      {replying && !readOnly && (
         <div className="mt-2 space-y-2 border-l-2 border-neutral-200 pl-3" onClick={(e) => e.stopPropagation()}>
           {replies.length > visibleReplies.length && (
             <button className="text-xs font-medium text-neutral-500 hover:text-neutral-900" onClick={() => setShowAll(true)}>

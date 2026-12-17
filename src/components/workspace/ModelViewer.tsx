@@ -40,6 +40,8 @@ type Props = {
   onReady?: () => void;
   /** Text shown while there is no model; null shows nothing */
   emptyText?: string | null;
+  /** Shown first in the bottom toolbar (the workspace puts its Comment button here) */
+  toolbarStart?: React.ReactNode;
 };
 
 /** "orbit" = clicks only move the camera, nothing gets selected */
@@ -344,7 +346,8 @@ function Pins({ pins, selectedNoteId, onSelectNote, pendingPin }: Pick<Props, "p
               className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-white text-xs font-bold text-neutral-950 shadow"
               style={{
                 background: KIND_COLOR[n.kind],
-                transform: selectedNoteId === n.id ? "scale(1.4)" : undefined,
+                transform: selectedNoteId === n.id ? "scale(1.35)" : undefined,
+                boxShadow: selectedNoteId === n.id ? "0 0 0 4px rgba(74,255,40,0.45), 0 2px 8px rgba(0,0,0,0.4)" : undefined,
                 opacity: n.resolved ? 0.45 : 1,
               }}
             >
@@ -376,6 +379,7 @@ export default function ModelViewer(props: Props) {
   const [measureParts, setMeasureParts] = useState<number[]>([]);
   const [ortho, setOrtho] = useState(false);
   const [panel, setPanel] = useState(false);
+  const [showPins, setShowPins] = useState(true);
   // Show the robot on a competition field
   const [field, setField] = useState(false);
   // Robot position on the field (Move mode)
@@ -602,7 +606,7 @@ export default function ModelViewer(props: Props) {
                   <group ref={groupRef} rotation={props.zUp ? [-Math.PI / 2, 0, 0] : [0, 0, 0]}>
                     <Model url={props.url} onModel={onModel} onClickModel={onClickModel} />
                     <ModelReady model={model} onReady={props.onReady} />
-                    <Pins pins={props.pins} selectedNoteId={props.selectedNoteId} onSelectNote={props.onSelectNote} pendingPin={props.pendingPin} />
+                    <Pins pins={showPins ? props.pins : []} selectedNoteId={props.selectedNoteId} onSelectNote={props.onSelectNote} pendingPin={props.pendingPin} />
                     {mode === "measure" && measureKind === "points" && <Measure points={measure} />}
                     {mode === "measure" && partMeasure && <PartMeasureLines m={partMeasure} />}
                   </group>
@@ -729,6 +733,7 @@ export default function ModelViewer(props: Props) {
           )}
           {/* Toolbar */}
           <div className="absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto rounded-xl bg-neutral-950/75 p-1 shadow-[0_10px_30px_-8px_rgba(0,0,0,0.6)] ring-1 ring-white/10 backdrop-blur-md">
+            {props.toolbarStart && <>{props.toolbarStart}<span className="mx-0.5 h-5 w-px bg-white/15" /></>}
             <button className={`${btn} ${panel ? btnOn : ""}`} onClick={() => setPanel(!panel)} title="Part list"><ListTree className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Parts</button>
             <span className="mx-0.5 h-5 w-px bg-white/15" />
             <button className={`${btn} ${mode === "select" && !props.pinMode ? btnOn : ""}`} onClick={() => {
@@ -741,6 +746,9 @@ export default function ModelViewer(props: Props) {
             <button className={`${btn} ${viewsOpen ? btnOn : ""}`} onClick={() => setViewsOpen(!viewsOpen)} title="Standard views"><Box className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Views <ChevronUp className="h-3 w-3" strokeWidth={1.75} aria-hidden /></button>
             <button className={btn} onClick={fit} title="Fit to view (F)"><Maximize2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Fit</button>
             <button className={`${btn} ${ortho ? btnOn : ""}`} onClick={() => setOrtho(!ortho)} title="Orthographic camera"><Grid2x2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Ortho</button>
+            {props.pins.length > 0 && (
+              <button className={`${btn} ${showPins ? btnOn : ""}`} onClick={() => setShowPins(!showPins)} title="Show or hide note pins on the model"><MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Pins</button>
+            )}
             <button className={`${btn} ${edges ? btnOn : ""}`} onClick={() => void toggleEdges()} disabled={edgeProgress !== null} title="Show part edges (E)"><PenLine className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Edges</button>
             <button className={`${btn} ${field ? btnOn : ""}`} title="Show the robot on a competition field"
               onClick={() => {
@@ -887,7 +895,31 @@ function FieldCamera({ active }: { active: boolean }) {
     controls.zoomSpeed = 1.6;
     if ((camera as PerspectiveCameraT).isPerspectiveCamera) { camera.near = 0.01; camera.far = 400; camera.updateProjectionMatrix(); }
     invalidate();
+    // Orbit zoom slows down and stops near its pivot point. On the field, keep flying forward toward
+    // the mouse once the pivot is close, so you can zoom all the way into any spot of the field.
+    const el = get().gl.domElement;
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaY >= 0) return;
+      const st = get();
+      const ctl = st.controls as unknown as { target: Vector3; update: () => void } | null;
+      if (!ctl || !(st.camera as PerspectiveCameraT).isPerspectiveCamera) return;
+      const dist = st.camera.position.distanceTo(ctl.target);
+      if (dist > 0.6) return;
+      const r = el.getBoundingClientRect();
+      const ndc = new Vector3(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1, 0.5);
+      const dir = ndc.unproject(st.camera).sub(st.camera.position).normalize();
+      const stepLen = Math.min(0.4, 0.12 * (Math.abs(e.deltaY) / 100));
+      const move = dir.multiplyScalar(stepLen);
+      // Stay above the carpet
+      if (st.camera.position.y + move.y < 0.04) return;
+      st.camera.position.add(move);
+      ctl.target.add(move);
+      ctl.update();
+      st.invalidate();
+    };
+    el.addEventListener("wheel", onWheel, { passive: true });
     return () => {
+      el.removeEventListener("wheel", onWheel);
       controls.minDistance = prev.min; controls.maxDistance = prev.max; controls.zoomSpeed = prev.speed;
       camera.near = prev.near; camera.far = prev.far; camera.updateProjectionMatrix(); invalidate();
     };

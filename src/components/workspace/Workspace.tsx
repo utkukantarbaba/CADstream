@@ -1,5 +1,5 @@
 "use client";
-import { MapPin, RefreshCw, Upload } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Link2, MessageSquarePlus, RefreshCw, Settings, Upload } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -8,7 +8,10 @@ import { apiFetch, supabase } from "@/lib/supabase/browser";
 import { timeAgo, type Assembly, type Note, type OnshapeLink, type Role, type Snapshot, type Team, type Vec3 } from "@/lib/types";
 import type { ViewerHandle } from "./ModelViewer";
 import { ShareDialog } from "./ShareDialog";
-import { ProjectPanel, type PanelMember } from "./ProjectPanel";
+import { ActivityTab, TeamTab, type PanelMember } from "./SideTabs";
+import { LogoMark } from "@/components/Logo";
+import { initialsOf, ProfileMenu } from "@/components/ProfileMenu";
+import { usageOf } from "@/lib/quota-core";
 import { ProjectSwitcher, TopBar } from "@/components/TopBar";
 import { displayNameOf, useSession } from "@/lib/useSession";
 import { NotesPanel } from "./NotesPanel";
@@ -23,6 +26,7 @@ const ModelViewer = dynamic(() => import("./ModelViewer"), {
 const AUTO_MIN = Number(process.env.NEXT_PUBLIC_AUTO_SYNC_MIN_MINUTES ?? 1440);
 
 type Member = PanelMember;
+type SideTab = "notes" | "activity" | "team";
 
 type Row = { id: string };
 function upsertById<T extends Row>(list: T[], row: T) {
@@ -61,6 +65,7 @@ export function Workspace() {
   const [pendingPart, setPendingPart] = useState<string | null>(null);
   const viewerRef = useRef<ViewerHandle | null>(null);
   const [showShare, setShowShare] = useState(false);
+  const [tab, setTab] = useState<SideTab>("notes");
   const [memberErr, setMemberErr] = useState<string | null>(null);
   const [zUp, setZUp] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -342,6 +347,7 @@ export function Workspace() {
   }, []);
   const selectNote = useCallback((id: string | null) => {
     setSelectedNoteId(id);
+    if (id) setTab("notes");
     const n = id ? notes.find((x) => x.id === id) : null;
     if (n && (n.camera || n.part_name)) openView(n);
   }, [notes, openView]);
@@ -389,38 +395,55 @@ export function Workspace() {
     (e, i, all) => e.user !== "System" && (i === 0 || e.user !== all[i - 1].user || e.what !== all[i - 1].what),
   );
 
+  const upToDate = !!link && !isError && !pending && !link.has_pending_changes;
+  const modelShort = !link ? "Not connected" : isError ? "Error" : pending ? "Updating…" : link.has_pending_changes ? "Changes waiting" : link.last_export_at ? `Up to date · ${timeAgo(link.last_export_at)}` : "Connected";
+  const modelTone = isError ? "text-red-600" : upToDate ? "text-[var(--accent-ink)]" : link ? "text-amber-700" : "text-neutral-500";
+  const modelDot = isError ? "bg-red-500" : pending ? "animate-pulse bg-amber-500" : link?.has_pending_changes ? "bg-amber-500" : link ? "bg-[var(--accent)]" : "bg-neutral-300";
+  const longStatus = isError ? `Onshape error: ${link?.last_error?.slice(0, 140)}` : !upToDate && link ? status : null;
+  const sortedMembers = [...members].sort((a, b) => Number(online.has(b.user_id)) - Number(online.has(a.user_id)));
+  const onlineCount = members.filter((m) => online.has(m.user_id)).length;
+  // Open notes in list order, for the ‹ › stepper on the model
+  const openRoots = notes.filter((n) => !n.parent_id && !n.resolved).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const stepIdx = openRoots.findIndex((n) => n.id === selectedNoteId);
+  const step = (d: number) => {
+    if (!openRoots.length) return;
+    const next = stepIdx < 0 ? (d > 0 ? 0 : openRoots.length - 1) : (stepIdx + d + openRoots.length) % openRoots.length;
+    selectNote(openRoots[next].id);
+  };
+  const api = link && !isViewer ? usageOf(link) : null;
+  const apiPct = api ? Math.min(100, Math.round((api.used / api.budget) * 100)) : 0;
+  const kv = "text-[10.5px] leading-tight text-neutral-500";
+  const tabBtn = (t: SideTab, label: string) => (
+    <button key={t} onClick={() => setTab(t)}
+      className={`-mb-px border-b-2 px-2.5 py-2.5 text-[13px] font-semibold transition ${tab === t ? "border-neutral-900 text-neutral-900" : "border-transparent text-neutral-500 hover:text-neutral-800"}`}>
+      {label}
+    </button>
+  );
+
   return (
-    <div className="flex h-screen flex-col">
-      <TopBar>
+    <div className="ws flex h-screen flex-col">
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-neutral-200 bg-white px-3 sm:px-4">
+        <Link href="/" className="flex shrink-0 items-center gap-2" title="Home">
+          <LogoMark size={28} />
+          <span className="hidden font-display text-base font-semibold tracking-tight text-neutral-900 2xl:inline">CAD<span className="text-[var(--accent-ink)]">stream</span></span>
+        </Link>
         <ProjectSwitcher current={{ name: team.name, slug: team.slug, logo_url: team.logo_url }} />
-      </TopBar>
-
-      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 xl:flex-row">
-        {/* Sol: ikon çubuğu + denetçi paneli */}
-        <ProjectPanel team={team} setTeam={setTeam} link={link} isOwner={isOwner} isViewer={isViewer}
-          userId={session.user.id} members={members} online={online} status={status} isError={isError}
-          pending={!!pending} recentEdits={recentEdits} memberErr={memberErr} changeRole={changeRole}
-          onSettings={() => setShowSettings(true)} onShare={() => setShowShare(true)} />
-
-        {/* Orta: robot */}
-        <section className="card flex min-h-[50vh] flex-1 flex-col overflow-hidden">
-          {latestFailed && !pending && (
-            <div className="border-b border-red-100 bg-red-50 px-4 py-1.5 text-xs text-red-700">Last update failed: {latestFailed.error}</div>
-          )}
-          <WorkBar notes={notes} userId={session.user.id} canWrite={!isViewer} pinMode={pinMode}
-            onPin={() => setPinMode((v) => !v)} />
-          <div className="relative min-h-0 flex-1">
-            {modelStatus && (
-              <div className="absolute left-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full bg-white/95 px-4 py-1.5 text-sm font-medium text-neutral-700 shadow-lg ring-1 ring-neutral-200">
-                <span className="h-3 w-3 animate-spin rounded-full border-2 border-neutral-800 border-t-transparent" />
-                {modelStatus}
+        <span className="hidden h-7 w-px shrink-0 bg-neutral-200 lg:block" />
+        <div className="hidden min-w-0 items-center gap-5 lg:flex">
+          {link?.document_url && (
+            <a href={link.document_url} target="_blank" rel="noreferrer" title="Open the document in Onshape" className="group min-w-0 max-w-48">
+              <div className={kv}>Onshape</div>
+              <div className="flex items-center gap-1 truncate text-[13px] font-semibold text-neutral-900 group-hover:underline">
+                <span className="truncate">{link.document_name?.split(" / ")[0] || "Open document"}</span>
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-neutral-500" strokeWidth={1.75} aria-hidden />
               </div>
-            )}
-            {link && assemblies.length > 0 && (
-              <div className="absolute left-3 top-3 z-10 flex items-center gap-1 rounded-md bg-black/50 py-1 pl-3 pr-1 text-xs text-white backdrop-blur">
-                <span className="text-neutral-300">Assembly</span>
-                <select
-                  className="max-w-48 cursor-pointer rounded-full bg-transparent px-1 py-0.5 font-semibold text-white outline-none [&>option]:text-neutral-900"
+            </a>
+          )}
+          {link && assemblies.length > 0 && (
+            <div className="min-w-0">
+              <div className={kv}>Assembly</div>
+              <div className="flex items-center gap-1">
+                <select className="max-w-44 cursor-pointer truncate bg-transparent text-[13px] font-semibold text-neutral-900 outline-none [&>option]:bg-white [&>option]:text-neutral-900"
                   value={el ?? ""}
                   onChange={(e) => {
                     setPickedEl(e.target.value === mainEl ? null : e.target.value);
@@ -432,11 +455,88 @@ export function Workspace() {
                   ))}
                 </select>
                 {isOwner && (
-                  <button className="rounded-full px-2 py-0.5 text-neutral-300 hover:bg-white/15 hover:text-white disabled:opacity-50"
-                    title="Refresh the assembly list from Onshape (1 API call)" onClick={refreshAssemblies} disabled={refreshingList}>
-                    {refreshingList ? "…" : <RefreshCw className="h-3 w-3" strokeWidth={1.75} aria-hidden />}
+                  <button className="rounded p-0.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-800 disabled:opacity-50"
+                    title="Refresh the assembly list from Onshape (1 API call)" onClick={refreshAssemblies} disabled={refreshingList} aria-label="Refresh assembly list">
+                    <RefreshCw className={`h-3 w-3 ${refreshingList ? "animate-spin" : ""}`} strokeWidth={1.75} aria-hidden />
                   </button>
                 )}
+              </div>
+            </div>
+          )}
+          <div className="min-w-0" title={isError ? link?.last_error ?? "" : status}>
+            <div className={kv}>Model</div>
+            <div className={`flex items-center gap-1.5 whitespace-nowrap text-[13px] font-semibold ${modelTone}`}>
+              <span className={`h-2 w-2 shrink-0 rounded-full ${modelDot}`} />{modelShort}
+            </div>
+          </div>
+          {api && (
+            <div className="hidden w-28 xl:block" title={`Planned Onshape API budget for this project until ${api.windowEnd}. Automatic updates follow the pace of the year; Update now can use the rest. Uploading a .glb uses no calls.`}>
+              <div className={kv}>API this year</div>
+              <div className={`text-[13px] font-semibold tabular-nums ${apiPct >= 90 ? "text-red-600" : "text-neutral-900"}`}>{api.used} / {api.budget}</div>
+              <div className="mt-0.5 h-[3px] overflow-hidden rounded-full bg-neutral-200">
+                <div className={`h-full ${apiPct >= 90 ? "bg-red-500" : apiPct >= 70 ? "bg-amber-400" : "bg-[var(--accent-ink)]"}`} style={{ width: `${Math.max(apiPct, 2)}%` }} />
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <button className="hidden items-center gap-2 rounded-md px-1.5 py-1 hover:bg-neutral-100 md:flex" onClick={() => setTab("team")} title="Who is in this project">
+            <span className="flex pl-1.5">
+              {sortedMembers.slice(0, 4).map((m) => (
+                <span key={m.user_id} title={m.display_name}
+                  className={`-ml-1.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-[10px] font-bold text-white ${online.has(m.user_id) ? "bg-neutral-800" : "bg-neutral-400"}`}>
+                  {initialsOf(m.display_name) || "?"}
+                </span>
+              ))}
+            </span>
+            <span className="text-xs text-neutral-500">{onlineCount} online</span>
+          </button>
+          {isOwner && (
+            <button className="btn hidden py-1.5 text-xs md:inline-flex" onClick={() => setShowShare(true)} title="A read-only link for mentors, sponsors or judges">
+              <Link2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Share
+            </button>
+          )}
+          {!isViewer && (
+            <label className="btn hidden cursor-pointer py-1.5 text-xs sm:inline-flex" title="Add a model by hand, with no Onshape API call. In Onshape: right-click the assembly tab, Export, format GLTF, .glb">
+              <Upload className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />{uploading ? "Uploading…" : "Upload .glb"}
+              <input type="file" accept=".glb,model/gltf-binary" className="hidden" disabled={uploading}
+                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) uploadModel(f); }} />
+            </label>
+          )}
+          {link && isOwner && (
+            <button className="btn-solid py-1.5 text-xs" onClick={manualSync} disabled={!!pending} title="Ask Onshape for the latest model now (about 4 API calls)">
+              <RefreshCw className={`h-3.5 w-3.5 ${pending ? "animate-spin" : ""}`} strokeWidth={1.75} aria-hidden /> {pending ? "Updating…" : "Update now"}
+            </button>
+          )}
+          {isOwner && (
+            <button className="rounded-md p-2 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900" onClick={() => setShowSettings(true)} title="Onshape settings" aria-label="Onshape settings">
+              <Settings className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+            </button>
+          )}
+          <span className="mx-0.5 hidden h-6 w-px bg-neutral-200 sm:block" />
+          <ProfileMenu session={session} />
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
+        {/* Model */}
+        <section className="flex min-h-[60vh] min-w-0 flex-1 flex-col">
+          <div className="ws-keep relative min-h-0 flex-1">
+            {latestFailed && !pending && (
+              <div className="absolute inset-x-0 top-0 z-20 bg-red-50 px-4 py-1.5 text-xs text-red-700">Last update failed: {latestFailed.error}</div>
+            )}
+            {modelStatus && (
+              <div className="absolute left-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full bg-white/95 px-4 py-1.5 text-sm font-medium text-neutral-700 shadow-lg ring-1 ring-neutral-200">
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-neutral-800 border-t-transparent" />
+                {modelStatus}
+              </div>
+            )}
+            {openRoots.length > 0 && (
+              <div className="absolute left-3 top-3 z-10 flex items-center gap-1 rounded-lg bg-neutral-950/75 py-1 pl-3 pr-1 text-xs text-neutral-300 shadow-lg ring-1 ring-white/10 backdrop-blur-md">
+                <span className="mr-1 whitespace-nowrap">Note <b className="text-white">{stepIdx >= 0 ? stepIdx + 1 : "–"}</b> of {openRoots.length}</span>
+                <button className="flex h-7 w-7 items-center justify-center rounded-md bg-white/10 text-white hover:bg-white/20" onClick={() => step(-1)} aria-label="Previous note" title="Previous open note"><ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden /></button>
+                <button className="flex h-7 w-7 items-center justify-center rounded-md bg-white/10 text-white hover:bg-white/20" onClick={() => step(1)} aria-label="Next note" title="Next open note"><ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden /></button>
               </div>
             )}
             {link && ready.length === 0 && !elPending && (
@@ -444,7 +544,7 @@ export function Workspace() {
                 <div className="max-w-sm rounded-xl bg-white/95 p-5 text-center shadow-xl">
                   <h3 className="font-semibold text-neutral-900">This assembly is not loaded yet</h3>
                   <p className="mt-1 text-sm text-neutral-600">
-                    Loading it asks Onshape for a 3D export. That uses about 3 API calls from your yearly quota.
+                    Loading it asks Onshape for a 3D export. That uses about 4 API calls from your yearly quota.
                   </p>
                   {isOwner ? (
                     <button className="btn-solid mt-4" onClick={manualSync} disabled={!!pending}>
@@ -457,19 +557,15 @@ export function Workspace() {
                 </div>
               </div>
             )}
-            <div className="absolute right-3 top-3 z-10 flex items-center gap-2">
-              {syncMsg && <span className="rounded-md bg-white/95 px-2 py-1 text-xs text-neutral-600 shadow">{syncMsg}</span>}
-              <label className="flex items-center gap-1 rounded-md bg-black/40 px-3 py-1.5 text-xs text-white backdrop-blur">
+            <div className="absolute right-3 top-3 z-10 flex max-w-[60%] items-center gap-2">
+              {(syncMsg || longStatus) && (
+                <span className={`truncate rounded-md px-2.5 py-1.5 text-xs shadow ${isError ? "bg-red-50 text-red-700" : "bg-white/95 text-neutral-700"}`} title={syncMsg ?? longStatus ?? ""}>
+                  {syncMsg ?? longStatus}
+                </span>
+              )}
+              <label className="flex shrink-0 items-center gap-1 rounded-md bg-black/40 px-2.5 py-1.5 text-xs text-white backdrop-blur" title="Turn on if the model lies on its side">
                 <input type="checkbox" checked={zUp} onChange={(e) => setZUp(e.target.checked)} /> Z up
               </label>
-              {!isViewer && (
-                <label className="btn cursor-pointer bg-white/95 py-1.5" title="Add a model by hand, with no Onshape API call. In Onshape: right-click the assembly tab, Export, format GLTF, .glb">
-                  {<Upload className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />}{uploading ? "Uploading…" : "Upload .glb"}
-                  <input type="file" accept=".glb,model/gltf-binary" className="hidden" disabled={uploading}
-                    onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) uploadModel(f); }} />
-                </label>
-              )}
-              {link && isOwner && <button className="btn-solid py-1.5" onClick={manualSync} disabled={!!pending}><RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Update now</button>}
             </div>
             <ModelViewer
               url={shownSnap ? modelUrl : null}
@@ -482,10 +578,19 @@ export function Workspace() {
                 setPendingPin(p);
                 setPendingPart(part);
                 setPinMode(false);
+                setTab("notes");
+                setSelectedNoteId(null);
+                setTimeout(() => document.getElementById("new-note")?.focus(), 50);
               }}
               handleRef={viewerRef}
               zUp={zUp}
               onReady={clearModelStatus}
+              toolbarStart={!isViewer ? (
+                <button onClick={() => setPinMode((v) => !v)} title="Click a spot on the model and write a note about it (P)"
+                  className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition ${pinMode ? "bg-white text-neutral-950" : "bg-[var(--accent)] text-neutral-950 hover:bg-[var(--accent-hover)]"}`}>
+                  <MessageSquarePlus className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />{pinMode ? "Cancel" : "Comment"}
+                </button>
+              ) : null}
             />
           </div>
           <Timeline
@@ -500,30 +605,44 @@ export function Workspace() {
           />
         </section>
 
-        {/* Sağ: notlar */}
-        <aside className="card flex h-[60vh] w-full shrink-0 flex-col overflow-hidden xl:h-auto xl:w-96">
-          <NotesPanel
-            teamId={team.id}
-            userId={session.user.id}
-            userName={displayNameOf(session)}
-            isOwner={isOwner}
-            notes={notes}
-            memberNames={members.map((m) => m.display_name)}
-            people={members.filter((m) => m.role !== "viewer").map((m) => ({ id: m.user_id, name: m.display_name }))}
-            readOnly={isViewer}
-            getView={() => viewerRef.current?.getView() ?? null}
-            pendingPart={pendingPart}
-            onOpenView={openView}
-            onDeleted={(id) => setNotes((x) => x.filter((n) => n.id !== id && n.parent_id !== id))}
-            pinIndex={pinIndex}
-            currentSnapshotId={shownSnapId}
-            selectedNoteId={selectedNoteId}
-            onSelectNote={selectNote}
-            pinMode={pinMode}
-            setPinMode={setPinMode}
-            pendingPin={pendingPin}
-            clearPendingPin={() => { setPendingPin(null); setPendingPart(null); }}
-          />
+        {/* Side panel: notes, Onshape activity, team */}
+        <aside className="flex h-[75vh] w-full shrink-0 flex-col border-t border-neutral-200 bg-white xl:h-auto xl:w-[23rem] xl:border-l xl:border-t-0">
+          <nav className="flex shrink-0 items-center gap-1 border-b border-neutral-200 px-2">
+            {tabBtn("notes", `Notes${openRoots.length ? ` · ${openRoots.length}` : ""}`)}
+            {tabBtn("activity", "Activity")}
+            {tabBtn("team", `Team · ${members.length}`)}
+          </nav>
+          <div className={`min-h-0 flex-1 ${tab === "notes" ? "flex flex-col" : "hidden"}`}>
+            <NotesPanel
+              teamId={team.id}
+              userId={session.user.id}
+              userName={displayNameOf(session)}
+              isOwner={isOwner}
+              notes={notes}
+              memberNames={members.map((m) => m.display_name)}
+              people={members.filter((m) => m.role !== "viewer").map((m) => ({ id: m.user_id, name: m.display_name }))}
+              readOnly={isViewer}
+              getView={() => viewerRef.current?.getView() ?? null}
+              pendingPart={pendingPart}
+              onOpenView={openView}
+              onDeleted={(id) => { setNotes((x) => x.filter((n) => n.id !== id && n.parent_id !== id)); if (id === selectedNoteId) setSelectedNoteId(null); }}
+              pinIndex={pinIndex}
+              currentSnapshotId={shownSnapId}
+              selectedNoteId={selectedNoteId}
+              onSelectNote={selectNote}
+              pinMode={pinMode}
+              setPinMode={setPinMode}
+              pendingPin={pendingPin}
+              clearPendingPin={() => { setPendingPin(null); setPendingPart(null); }}
+            />
+          </div>
+          {tab === "activity" && <div className="min-h-0 flex-1 overflow-y-auto"><ActivityTab edits={recentEdits} /></div>}
+          {tab === "team" && (
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <TeamTab team={team} setTeam={setTeam} isOwner={isOwner} userId={session.user.id} members={members} online={online}
+                memberErr={memberErr} changeRole={changeRole} onSettings={() => setShowSettings(true)} onShare={() => setShowShare(true)} />
+            </div>
+          )}
         </aside>
       </div>
 
@@ -540,70 +659,23 @@ export function Workspace() {
 export function WorkspaceSkeleton({ staticBar = false }: { staticBar?: boolean }) {
   const bar = "animate-pulse rounded bg-neutral-200";
   return (
-    <div className="flex h-screen flex-col">
-      {staticBar ? <div className="h-14 border-b border-neutral-200 bg-white" /> : <TopBar />}
-      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 xl:flex-row">
-        <div className="hidden w-14 shrink-0 rounded-2xl bg-neutral-900 xl:block" />
-        <aside className="card hidden w-[17.75rem] shrink-0 flex-col overflow-hidden xl:flex">
-          <div className="flex gap-3 border-b border-neutral-200 p-4">
-            <div className="h-12 w-12 animate-pulse rounded-lg bg-neutral-200" />
-            <div className="flex-1 space-y-2 pt-1"><div className={`h-4 w-3/4 ${bar}`} /><div className={`h-3 w-1/2 ${bar}`} /></div>
-          </div>
-          <div className="space-y-4 p-4">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="flex items-center gap-3"><div className="h-8 w-8 animate-pulse rounded-full bg-neutral-200" /><div className="flex-1 space-y-1.5"><div className={`h-3 w-2/3 ${bar}`} /><div className={`h-2.5 w-1/3 ${bar}`} /></div></div>
-            ))}
-          </div>
-        </aside>
-        <section className="card relative flex min-h-[50vh] flex-1 items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_top,#62656b_0%,#3a3c41_50%,#1c1d20_100%)]">
+    <div className="ws flex h-screen flex-col">
+      <div className="flex h-14 shrink-0 items-center gap-4 border-b border-neutral-200 bg-white px-4">
+        <div className="h-7 w-7 animate-pulse rounded-md bg-neutral-200" />
+        {!staticBar && <><div className={`h-4 w-32 ${bar}`} /><div className={`hidden h-4 w-24 lg:block ${bar}`} /><div className={`hidden h-4 w-24 lg:block ${bar}`} /></>}
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
+        <section className="relative flex min-h-[60vh] flex-1 items-center justify-center bg-[radial-gradient(ellipse_at_top,#62656b_0%,#3a3c41_50%,#1c1d20_100%)]">
           <div className="flex items-center gap-2 rounded-full bg-white/95 px-4 py-1.5 text-sm font-medium text-neutral-700 shadow-lg">
             <span className="h-3 w-3 animate-spin rounded-full border-2 border-neutral-800 border-t-transparent" />
             Opening project…
           </div>
         </section>
-        <aside className="card hidden w-96 shrink-0 flex-col gap-3 p-3 xl:flex">
-          <div className={`h-4 w-1/3 ${bar}`} />
-          <div className="h-20 animate-pulse rounded-lg bg-neutral-100" />
+        <aside className="hidden w-[23rem] shrink-0 flex-col gap-3 border-l border-neutral-200 bg-white p-4 xl:flex">
+          <div className={`h-5 w-1/2 ${bar}`} />
           {[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-lg bg-neutral-100" />)}
         </aside>
       </div>
-    </div>
-  );
-}
-
-/** Strip above the model: what still needs work, and a quick way to pin a new note */
-function WorkBar({ notes, userId, canWrite, pinMode, onPin }: { notes: Note[]; userId: string; canWrite: boolean; pinMode: boolean; onPin: () => void }) {
-  const open = notes.filter((n) => !n.parent_id && !n.resolved);
-  const done = notes.filter((n) => !n.parent_id && n.resolved).length;
-  const q = open.filter((n) => n.kind === "question").length;
-  const sg = open.filter((n) => n.kind === "suggestion").length;
-  const urgent = open.filter((n) => n.priority === "high" || n.priority === "critical").length;
-  const mine = open.filter((n) => n.assignee_id === userId).length;
-  const total = open.length + done;
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-neutral-200 bg-neutral-50 px-3 py-2 text-xs">
-      <span className="flex items-center gap-1.5 font-semibold text-neutral-900">
-        <span className={`h-2 w-2 rounded-full ${open.length ? "bg-amber-500" : "bg-[var(--accent)]"}`} />
-        {open.length ? `${open.length} open ${open.length === 1 ? "item" : "items"} to work on` : "Nothing open, all caught up"}
-      </span>
-      {q > 0 && <span className="text-neutral-600">{q} question{q > 1 ? "s" : ""}</span>}
-      {sg > 0 && <span className="text-neutral-600">{sg} suggestion{sg > 1 ? "s" : ""}</span>}
-      {urgent > 0 && <span className="font-medium text-red-600">{urgent} high priority</span>}
-      {mine > 0 && <span className="rounded-full bg-[#4aff28]/40 px-2 py-0.5 font-medium text-neutral-900">{mine} assigned to you</span>}
-      {total > 0 && (
-        <span className="flex items-center gap-1.5 text-neutral-500">
-          <span className="h-1.5 w-16 overflow-hidden rounded-full bg-neutral-200">
-            <span className="block h-full bg-[var(--accent)]" style={{ width: `${Math.round((done / total) * 100)}%` }} />
-          </span>
-          {done}/{total} resolved
-        </span>
-      )}
-      {canWrite && (
-        <button onClick={onPin}
-          className={`ml-auto inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-semibold transition ${pinMode ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white text-neutral-800 hover:border-neutral-400"}`}>
-          {!pinMode && <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />}{pinMode ? "Click the model… (cancel)" : "Mark something to fix"}
-        </button>
-      )}
     </div>
   );
 }
