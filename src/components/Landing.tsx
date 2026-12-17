@@ -122,7 +122,7 @@ export function Landing() {
               <a href="#how" className="px-2 text-sm font-medium text-neutral-300 underline-offset-4 hover:text-white hover:underline">See how it works ↓</a>
             </div>
             <dl className="mt-10 flex max-w-xl flex-wrap gap-x-10 gap-y-4">
-              {[["1,300+", "parts in one live view"], ["0", "installs, runs in the browser"], ["Free", "with a free Onshape plan"]].map(([v, l]) => (
+              {[["1,300+", "parts in one live view"], ["Free", "with a free Onshape plan"]].map(([v, l]) => (
                 <div key={l}>
                   <dt className="font-display text-2xl font-semibold text-white">{v}</dt>
                   <dd className="text-xs text-neutral-400">{l}</dd>
