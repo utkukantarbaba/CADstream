@@ -28,6 +28,17 @@ const FEATURES = [
   },
 ];
 
+const WHY = [
+  { title: "Open one link", body: "The latest robot in 3D. No Onshape needed.",
+    icon: <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg> },
+  { title: "Pin a note", body: "Click the part. Ask, note or suggest.",
+    icon: <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg> },
+  { title: "Team replies", body: "Everyone sees it. @mention who fixes it.",
+    icon: <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg> },
+  { title: "Mark it done", body: "Resolve it. The model updates itself.",
+    icon: <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg> },
+];
+
 const GALLERY = [
   { label: "Competition robot", note: "640+ parts", img: SCREENS.model },
   { label: "Gearbox", note: "Plates, gears, shafts", img: SCREENS.gearbox },
@@ -145,50 +156,39 @@ export function Landing() {
           </div>
         </div>
 
-        {/* Why: before / after */}
+        {/* Why: short visual flow */}
         <section id="why" className="border-b border-neutral-200 bg-neutral-50">
           <div className="mx-auto max-w-6xl px-6 py-20">
             <p className="text-sm font-semibold uppercase tracking-wide text-[var(--accent-ink)]">Why CADstream</p>
             <h2 data-reveal className="mt-2 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl">
-              One shared place to follow the design and talk about it
+              No more CAD screenshots in the group chat
             </h2>
-            <p className="mt-4 max-w-2xl text-neutral-600">
-              In a team, a few people design and everyone else wants to see the progress and help. CADstream shows the
-              latest version of your Onshape model to the whole team, live, and lets anyone leave a note right on the
-              part they mean.
-            </p>
-            <div data-reveal className="mt-10 grid gap-5 md:grid-cols-2">
-              <div className="rounded-2xl border border-neutral-200 bg-white p-6">
-                <h3 className="flex items-center gap-2 font-semibold text-neutral-500">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-neutral-200 text-xs text-neutral-500">✕</span>
-                  The usual way
-                </h3>
-                <ol className="mt-4 space-y-3 text-sm text-neutral-600">
-                  {[
-                    "Someone opens Onshape and digs through the assembly.",
-                    "They spot a problem, take a screenshot and post it in the group chat.",
-                    "Others try to guess which part it is and reply in a long thread.",
-                    "The message gets buried, and nobody knows if it was fixed.",
-                  ].map((t, i) => (
-                    <li key={t} className="flex gap-3"><span className="font-mono text-xs text-neutral-400">{i + 1}</span>{t}</li>
-                  ))}
-                </ol>
+            <p className="mt-3 max-w-xl text-neutral-600">Your team sees the robot live and talks about it right on the part.</p>
+
+            <div data-reveal className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {WHY.map((w, i) => (
+                <div key={w.title} className="relative rounded-2xl border border-neutral-200 bg-white p-5">
+                  <div className="flex items-center justify-between">
+                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-neutral-900 text-[var(--accent)]">{w.icon}</span>
+                    <span className="font-mono text-xs text-neutral-400">0{i + 1}</span>
+                  </div>
+                  <h3 className="mt-4 font-semibold text-neutral-900">{w.title}</h3>
+                  <p className="mt-1 text-sm text-neutral-500">{w.body}</p>
+                  {i < WHY.length - 1 && (
+                    <span className="absolute -right-3 top-1/2 z-10 hidden h-6 w-6 -translate-y-1/2 place-items-center rounded-full border border-neutral-200 bg-white text-xs text-neutral-400 lg:grid">→</span>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div data-reveal className="mt-6 grid gap-3 text-sm md:grid-cols-2">
+              <div className="flex items-center gap-3 rounded-xl border border-neutral-200 bg-white px-4 py-3 text-neutral-500">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-neutral-200 text-xs">✕</span>
+                <span><b className="font-medium text-neutral-700">Before:</b> screenshot → group chat → lost</span>
               </div>
-              <div className="rounded-2xl border-2 border-[var(--accent)] bg-white p-6 shadow-sm">
-                <h3 className="flex items-center gap-2 font-semibold text-neutral-900">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-xs text-neutral-950">✓</span>
-                  With CADstream
-                </h3>
-                <ol className="mt-4 space-y-3 text-sm text-neutral-700">
-                  {[
-                    "Everyone opens one link and sees the latest robot in 3D, no Onshape needed.",
-                    "Spot a problem? Pin a note, question or suggestion right on the part.",
-                    "The whole team sees it at once, replies under it and @mentions who should fix it.",
-                    "When it is done, mark it resolved. The model updates itself as the design changes.",
-                  ].map((t, i) => (
-                    <li key={t} className="flex gap-3"><span className="font-mono text-xs font-semibold text-[var(--accent-ink)]">{i + 1}</span>{t}</li>
-                  ))}
-                </ol>
+              <div className="flex items-center gap-3 rounded-xl border-2 border-[var(--accent)] bg-white px-4 py-3 text-neutral-700">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--accent)] text-xs text-neutral-950">✓</span>
+                <span><b className="font-medium text-neutral-900">Now:</b> note on the part → fixed → resolved</span>
               </div>
             </div>
           </div>
