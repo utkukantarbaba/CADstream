@@ -28,7 +28,7 @@ const FEATURES = [
 ];
 
 const GALLERY = [
-  { label: "Competition robot", note: "1,300+ parts", img: SCREENS.model },
+  { label: "Competition robot", note: "640+ parts", img: SCREENS.model },
   { label: "Gearbox", note: "Plates, gears, shafts", img: SCREENS.gearbox },
   { label: "Drive module", note: "Tube, gusset, wheel", img: SCREENS.bracket },
   { label: "Belt drive", note: "Pulleys and belt", img: SCREENS.pulley },
@@ -255,13 +255,42 @@ export function Landing() {
           <div className="mx-auto max-w-6xl px-6 py-20 text-center">
             <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">See every part, right where it sits</h2>
             <p className="mx-auto mt-3 max-w-2xl text-neutral-400">
-              The assembly comes straight from Onshape with every part in place. Members and recent edits on the left,
-              team notes on the right.
+              The assembly comes straight from Onshape with every part in place. Search the parts tree, pick a part to
+              preview it, hide or isolate it, cut a section or measure between parts.
             </p>
             <Frame dark className="mt-12" reveal>
-              <Image src={SCREENS.workspace.src} width={SCREENS.workspace.w} height={SCREENS.workspace.h}
-                alt="A CADstream project page with a robot in the middle" className="h-auto w-full" />
+              <Image src={SCREENS.tools.src} width={SCREENS.tools.w} height={SCREENS.tools.h}
+                alt="The CADstream viewer with the parts tree and a selected gear shown in 3D" className="h-auto w-full" />
             </Frame>
+          </div>
+        </section>
+
+        {/* Field view with a short drive video */}
+        <section id="field" className="scroll-mt-14 bg-neutral-950 text-white">
+          <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-20 lg:grid-cols-2">
+            <div data-reveal>
+              <span className="text-xs font-semibold uppercase tracking-widest text-[var(--accent)]">Field view</span>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Put your robot on the field</h2>
+              <p className="mt-4 text-neutral-400">
+                Turn on Field and your robot drops onto the 2026 REBUILT competition field at true scale. Drag it around
+                or drive it with the arrow keys to check reach, clearances and paths before anything is built.
+              </p>
+              <ul className="mt-6 space-y-3 text-sm text-neutral-300">
+                <li className="flex gap-3"><span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" />Real field model, robot at true size</li>
+                <li className="flex gap-3"><span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" />Drag or drive with the arrow keys</li>
+                <li className="flex gap-3"><span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" />Robot stays inside the field walls</li>
+              </ul>
+            </div>
+            <div>
+              <Frame dark reveal>
+                <video autoPlay muted loop playsInline preload="metadata" poster={SCREENS.fieldPoster.src}
+                  width={SCREENS.fieldPoster.w} height={SCREENS.fieldPoster.h} className="h-auto w-full"
+                  aria-label="A robot driving and turning on the competition field">
+                  <source src="/video/field-drive.webm" type="video/webm" />
+                  <source src="/video/field-drive.mp4" type="video/mp4" />
+                </video>
+              </Frame>
+            </div>
           </div>
         </section>
 

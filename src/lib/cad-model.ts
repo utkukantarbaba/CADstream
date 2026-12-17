@@ -426,7 +426,17 @@ function partObjectOf(mesh: Mesh): Object3D {
 }
 
 function cleanName(n: string) {
-  return n.replace(/_/g, " ").replace(/\s+/g, " ").trim();
+  return fixUtf8(n).replace(/_/g, " ").replace(/^occurrence of /i, "").replace(/\s+/g, " ").trim();
+}
+
+/** Undo UTF-8 text that was read as Latin-1 (e.g. "MAÄ°N" back to "MAİN") */
+function fixUtf8(n: string) {
+  if (!/[ÃÄÅÂ]/.test(n) || /[^\u0000-\u00ff]/.test(n)) return n;
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(n, (c) => c.charCodeAt(0)));
+  } catch {
+    return n;
+  }
 }
 
 function pathOf(obj: Object3D, scene: Object3D): string[] {
