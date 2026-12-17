@@ -28,19 +28,21 @@ export function AuthForm({ initialMode = "signin" }: { initialMode?: Mode }) {
       if (error) return setMsg(error.message);
       return setSent(true);
     }
-    const { data, error } =
-      mode === "signin"
-        ? await sb.auth.signInWithPassword({ email, password })
-        : await sb.auth.signUp({
-            email,
-            password,
-            options: { data: { display_name: name.trim() } },
-          });
+    if (mode === "signup") {
+      const res = await fetch("/api/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password, name }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setBusy(false);
+        return setMsg(j.error ?? "Sign up failed");
+      }
+    }
+    const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
     if (error) return setMsg(error.message);
-    if (mode === "signup" && !data.session) {
-      return setMsg("Almost done. Confirm your account with the link we emailed you, then sign in.");
-    }
     router.replace("/projects");
   }
 

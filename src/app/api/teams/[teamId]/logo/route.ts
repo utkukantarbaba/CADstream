@@ -1,4 +1,5 @@
 import { errorResponse, HttpError, requireMember } from "@/lib/api-auth";
+import { ensureSchema, waitForLogoColumn } from "@/lib/migrate";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const BUCKET = "logos";
@@ -52,7 +53,10 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[teamId]/
     });
     if (up.error) throw up.error;
     const url = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
-    const { error } = await db.from("teams").update({ logo_url: url }).eq("id", teamId);
+    let { error } = await db.from("teams").update({ logo_url: url }).eq("id", teamId);
+    if (missingColumn(error) && (await ensureSchema().catch(() => false)) && (await waitForLogoColumn())) {
+      ({ error } = await db.from("teams").update({ logo_url: url }).eq("id", teamId));
+    }
     if (error) {
       await db.storage.from(BUCKET).remove([path]);
       throw new HttpError(500, missingColumn(error) ? SQL_HINT : error.message);
