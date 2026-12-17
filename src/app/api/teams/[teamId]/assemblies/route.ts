@@ -7,7 +7,7 @@ import { callCounter, listAssemblies, loadKeys, loadLink } from "@/lib/sync";
 export async function POST(req: Request, ctx: RouteContext<"/api/teams/[teamId]/assemblies">) {
   try {
     const { teamId } = await ctx.params;
-    await requireMember(req, teamId);
+    await requireMember(req, teamId, true);
     const link = await loadLink(teamId);
     if (!link) throw new HttpError(400, "Connect Onshape first");
     const { data: row } = await supabaseAdmin().from("onshape_links").select("*").eq("team_id", teamId).single();

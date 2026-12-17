@@ -20,7 +20,7 @@ export const maxDuration = 120;
 export async function POST(req: Request, ctx: RouteContext<"/api/teams/[teamId]/sync">) {
   try {
     const { teamId } = await ctx.params;
-    await requireMember(req, teamId);
+    await requireMember(req, teamId, true);
     const { mode, elementId } = (await req.json().catch(() => ({}))) as { mode?: string; elementId?: string };
     const link = await loadLink(teamId);
     if (!link) throw new HttpError(400, "Connect Onshape first");

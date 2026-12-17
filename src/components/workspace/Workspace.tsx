@@ -252,8 +252,9 @@ export function Workspace() {
   }, [shownSnap?.id, shownSnap?.storage_path]);
 
   // Bekleyen değişiklikleri otomatik çek + webhook kaçarsa bekleyen çekimi kontrol et
+  // Only the owner's page spends Onshape API calls (the owner decided this)
   useEffect(() => {
-    if (!team || !link) return;
+    if (!team || !link || role !== "owner") return;
     const tick = async () => {
       try {
         const since = link.last_export_at ? (Date.now() - Date.parse(link.last_export_at)) / 60000 : Infinity;
@@ -275,7 +276,7 @@ export function Workspace() {
     };
     const id = setInterval(tick, 60_000);
     return () => clearInterval(id);
-  }, [team, link, pending]);
+  }, [team, link, pending, role]);
 
   // The assembly list is fetched once (1 API call) for links made before multi-assembly support
   const listAskedRef = useRef(false);
@@ -292,10 +293,10 @@ export function Workspace() {
     }
   }, [team]);
   useEffect(() => {
-    if (!link || link.assemblies || listAskedRef.current) return;
+    if (!link || link.assemblies || listAskedRef.current || role !== "owner") return;
     listAskedRef.current = true;
     refreshAssemblies();
-  }, [link, refreshAssemblies]);
+  }, [link, refreshAssemblies, role]);
 
   const manualSync = useCallback(async () => {
     if (!team) return;
@@ -391,7 +392,7 @@ export function Workspace() {
   else if (link.has_pending_changes) {
     const since = link.last_export_at ? (now - Date.parse(link.last_export_at)) / 60000 : AUTO_MIN;
     const left = Math.max(0, Math.ceil(AUTO_MIN - since));
-    status = left > 0 ? `New changes in Onshape, auto-update in ~${left >= 120 ? `${Math.round(left / 60)} h` : `${left} min`}. Press Update now to refresh sooner.` : "Pulling new changes…";
+    status = left > 0 ? `New changes in Onshape, auto-update in ~${left >= 120 ? `${Math.round(left / 60)} h` : `${left} min`}. ${role === "owner" ? "Press Update now to refresh sooner." : "The owner can refresh sooner."}` : "Pulling new changes…";
   } else status = link.last_export_at ? `Up to date · ${timeAgo(link.last_export_at)}` : "Connected";
   const isError = link?.status === "error";
   const recentEdits = (link?.recent_edits ?? []).filter(
@@ -589,10 +590,12 @@ export function Workspace() {
                     <option key={a.id} value={a.id}>{a.name}{a.id === mainEl ? " (main)" : ""}</option>
                   ))}
                 </select>
-                <button className="rounded-full px-2 py-0.5 text-neutral-300 hover:bg-white/15 hover:text-white disabled:opacity-50"
-                  title="Refresh the assembly list from Onshape (1 API call)" onClick={refreshAssemblies} disabled={refreshingList}>
-                  {refreshingList ? "…" : <RefreshCw className="h-3 w-3" strokeWidth={1.75} aria-hidden />}
-                </button>
+                {isOwner && (
+                  <button className="rounded-full px-2 py-0.5 text-neutral-300 hover:bg-white/15 hover:text-white disabled:opacity-50"
+                    title="Refresh the assembly list from Onshape (1 API call)" onClick={refreshAssemblies} disabled={refreshingList}>
+                    {refreshingList ? "…" : <RefreshCw className="h-3 w-3" strokeWidth={1.75} aria-hidden />}
+                  </button>
+                )}
               </div>
             )}
             {link && ready.length === 0 && !elPending && (
@@ -602,9 +605,13 @@ export function Workspace() {
                   <p className="mt-1 text-sm text-neutral-600">
                     Loading it asks Onshape for a 3D export. That uses about 3 API calls from your yearly quota.
                   </p>
-                  <button className="btn-solid mt-4" onClick={manualSync} disabled={!!pending}>
-                    {pending ? "Another export is running…" : "Load this assembly"}
-                  </button>
+                  {isOwner ? (
+                    <button className="btn-solid mt-4" onClick={manualSync} disabled={!!pending}>
+                      {pending ? "Another export is running…" : "Load this assembly"}
+                    </button>
+                  ) : (
+                    <p className="mt-3 text-xs text-neutral-500">Only the project owner can load assemblies, since it uses the project&apos;s Onshape API budget. Members can still upload a .glb.</p>
+                  )}
                   {syncMsg && <p className="mt-2 text-xs text-neutral-500">{syncMsg}</p>}
                 </div>
               </div>
@@ -621,7 +628,7 @@ export function Workspace() {
                     onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) uploadModel(f); }} />
                 </label>
               )}
-              {link && !isViewer && <button className="btn-solid py-1.5" onClick={manualSync} disabled={!!pending}><RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Update now</button>}
+              {link && isOwner && <button className="btn-solid py-1.5" onClick={manualSync} disabled={!!pending}><RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Update now</button>}
             </div>
             <ModelViewer
               url={shownSnap ? modelUrl : null}

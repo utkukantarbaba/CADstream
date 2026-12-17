@@ -16,7 +16,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/snapshots/[id]/
       .eq("id", id)
       .maybeSingle();
     if (!snap) throw new HttpError(404, "Not found");
-    await requireMember(req, snap.team_id);
+    await requireMember(req, snap.team_id, true);
     if (snap.status !== "pending") return Response.json({ status: snap.status });
     // Every check costs API calls: wait for the webhook first, then ask at most every 2 minutes, 4 times in all
     const checkedAgo = snap.checked_at ? Date.now() - Date.parse(snap.checked_at) : Infinity;
