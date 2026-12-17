@@ -138,7 +138,8 @@ export function NotesPanel(p: Props) {
   const [assignee, setAssignee] = useState("");
   const [priority, setPriority] = useState<Priority | "">("");
   const [due, setDue] = useState("");
-  const [withView, setWithView] = useState(false);
+  // Camera angle captured from the 3D view, saved with the next note
+  const [savedView, setSavedView] = useState<CamView | null>(null);
   const [showFilters, setShowFilters] = useState(false);
 
   const names = useMemo(() => [...new Set(p.memberNames)], [p.memberNames]);
@@ -184,7 +185,7 @@ export function NotesPanel(p: Props) {
     setError(null);
     setPosting(true);
     const who = p.people.find((m) => m.id === assignee);
-    const camera = withView ? p.getView() : null;
+    const camera = savedView;
     const extra = {
       ...(camera ? { camera } : {}),
       ...(p.pendingPin && p.pendingPart ? { part_name: p.pendingPart } : {}),
@@ -208,7 +209,7 @@ export function NotesPanel(p: Props) {
     setAssignee("");
     setPriority("");
     setDue("");
-    setWithView(false);
+    setSavedView(null);
     p.clearPendingPin();
     if (filter === "resolved") setFilter("open");
   }
@@ -305,10 +306,14 @@ export function NotesPanel(p: Props) {
               {KIND_LABEL[k]}
             </button>
           ))}
-          <label className="ml-auto flex cursor-pointer items-center gap-1 text-xs text-neutral-500" title="Save the current camera angle with the note, so others see exactly what you see">
-            <input type="checkbox" checked={withView} onChange={(e) => setWithView(e.target.checked)} /> <Camera className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> View
-          </label>
         </div>
+        {savedView && (
+          <div className="flex items-center gap-2 rounded-md bg-[#4aff28]/15 px-2 py-1 text-xs text-neutral-800">
+            <Check className="h-3.5 w-3.5 text-[var(--accent-ink)]" strokeWidth={2} aria-hidden />
+            Camera angle attached. Others will open the note from exactly this view.
+            <button type="button" className="ml-auto text-neutral-500 hover:text-neutral-900" onClick={() => setSavedView(null)} aria-label="Remove camera angle"><X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>
+          </div>
+        )}
         {details && (
           <div className="grid grid-cols-2 gap-1.5 text-xs">
             <select className="input col-span-2 py-1 text-xs" value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="Assign to">
@@ -334,6 +339,11 @@ export function NotesPanel(p: Props) {
           {p.pendingPin && !p.pinMode && (
             <button type="button" className="text-xs text-neutral-500 underline" onClick={p.clearPendingPin}>remove</button>
           )}
+          <button type="button" className={`btn px-2 py-1.5 text-xs ${savedView ? "border-[var(--accent-ink)] text-[var(--accent-ink)]" : ""}`}
+            onClick={() => { const v = p.getView(); setSavedView(savedView ? null : v); if (!v && !savedView) setError("Open the 3D model first to save a camera angle."); }}
+            title="Attach the current camera angle of the 3D view to this note" aria-label="Attach camera angle">
+            <Camera className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />{savedView ? "Saved" : null}
+          </button>
           <button type="button" className={`text-xs font-medium ${details ? "text-neutral-900" : "text-neutral-500 hover:text-neutral-900"}`} onClick={() => setDetails(!details)}>
             {details ? "− Details" : "+ Assign, priority, due"}
           </button>

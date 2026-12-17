@@ -37,16 +37,20 @@ const label = "text-[11px] font-semibold uppercase tracking-[0.08em] text-neutra
 export function ProjectPanel(p: Props) {
   const { team, link, isOwner } = p;
   const [open, setOpen] = useState<Record<SectionId, boolean>>({ project: true, team: true, activity: true });
+  // Which page of the inspector is shown; clicking the active icon again hides the inspector
   const [active, setActive] = useState<SectionId>("project");
+  const [hidden, setHidden] = useState(false);
   const [editStart, setEditStart] = useState(false);
   const [memberMenu, setMemberMenu] = useState<string | null>(null);
-  const [settingsMenu, setSettingsMenu] = useState(false);
 
   const go = (id: SectionId) => {
+    if (id === active && !hidden) return setHidden(true);
+    setHidden(false);
     setActive(id);
     setOpen((o) => ({ ...o, [id]: true }));
-    requestAnimationFrame(() => document.getElementById(`panel-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
+  // Project page shows everything; Team and Activity pages show only their section
+  const shows = (id: SectionId) => active === "project" || active === id;
   const toggle = (id: SectionId) => setOpen((o) => ({ ...o, [id]: !o[id] }));
 
   const sorted = [...p.members].sort((a, b) =>
@@ -61,41 +65,37 @@ export function ProjectPanel(p: Props) {
 
   const railBtn = (id: SectionId, icon: ReactNode, title: string) => (
     <button key={id} onClick={() => go(id)} title={title} aria-label={title}
-      className={`flex h-10 w-10 items-center justify-center rounded-lg transition ${active === id ? "bg-white/10 text-white shadow-[inset_2px_0_0_var(--accent)]" : "text-neutral-400 hover:bg-white/5 hover:text-white"}`}>
+      className={`flex h-10 w-10 items-center justify-center rounded-lg transition ${active === id && !hidden ? "bg-white/10 text-white shadow-[inset_2px_0_0_var(--accent)]" : "text-neutral-400 hover:bg-white/5 hover:text-white"}`}>
       {icon}
     </button>
   );
   const ic = "h-[18px] w-[18px]";
 
   return (
-    <div className="flex w-full shrink-0 gap-3 xl:w-[21rem]">
+    <div className={`flex shrink-0 gap-3 ${hidden ? "w-auto" : "w-full xl:w-[21rem]"}`}>
       {/* Icon rail */}
       <nav className="hidden w-14 shrink-0 flex-col items-center gap-1.5 rounded-2xl bg-neutral-900 py-3 shadow-[0_1px_2px_rgb(0_0_0/0.08),0_4px_16px_rgb(0_0_0/0.08)] sm:flex">
         {railBtn("project", <House className={ic} strokeWidth={1.6} />, "Project")}
         {railBtn("team", <Users className={ic} strokeWidth={1.6} />, "Team")}
         {railBtn("activity", <Activity className={ic} strokeWidth={1.6} />, "Onshape activity")}
+        {hidden && <span className="mt-1 px-1 text-center text-[9px] leading-tight text-neutral-500">Click an icon to open</span>}
         {isOwner && (
-          <div className="relative">
-            <button onClick={() => setSettingsMenu((v) => !v)} title="Settings" aria-label="Settings"
-              className={`flex h-10 w-10 items-center justify-center rounded-lg transition ${settingsMenu ? "bg-white/10 text-white" : "text-neutral-400 hover:bg-white/5 hover:text-white"}`}>
+          <>
+            <span className="my-1 h-px w-6 bg-white/10" />
+            <button onClick={p.onShare} title={team.share_token ? "Share link (on)" : "Share link"} aria-label="Share link"
+              className="flex h-10 w-10 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-white/5 hover:text-white">
+              <Link2 className={ic} strokeWidth={1.6} />
+            </button>
+            <button onClick={p.onSettings} title="Onshape settings" aria-label="Onshape settings"
+              className="flex h-10 w-10 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-white/5 hover:text-white">
               <Settings className={ic} strokeWidth={1.6} />
             </button>
-            {settingsMenu && (
-              <div className="absolute left-12 top-0 z-40 w-48 overflow-hidden rounded-lg border border-neutral-200 bg-white py-1 text-sm shadow-xl" onMouseLeave={() => setSettingsMenu(false)}>
-                <button className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-neutral-100" onClick={() => { setSettingsMenu(false); p.onSettings(); }}>
-                  <Settings className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Onshape settings
-                </button>
-                <button className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-neutral-100" onClick={() => { setSettingsMenu(false); p.onShare(); }}>
-                  <Link2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> {team.share_token ? "Share link (on)" : "Share link"}
-                </button>
-              </div>
-            )}
-          </div>
+          </>
         )}
       </nav>
 
       {/* Inspector */}
-      <aside className="card flex min-w-0 flex-1 flex-col overflow-hidden">
+      <aside className={`card min-w-0 flex-1 flex-col overflow-hidden ${hidden ? "hidden" : "flex"}`}>
         <div className="flex items-center gap-3 border-b border-neutral-200 p-4">
           {isOwner ? (
             <LogoEditor teamId={team.id} name={team.name} url={team.logo_url ?? null}
@@ -110,7 +110,7 @@ export function ProjectPanel(p: Props) {
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <Section id="project" title="Project" open={open.project} onToggle={() => toggle("project")}>
+          {active === "project" && <Section id="project" title="Project" open={open.project} onToggle={() => toggle("project")}>
             <dl className="space-y-2 text-[13px]">
               <Row k="Document">
                 {link?.document_url ? (
@@ -183,9 +183,9 @@ export function ProjectPanel(p: Props) {
                 </>
               )}
             </dl>
-          </Section>
+          </Section>}
 
-          <Section id="team" title={`Team · ${p.members.length}`} open={open.team} onToggle={() => toggle("team")}
+          {shows("team") && <Section id="team" title={`Team · ${p.members.length}`} open={open.team} onToggle={() => toggle("team")}
             extra={onlineCount > 0 && (
               <span className="flex items-center gap-1 text-[11px] font-medium normal-case tracking-normal text-[var(--accent-ink)]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />{onlineCount} online
@@ -226,9 +226,9 @@ export function ProjectPanel(p: Props) {
               })}
             </ul>
             {p.memberErr && <p className="mt-2 text-xs text-red-600">{p.memberErr}</p>}
-          </Section>
+          </Section>}
 
-          <Section id="activity" title="Onshape activity" open={open.activity} onToggle={() => toggle("activity")} last>
+          {shows("activity") && <Section id="activity" title="Onshape activity" open={open.activity} onToggle={() => toggle("activity")} last>
             {p.recentEdits.length > 0 ? (
               <ol className="relative space-y-3 before:absolute before:bottom-2 before:left-[13px] before:top-2 before:w-px before:bg-neutral-200">
                 {p.recentEdits.slice(0, 10).map((e, i) => (
@@ -248,7 +248,7 @@ export function ProjectPanel(p: Props) {
             ) : (
               <p className="text-xs text-neutral-400">Shown after the next update from Onshape.</p>
             )}
-          </Section>
+          </Section>}
         </div>
       </aside>
     </div>
