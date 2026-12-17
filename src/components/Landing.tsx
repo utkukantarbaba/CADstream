@@ -6,6 +6,7 @@ import { LandingCta } from "@/components/LandingCta";
 import { RevealOnScroll } from "@/components/RevealOnScroll";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TopBar } from "@/components/TopBar";
+import TeamDemo from "./TeamDemo";
 import { SCREENS } from "@/components/screens";
 
 const FEATURES = [
@@ -210,10 +211,9 @@ export function Landing() {
               ))}
             </ul>
           </div>
-          <Frame reveal>
-            <Image src={SCREENS.panels.src} width={SCREENS.panels.w} height={SCREENS.panels.h}
-              alt="Project members, recent Onshape edits and team notes" className="h-auto w-full" />
-          </Frame>
+          <div data-reveal>
+            <TeamDemo />
+          </div>
         </section>
 
 
