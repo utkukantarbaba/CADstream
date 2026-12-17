@@ -98,6 +98,11 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
   const roots = feed.notes.filter((n) => !n.parent_id);
   const assigned = roots.filter((n) => n.assignee_id === userId && !n.resolved)
     .sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
+  // Open notes that are high priority or due within a week, most urgent first
+  const weekAhead = now + 7 * 86_400_000;
+  const dueTime = (n: Note) => (n.due_date ? Date.parse(`${n.due_date}T23:59:59`) : Infinity);
+  const attention = roots.filter((n) => !n.resolved && (n.priority === "high" || n.priority === "critical" || dueTime(n) < weekAhead))
+    .sort((a, b) => Number(dueTime(b) < now) - Number(dueTime(a) < now) || (a.priority === "critical" ? -1 : 0) - (b.priority === "critical" ? -1 : 0) || dueTime(a) - dueTime(b));
   const mentions = feed.notes.filter((n) => n.author_id !== userId && n.body.toLowerCase().includes(`@${me}`)).slice(0, 5);
   const weekAgo = now - 7 * 86_400_000;
   const stats = [
@@ -254,14 +259,30 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
             )}
           </div>
 
-          <div className="rounded-xl bg-neutral-900 p-4 text-sm text-white">
-            <p className="font-semibold">Quick links</p>
-            <ul className="mt-2 space-y-1.5 text-neutral-300">
-              <li><Link href="/demo" className="hover:text-white">▸ Live demo robot</Link></li>
-              <li><Link href="/#how" className="hover:text-white">▸ Setup guide</Link></li>
-              <li><Link href="/help" className="hover:text-white">▸ Help and keyboard shortcuts</Link></li>
-              <li><Link href="/changelog" className="hover:text-white">▸ What&apos;s new</Link></li>
-            </ul>
+          <div className="card p-4">
+            <h3 className="mb-3 flex items-center text-sm font-semibold">Needs attention <span className="ml-auto rounded-full bg-neutral-100 px-2 text-xs text-neutral-500">{attention.length}</span></h3>
+            {attention.length === 0 ? <p className="text-xs text-neutral-400">No high priority or overdue notes in your projects.</p> : (
+              <ul className="space-y-2">
+                {attention.slice(0, 6).map((n) => {
+                  const overdue = !!n.due_date && Date.parse(`${n.due_date}T23:59:59`) < now;
+                  return (
+                    <li key={n.id}>
+                      <Link href={noteLink(n)} className="flex gap-2.5 rounded-lg p-1.5 text-sm hover:bg-neutral-50">
+                        <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${overdue || n.priority === "critical" ? "bg-red-500" : "bg-amber-500"}`} />
+                        <span className="min-w-0">
+                          <span className="line-clamp-2 text-neutral-800">{n.body}</span>
+                          <span className="mt-0.5 flex flex-wrap gap-x-2 text-[11px] text-neutral-500">
+                            <span>{teamOf.get(n.team_id)?.name}</span>
+                            {(n.priority === "high" || n.priority === "critical") && <span className="font-semibold text-red-600">{PRIORITY_LABEL[n.priority]}</span>}
+                            {n.due_date && <span className={overdue ? "font-semibold text-red-600" : ""}>{overdue ? "Overdue" : "Due"} {new Date(`${n.due_date}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>}
+                          </span>
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
         </aside>
       </div>
