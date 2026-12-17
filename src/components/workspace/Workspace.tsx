@@ -1,20 +1,18 @@
 "use client";
-import { Ellipsis, Link2, MapPin, Pencil, RefreshCw, Settings, Upload } from "lucide-react";
+import { MapPin, RefreshCw, Upload } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, supabase } from "@/lib/supabase/browser";
-import { startedText, timeAgo, type Assembly, type Note, type OnshapeLink, type Role, type Snapshot, type Team, type Vec3 } from "@/lib/types";
+import { timeAgo, type Assembly, type Note, type OnshapeLink, type Role, type Snapshot, type Team, type Vec3 } from "@/lib/types";
 import type { ViewerHandle } from "./ModelViewer";
 import { ShareDialog } from "./ShareDialog";
-import { initialsOf } from "@/components/ProfileMenu";
-import { LogoEditor, TeamLogo } from "@/components/TeamLogo";
+import { ProjectPanel, type PanelMember } from "./ProjectPanel";
 import { ProjectSwitcher, TopBar } from "@/components/TopBar";
 import { displayNameOf, useSession } from "@/lib/useSession";
 import { NotesPanel } from "./NotesPanel";
 import { OnshapeSettings } from "./OnshapeSettings";
-import { usageOf } from "@/lib/quota-core";
 import { Timeline } from "./Timeline";
 
 const ModelViewer = dynamic(() => import("./ModelViewer"), {
@@ -24,7 +22,7 @@ const ModelViewer = dynamic(() => import("./ModelViewer"), {
 
 const AUTO_MIN = Number(process.env.NEXT_PUBLIC_AUTO_SYNC_MIN_MINUTES ?? 1440);
 
-type Member = { user_id: string; display_name: string; role: Role; joined_at: string; last_seen_at?: string | null };
+type Member = PanelMember;
 
 type Row = { id: string };
 function upsertById<T extends Row>(list: T[], row: T) {
@@ -63,9 +61,7 @@ export function Workspace() {
   const [pendingPart, setPendingPart] = useState<string | null>(null);
   const viewerRef = useRef<ViewerHandle | null>(null);
   const [showShare, setShowShare] = useState(false);
-  const [memberMenu, setMemberMenu] = useState<string | null>(null);
   const [memberErr, setMemberErr] = useState<string | null>(null);
-  const [editStart, setEditStart] = useState(false);
   const [zUp, setZUp] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
@@ -353,7 +349,6 @@ export function Workspace() {
   const changeRole = useCallback(async (userId: string, next: Role | "remove") => {
     if (!team) return;
     setMemberErr(null);
-    setMemberMenu(null);
     const sb = supabase();
     const q = next === "remove"
       ? sb.from("team_members").delete({ count: "exact" }).eq("team_id", team.id).eq("user_id", userId)
@@ -381,11 +376,6 @@ export function Workspace() {
 
   const isOwner = role === "owner";
   const isViewer = role === "viewer";
-  const onlineMembers = members.filter((m) => online.has(m.user_id));
-  // Viewing now first, then most recently seen
-  const sortedMembers = [...members].sort((a, b) =>
-    Number(online.has(b.user_id)) - Number(online.has(a.user_id)) ||
-    (b.last_seen_at ?? "").localeCompare(a.last_seen_at ?? ""));
   let status: string;
   if (!link) status = isOwner ? "Onshape not connected" : "Owner has not connected Onshape yet";
   else if (pending) status = "Getting a new snapshot from Onshape…";
@@ -406,160 +396,11 @@ export function Workspace() {
       </TopBar>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 xl:flex-row">
-        {/* Sol panel: proje bilgisi, üyeler, son düzenlemeler */}
-        <aside className="card flex w-full shrink-0 flex-col overflow-hidden xl:w-72">
-          <div className="border-b-2 border-[var(--accent)] bg-neutral-900 p-4 text-white">
-            <div className="flex items-start gap-3">
-              {isOwner ? (
-                <LogoEditor teamId={team.id} name={team.name} url={team.logo_url ?? null}
-                  onChange={(logo_url) => setTeam((t) => (t ? { ...t, logo_url } : t))} />
-              ) : (
-                <TeamLogo name={team.name} url={team.logo_url} size={48} className="ring-1 ring-white/15" />
-              )}
-              <div className="min-w-0">
-                <h1 className="text-xl font-semibold leading-tight tracking-tight">{team.name}</h1>
-                {team.team_number && <div className="text-sm text-neutral-400">FRC Team #{team.team_number}</div>}
-                {(() => {
-                  const st = startedText(team);
-                  if (!st) return null;
-                  if (editStart && isOwner) {
-                    return (
-                      <input type="date" autoFocus defaultValue={st.day} max={new Date().toISOString().slice(0, 10)}
-                        className="mt-1 rounded bg-white/10 px-1.5 py-0.5 text-xs text-white [color-scheme:dark]"
-                        onBlur={() => setEditStart(false)}
-                        onKeyDown={(e) => e.key === "Escape" && setEditStart(false)}
-                        onChange={async (e) => {
-                          const v = e.target.value;
-                          if (!v) return;
-                          const { error } = await supabase().from("teams").update({ started_on: v }).eq("id", team.id);
-                          if (!error) setTeam((t) => (t ? { ...t, started_on: v } : t));
-                          setEditStart(false);
-                        }} />
-                    );
-                  }
-                  return (
-                    <div className="mt-0.5 flex items-center gap-1 text-xs text-neutral-400" title={`Started ${st.date}`}>
-                      Started {st.date} · {st.ago}
-                      {isOwner && (
-                        <button className="rounded px-1 text-neutral-500 hover:bg-white/10 hover:text-white" onClick={() => setEditStart(true)} aria-label="Change start date"><Pencil className="h-3 w-3" strokeWidth={1.75} aria-hidden /></button>
-                      )}
-                    </div>
-                  );
-                })()}
-              </div>
-            </div>
-            {link?.document_url && (
-              <a href={link.document_url} target="_blank" rel="noreferrer" title={link.document_url}
-                className="group mt-3 flex items-center gap-2.5 rounded-lg bg-white/10 px-2.5 py-2 transition hover:bg-white/15">
-                <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-semibold text-white">Open in Onshape</span>
-                  <span className="block truncate text-[11px] text-neutral-400 group-hover:text-neutral-300">
-                    {link.document_name || link.document_url.replace(/^https?:\/\//, "")}
-                  </span>
-                </span>
-                <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0 text-neutral-400 group-hover:text-white" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M6 3h7v7M13 3 4 12" />
-                </svg>
-              </a>
-            )}
-            <div className={`mt-3 flex items-start gap-2 rounded-lg px-2.5 py-2 text-xs ${isError ? "bg-red-50 text-red-700" : pending ? "bg-amber-50 text-amber-800" : "bg-white/10 text-neutral-200"}`}>
-              <span className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${isError ? "bg-red-500" : pending ? "animate-pulse bg-amber-500" : "bg-emerald-500"}`} />
-              <span className="break-words">{isError ? `Error: ${link?.last_error?.slice(0, 160)}` : status}</span>
-            </div>
-            {link && !isViewer && (() => {
-              const u = usageOf(link);
-              const pct = Math.min(100, Math.round((u.used / u.budget) * 100));
-              return (
-                <div className="mt-2 text-[11px] text-neutral-400" title={`Planned Onshape API budget for this project until ${u.windowEnd}. Automatic updates follow the pace of the year; Update now can use the rest. Uploading a .glb uses no calls.`}>
-                  <div className="flex justify-between"><span>Onshape API this year</span><span className={pct >= 90 ? "text-red-400" : ""}>{u.used} / {u.budget}</span></div>
-                  <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10">
-                    <div className={`h-full ${pct >= 90 ? "bg-red-500" : pct >= 70 ? "bg-amber-400" : "bg-[var(--accent)]"}`} style={{ width: `${pct}%` }} />
-                  </div>
-                  {!u.autoOk && <div className="mt-1 text-amber-300">Auto updates paused to save calls. Update now still works.</div>}
-                </div>
-              );
-            })()}
-            {isOwner && (
-              <div className="mt-3 space-y-2">
-                <div className="flex items-center justify-between rounded-lg border border-dashed border-white/25 px-2.5 py-1.5 text-xs" title="Teammates join with this code">
-                  <span className="text-neutral-400">Invite code</span>
-                  <code className="font-semibold text-white">{team.invite_code}</code>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button className="btn-ghost-dark px-2 py-1.5 text-xs" onClick={() => setShowSettings(true)}><Settings className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Onshape</button>
-                  <button className="btn-ghost-dark px-2 py-1.5 text-xs" onClick={() => setShowShare(true)} title="A read-only link for mentors, sponsors or judges">
-                    <Link2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> {team.share_token ? "Shared" : "Share link"}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <section className="border-b border-neutral-200 p-4">
-              <h2 className="mb-2 flex items-center text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">
-                Members · {members.length}
-                <span className="ml-auto flex items-center gap-1 font-medium normal-case tracking-normal text-[var(--accent-ink)]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />{onlineMembers.length} viewing now
-                </span>
-              </h2>
-              <ul className="space-y-2">
-                {sortedMembers.map((m) => {
-                  const isOn = online.has(m.user_id);
-                  return (
-                    <li key={m.user_id} className="flex items-center gap-2 text-sm">
-                      <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-neutral-800 text-[11px] font-bold text-white">
-                        {initialsOf(m.display_name) || "?"}
-                        <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${isOn ? "bg-[var(--accent)]" : "bg-neutral-300"}`} />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate">{m.display_name}{m.user_id === session.user.id && <span className="text-neutral-400"> (you)</span>}</span>
-                        <span className={`block text-[11px] ${isOn ? "font-medium text-[var(--accent-ink)]" : "text-neutral-400"}`}>
-                          {isOn ? "Viewing now" : m.last_seen_at ? `Last seen ${timeAgo(m.last_seen_at)}` : "Not seen yet"}
-                        </span>
-                      </span>
-                      {m.role === "owner" && <span className="chip ml-auto py-0 text-[10px]">Owner</span>}
-                      {m.role === "viewer" && <span className="chip ml-auto py-0 text-[10px]" title="Can look and read notes, cannot write">View only</span>}
-                      {isOwner && m.role !== "owner" && (
-                        <span className={`relative ${m.role === "viewer" ? "" : "ml-auto"}`}>
-                          <button className="rounded px-1.5 py-0.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-800" aria-label={`Manage ${m.display_name}`}
-                            onClick={() => setMemberMenu(memberMenu === m.user_id ? null : m.user_id)}><Ellipsis className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>
-                          {memberMenu === m.user_id && (
-                            <span className="absolute right-0 top-6 z-30 flex w-44 flex-col overflow-hidden rounded-lg border border-neutral-200 bg-white py-1 text-left text-xs shadow-xl">
-                              {m.role === "viewer"
-                                ? <button className="px-3 py-1.5 text-left hover:bg-neutral-100" onClick={() => changeRole(m.user_id, "member")}>Allow writing notes</button>
-                                : <button className="px-3 py-1.5 text-left hover:bg-neutral-100" onClick={() => changeRole(m.user_id, "viewer")}>Make view only</button>}
-                              <button className="px-3 py-1.5 text-left text-red-600 hover:bg-red-50" onClick={() => changeRole(m.user_id, "remove")}>Remove from project</button>
-                            </span>
-                          )}
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-              {memberErr && <p className="mt-2 text-xs text-red-600">{memberErr}</p>}
-            </section>
-            <section className="p-4">
-              <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">Recently edited in Onshape</h2>
-              {recentEdits.length > 0 ? (
-                <ul className="space-y-2.5">
-                  {recentEdits.slice(0, 10).map((e, i) => (
-                    <li key={i} className="text-sm">
-                      <div className="flex items-baseline gap-2">
-                        <span className="truncate font-medium">{e.user}</span>
-                        <span className="ml-auto shrink-0 text-xs text-neutral-400">{timeAgo(e.at)}</span>
-                      </div>
-                      {e.what && <div className="truncate text-xs text-neutral-500" title={e.what}>{e.what}</div>}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-xs text-neutral-400">Shown after the next update from Onshape.</p>
-              )}
-            </section>
-          </div>
-        </aside>
+        {/* Sol: ikon çubuğu + denetçi paneli */}
+        <ProjectPanel team={team} setTeam={setTeam} link={link} isOwner={isOwner} isViewer={isViewer}
+          userId={session.user.id} members={members} online={online} status={status} isError={isError}
+          pending={!!pending} recentEdits={recentEdits} memberErr={memberErr} changeRole={changeRole}
+          onSettings={() => setShowSettings(true)} onShare={() => setShowShare(true)} />
 
         {/* Orta: robot */}
         <section className="card flex min-h-[50vh] flex-1 flex-col overflow-hidden">
@@ -702,13 +543,11 @@ export function WorkspaceSkeleton({ staticBar = false }: { staticBar?: boolean }
     <div className="flex h-screen flex-col">
       {staticBar ? <div className="h-14 border-b border-neutral-200 bg-white" /> : <TopBar />}
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 xl:flex-row">
-        <aside className="card hidden w-72 shrink-0 flex-col overflow-hidden xl:flex">
-          <div className="space-y-3 border-b-2 border-[var(--accent)] bg-neutral-900 p-4">
-            <div className="flex gap-3">
-              <div className="h-12 w-12 animate-pulse rounded-lg bg-white/10" />
-              <div className="flex-1 space-y-2 pt-1"><div className="h-4 w-3/4 animate-pulse rounded bg-white/15" /><div className="h-3 w-1/2 animate-pulse rounded bg-white/10" /></div>
-            </div>
-            <div className="h-9 animate-pulse rounded-lg bg-white/10" />
+        <div className="hidden w-14 shrink-0 rounded-2xl bg-neutral-900 xl:block" />
+        <aside className="card hidden w-[17.75rem] shrink-0 flex-col overflow-hidden xl:flex">
+          <div className="flex gap-3 border-b border-neutral-200 p-4">
+            <div className="h-12 w-12 animate-pulse rounded-lg bg-neutral-200" />
+            <div className="flex-1 space-y-2 pt-1"><div className={`h-4 w-3/4 ${bar}`} /><div className={`h-3 w-1/2 ${bar}`} /></div>
           </div>
           <div className="space-y-4 p-4">
             {[0, 1, 2].map((i) => (
@@ -722,7 +561,7 @@ export function WorkspaceSkeleton({ staticBar = false }: { staticBar?: boolean }
             Opening project…
           </div>
         </section>
-        <aside className="card hidden w-80 shrink-0 flex-col gap-3 p-3 xl:flex">
+        <aside className="card hidden w-96 shrink-0 flex-col gap-3 p-3 xl:flex">
           <div className={`h-4 w-1/3 ${bar}`} />
           <div className="h-20 animate-pulse rounded-lg bg-neutral-100" />
           {[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-lg bg-neutral-100" />)}
