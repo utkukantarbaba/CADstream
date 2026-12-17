@@ -1,4 +1,5 @@
 "use client";
+import { Camera, Check, Cog, MapPin, MessageSquare, UserRound, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { initialsOf } from "@/components/ProfileMenu";
 import { supabase } from "@/lib/supabase/browser";
@@ -236,12 +237,12 @@ export function NotesPanel(p: Props) {
         <div className="flex items-center gap-2">
           <button type="button" className={`btn py-1.5 text-xs ${p.pinMode || p.pendingPin ? "border-[var(--accent-ink)] text-[var(--accent-ink)]" : ""}`}
             onClick={() => p.setPinMode(!p.pinMode)} title="Click a spot on the model to attach this note to it (shortcut: P)">
-            {p.pinMode ? "Click the model… (cancel)" : p.pendingPin ? "📍 Pin placed" : "📍 Pin to model"}
+            {!p.pinMode && <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />}{p.pinMode ? "Click the model… (cancel)" : p.pendingPin ? "Pin placed" : "Pin to model"}
           </button>
           {p.pendingPin && !p.pinMode && (
             <button type="button" className="text-xs text-neutral-500 underline" onClick={p.clearPendingPin}>remove</button>
           )}
-          <button className="btn-primary ml-auto py-1.5" disabled={!body.trim() || posting} title="Ctrl/⌘ + Enter">
+          <button className="btn-solid ml-auto py-1.5" disabled={!body.trim() || posting} title="Ctrl/⌘ + Enter">
             {posting ? "Posting…" : "Post"}
           </button>
         </div>
@@ -265,7 +266,7 @@ export function NotesPanel(p: Props) {
             {details ? "− Hide details" : "+ Assign, priority, due date"}
           </button>
           <label className="ml-auto flex cursor-pointer items-center gap-1 text-neutral-500" title="Save the current camera angle with the note, so others see exactly what you see">
-            <input type="checkbox" checked={withView} onChange={(e) => setWithView(e.target.checked)} /> 🎥 Save view
+            <input type="checkbox" checked={withView} onChange={(e) => setWithView(e.target.checked)} /> <Camera className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Save view
           </label>
         </div>
         {error && <p className="text-xs text-red-600">{error}</p>}
@@ -307,7 +308,7 @@ export function NotesPanel(p: Props) {
             {roots.length === 0 ? (
               <>
                 <p className="font-medium text-neutral-500">No notes yet</p>
-                <p className="mt-1 text-xs">Ask a question, suggest a change or pin a note to a part with 📍. Mention teammates with @.</p>
+                <p className="mt-1 text-xs">Ask a question, suggest a change or pin a note to a part. Mention teammates with @.</p>
               </>
             ) : q ? "No notes match your search." : "Nothing here."}
           </li>
@@ -390,7 +391,7 @@ function NoteItem({
             <MentionBox value={draft} onChange={setDraft} names={names} onSubmit={saveEdit} placeholder="Edit note" autoFocus />
             <div className="flex justify-end gap-2 text-xs">
               <button className="text-neutral-500" onClick={() => { setEditing(false); setDraft(note.body); }}>Cancel</button>
-              <button className="btn-primary px-3 py-1 text-xs" onClick={saveEdit}>Save</button>
+              <button className="btn-solid px-3 py-1 text-xs" onClick={saveEdit}>Save</button>
             </div>
           </div>
         ) : (
@@ -407,11 +408,11 @@ function NoteItem({
             </span>
           )}
           {note.part_name && (
-            <span className="max-w-full truncate rounded-full bg-neutral-100 px-2 py-0.5 font-medium text-neutral-600" title={`Part: ${note.part_name}`}>⚙ {note.part_name}</span>
+            <span className="max-w-full truncate rounded-full bg-neutral-100 px-2 py-0.5 font-medium text-neutral-600" title={`Part: ${note.part_name}`}><span className="inline-flex max-w-full items-center gap-1 align-middle"><Cog className="h-3 w-3" strokeWidth={1.75} aria-hidden /><span className="truncate">{note.part_name}</span></span></span>
           )}
           {note.priority && <span className={`rounded-full px-2 py-0.5 font-semibold ${PRIORITY_STYLE[note.priority]}`}>{PRIORITY_LABEL[note.priority]}</span>}
           {note.assignee_name && (
-            <span className={`rounded-full px-2 py-0.5 font-medium ${note.assignee_id === userId ? "bg-[#4aff28]/30 text-neutral-900" : "bg-neutral-100 text-neutral-600"}`}>→ {note.assignee_id === userId ? "You" : note.assignee_name}</span>
+            <span className={`rounded-full px-2 py-0.5 font-medium ${note.assignee_id === userId ? "bg-[#4aff28]/30 text-neutral-900" : "bg-neutral-100 text-neutral-600"}`}><span className="inline-flex items-center gap-1 align-middle"><UserRound className="h-3 w-3" strokeWidth={1.75} aria-hidden />{note.assignee_id === userId ? "You" : note.assignee_name}</span></span>
           )}
           {note.due_date && (() => {
             const d = dueLabel(note.due_date);
@@ -420,11 +421,11 @@ function NoteItem({
           {(note.camera || note.part_name) && (
             <button className="rounded-full bg-neutral-900 px-2 py-0.5 font-medium text-white hover:bg-neutral-700"
               onClick={(e) => { e.stopPropagation(); onOpenView(note); }} title="Show this in the 3D view">
-              🎥 {note.camera ? "Open view" : "Show part"}
+              <span className="inline-flex items-center gap-1 align-middle"><Camera className="h-3 w-3" strokeWidth={1.75} aria-hidden />{note.camera ? "Open view" : "Show part"}</span>
             </button>
           )}
-          {note.resolved && <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">✓ Resolved</span>}
-          {replies.length > 0 && <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-600">💬 {replies.length}</span>}
+          {note.resolved && <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700"><span className="inline-flex items-center gap-1 align-middle"><Check className="h-3 w-3" strokeWidth={1.75} aria-hidden />Resolved</span></span>}
+          {replies.length > 0 && <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-600"><span className="inline-flex items-center gap-1 align-middle"><MessageSquare className="h-3 w-3" strokeWidth={1.75} aria-hidden />{replies.length}</span></span>}
         </div>
 
         {editDetails && !readOnly && (
@@ -454,7 +455,7 @@ function NoteItem({
           <button className="hover:text-neutral-900" onClick={() => setReplying(!replying)}>Reply</button>
           <button className={note.resolved ? "hover:text-neutral-900" : "text-emerald-700 hover:text-emerald-800"}
             onClick={() => sb.from("notes").update({ resolved: !note.resolved }).eq("id", note.id)}>
-            {note.resolved ? "Reopen" : "✓ Resolve"}
+            {note.resolved ? "Reopen" : <span className="inline-flex items-center gap-1"><Check className="h-3 w-3" strokeWidth={1.75} aria-hidden />Resolve</span>}
           </button>
           {note.author_id === userId && !editing && <button className="hover:text-neutral-900" onClick={() => setEditing(true)}>Edit</button>}
           <button className={editDetails ? "text-neutral-900" : "hover:text-neutral-900"} onClick={() => setEditDetails(!editDetails)}>Details</button>
@@ -479,7 +480,7 @@ function NoteItem({
                   <span className="font-semibold text-neutral-800">{r.author_name}</span>
                   <span className="text-neutral-400">{timeAgo(r.created_at)}</span>
                   {!readOnly && (r.author_id === userId || isOwner) && (
-                    <button className="ml-auto text-neutral-400 hover:text-red-600" onClick={() => remove(r.id)} title="Delete reply">✕</button>
+                    <button className="ml-auto text-neutral-400 hover:text-red-600" onClick={() => remove(r.id)} title="Delete reply" aria-label="Delete reply"><X className="h-3 w-3" strokeWidth={1.75} aria-hidden /></button>
                   )}
                 </div>
                 <p className="whitespace-pre-wrap break-words text-neutral-700"><RichText text={r.body} names={names} me={userName} /></p>
@@ -491,7 +492,7 @@ function NoteItem({
               <MentionBox value={reply} onChange={setReply} names={names.filter((n) => n !== userName)} onSubmit={sendReply} rows={2} autoFocus placeholder="Write a reply… (Ctrl/⌘ + Enter)" />
               <div className="flex justify-end gap-2 text-xs">
                 <button className="text-neutral-500" onClick={() => { setReplying(false); setReply(""); }}>Cancel</button>
-                <button className="btn-primary px-3 py-1 text-xs" disabled={!reply.trim()} onClick={sendReply}>Reply</button>
+                <button className="btn-solid px-3 py-1 text-xs" disabled={!reply.trim()} onClick={sendReply}>Reply</button>
               </div>
             </div>
           ) : (

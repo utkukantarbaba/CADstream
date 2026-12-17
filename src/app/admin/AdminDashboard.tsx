@@ -121,7 +121,7 @@ export function AdminDashboard() {
             <h1 className="text-3xl font-semibold tracking-tight">Who uses CADstream</h1>
           </div>
           <input className="input ml-auto w-64" placeholder="Search people, projects, teams" value={q} onChange={(e) => setQ(e.target.value)} />
-          <button className="btn" onClick={load} disabled={loading}>{loading ? "Refreshing…" : "↻ Refresh"}</button>
+          <button className="btn" onClick={load} disabled={loading}>{loading ? "Refreshing…" : "Refresh"}</button>
         </div>
 
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
@@ -165,14 +165,14 @@ export function AdminDashboard() {
                     <td className="p-3">
                       <div className="flex items-center gap-2">
                         <TeamLogo name={x.name} url={x.logo_url} size={28} />
-                        <div><div className="font-medium">{x.name}</div><div className="text-xs text-neutral-500">{x.number ? `#${x.number} · ` : ""}{x.slug}{x.shared ? " · 🔗 shared" : ""}</div></div>
+                        <div><div className="font-medium">{x.name}</div><div className="text-xs text-neutral-500">{x.number ? `#${x.number} · ` : ""}{x.slug}{x.shared ? " · shared" : ""}</div></div>
                       </div>
                     </td>
                     <td className="p-3 text-xs text-neutral-600">{x.owner}</td>
                     <td className="p-3">{x.members}</td>
                     <td className="p-3">{x.notes}</td>
                     <td className="p-3 text-xs text-neutral-600">
-                      {x.onshape ? <>{x.onshape.document ?? "connected"}<br /><span className="text-neutral-400">{x.snapshots} snapshots · {x.onshape.api_calls} API calls{x.onshape.status === "error" ? " · ⚠ error" : ""}</span></> : <span className="text-neutral-400">not connected</span>}
+                      {x.onshape ? <>{x.onshape.document ?? "connected"}<br /><span className="text-neutral-400">{x.snapshots} snapshots · {x.onshape.api_calls} API calls{x.onshape.status === "error" ? " · error" : ""}</span></> : <span className="text-neutral-400">not connected</span>}
                     </td>
                     <td className="p-3 text-xs text-neutral-600">{x.last_active ? timeAgo(x.last_active) : "—"}</td>
                     <td className="p-3 text-xs text-neutral-600">{timeAgo(x.created_at)}</td>

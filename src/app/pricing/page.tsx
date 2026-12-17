@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InfoPage } from "@/components/InfoPage";
@@ -34,7 +35,7 @@ export default function PricingPage() {
         </div>
         <ul className="grid gap-3 bg-white p-6 text-sm sm:grid-cols-2">
           {INCLUDED.map((t) => (
-            <li key={t} className="flex gap-2"><span className="font-bold text-[var(--accent-ink)]">✓</span>{t}</li>
+            <li key={t} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-ink)]" strokeWidth={2} aria-hidden />{t}</li>
           ))}
         </ul>
       </div>

@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InfoPage, Section } from "@/components/InfoPage";
@@ -21,7 +22,7 @@ export default function SecurityPage() {
         {POINTS.map(([t, b]) => (
           <div key={t} className="rounded-xl border border-neutral-200 p-5">
             <h2 className="flex items-center gap-2 font-semibold text-neutral-900">
-              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-neutral-900 text-xs text-[var(--accent)]">✓</span>{t}
+              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-neutral-900 text-xs text-[var(--accent)]"><Check className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /></span>{t}
             </h2>
             <p className="mt-2 text-sm text-neutral-600">{b}</p>
           </div>

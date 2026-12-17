@@ -1,4 +1,5 @@
 "use client";
+import { Box, ChevronUp, Eye, EyeOff, Folder, Grid2x2, LandPlot, ListTree, MapPin, Maximize2, MousePointer2, Move, PenLine, RotateCcw, Ruler, SquareSplitHorizontal, X } from "lucide-react";
 import {
   Bounds,
   Environment,
@@ -275,7 +276,7 @@ function MeasurePanel({ kind, setKind, points, parts, result, zUp, onClose }: {
         <span className="mr-1 font-semibold text-white">Measure</span>
         {tab("parts", "Part to part")}
         {tab("points", "Point to point")}
-        <button className="ml-auto rounded-md px-1.5 text-neutral-400 hover:text-white" onClick={onClose} aria-label="Close measure">✕</button>
+        <button className="ml-auto rounded-md px-1.5 text-neutral-400 hover:text-white" onClick={onClose} aria-label="Close measure"><X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>
       </div>
       <div className="mt-2.5 space-y-2">
         {kind === "points" ? (
@@ -356,7 +357,7 @@ function Pins({ pins, selectedNoteId, onSelectNote, pendingPin }: Pick<Props, "p
 }
 
 const btn = "flex h-8 shrink-0 items-center whitespace-nowrap gap-1.5 rounded-lg px-2.5 text-xs font-medium text-neutral-200 transition hover:bg-white/10 hover:text-white disabled:opacity-40";
-const btnOn = "bg-[var(--accent)] text-neutral-950 hover:bg-[var(--accent)] hover:text-neutral-950";
+const btnOn = "bg-white/15 text-white shadow-[inset_0_-2px_0_var(--accent)] hover:bg-white/20";
 
 export default function ModelViewer(props: Props) {
   const groupRef = useRef<Group>(null);
@@ -624,8 +625,8 @@ export default function ModelViewer(props: Props) {
         </div>
       )}
       {!props.pinMode && props.pendingPin && (
-        <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-white/95 px-4 py-1.5 text-sm font-medium text-neutral-800 shadow-lg">
-          📍 Pin placed. Write your note on the right and press Post.
+        <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-white/95 px-4 py-1.5 text-sm font-medium text-neutral-800 shadow-lg">
+          <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Pin placed. Write your note on the right and press Post.
         </div>
       )}
 
@@ -653,7 +654,7 @@ export default function ModelViewer(props: Props) {
                   <div className="truncate font-semibold">{model.parts[bigPart].name}</div>
                   {model.parts[bigPart].path.length > 0 && <div className="truncate text-xs text-neutral-400">{model.parts[bigPart].path.join(" › ")}</div>}
                 </div>
-                <button className="ml-auto rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20" onClick={() => setBigPart(null)}>✕ Close</button>
+                <button className="ml-auto rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20" onClick={() => setBigPart(null)}><span className="flex items-center gap-1.5"><X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Close</span></button>
               </div>
               <div className="min-h-0 flex-1"><PartPreview model={model} part={bigPart} big /></div>
             </div>
@@ -668,7 +669,7 @@ export default function ModelViewer(props: Props) {
                     <div className="min-w-0 flex-1 truncate text-sm font-semibold text-white" title={sel.name}>{sel.name}</div>
                     <button className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] text-neutral-400 hover:bg-white/10 hover:text-white" onClick={togglePreview}
                       title={preview ? "Hide the part preview" : "Show the part on its own"}>{preview ? "Hide 3D" : "Show 3D"}</button>
-                    <button className="shrink-0 rounded-md px-1.5 py-0.5 text-neutral-400 hover:bg-white/10 hover:text-white" onClick={() => setSelected(new Set())} aria-label="Close">✕</button>
+                    <button className="shrink-0 rounded-md px-1.5 py-0.5 text-neutral-400 hover:bg-white/10 hover:text-white" onClick={() => setSelected(new Set())} aria-label="Close"><X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>
                   </div>
                   {preview && bigPart === null && <div className="mt-2"><PartPreview model={model} part={sel.id} onOpen={() => setBigPart(sel.id)} /></div>}
                   {sel.path.length > 0 && <div className="mt-0.5 truncate text-neutral-400" title={sel.path.join(" › ")}>{sel.path.join(" › ")}</div>}
@@ -685,7 +686,7 @@ export default function ModelViewer(props: Props) {
                 <button className="rounded-md bg-white/10 px-2 py-1 hover:bg-white/20" onClick={() => viewApi.current?.fitBox(model.boxOf(selected))}>Zoom to</button>
                 <button className="rounded-md bg-white/10 px-2 py-1 hover:bg-white/20" onClick={() => isolate(selected)} title="I">Isolate</button>
                 <button className="rounded-md bg-white/10 px-2 py-1 hover:bg-white/20" onClick={hideSelected} title="H">Hide</button>
-                {!sel && <button className="ml-auto rounded-md px-2 py-1 text-neutral-400 hover:text-white" onClick={() => setSelected(new Set())}>✕</button>}
+                {!sel && <button className="ml-auto rounded-md px-2 py-1 text-neutral-400 hover:text-white" onClick={() => setSelected(new Set())} aria-label="Close"><X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>}
               </div>
             </div>
           )}
@@ -701,7 +702,7 @@ export default function ModelViewer(props: Props) {
               <input type="range" min={0} max={1} step={0.002} value={section.t} className="w-40 accent-[#4aff28]"
                 onChange={(e) => setSection({ ...section, t: Number(e.target.value) })} aria-label="Section position" />
               <button className="rounded-md bg-white/10 px-2 py-1 hover:bg-white/20" onClick={() => setSection({ ...section, flip: !section.flip })} title="Show the other side">Flip</button>
-              <button className="rounded-md px-1.5 py-1 text-neutral-400 hover:text-white" onClick={() => setSection(null)} aria-label="Close section">✕</button>
+              <button className="rounded-md px-1.5 py-1 text-neutral-400 hover:text-white" onClick={() => setSection(null)} aria-label="Close section"><X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>
             </div>
           )}
 
@@ -727,19 +728,19 @@ export default function ModelViewer(props: Props) {
           )}
           {/* Toolbar */}
           <div className="absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto rounded-xl bg-neutral-950/85 p-1 shadow-xl ring-1 ring-white/10 backdrop-blur">
-            <button className={`${btn} ${panel ? btnOn : ""}`} onClick={() => setPanel(!panel)} title="Part list">☰ Parts</button>
+            <button className={`${btn} ${panel ? btnOn : ""}`} onClick={() => setPanel(!panel)} title="Part list"><ListTree className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Parts</button>
             <span className="mx-0.5 h-5 w-px bg-white/15" />
             <button className={`${btn} ${mode === "select" && !props.pinMode ? btnOn : ""}`} onClick={() => {
                 // Pressing Select again turns it off and clears the selection
                 if (mode === "select") { setMode("orbit"); setSelected(new Set()); } else setMode("select");
-              }} title="Select parts (Shift for several). Press again to turn off.">↖ Select</button>
-            <button className={`${btn} ${mode === "measure" ? btnOn : ""}`} onClick={() => { setMode(mode === "measure" ? "select" : "measure"); setMeasure([]); setMeasureParts([]); }} title="Measure distance (M)">📏 Measure</button>
-            <button className={`${btn} ${section ? btnOn : ""}`} onClick={() => setSection(section ? null : { axis: "x", t: 0.5, flip: false })} title="Section view">◧ Section</button>
+              }} title="Select parts (Shift for several). Press again to turn off."><MousePointer2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Select</button>
+            <button className={`${btn} ${mode === "measure" ? btnOn : ""}`} onClick={() => { setMode(mode === "measure" ? "select" : "measure"); setMeasure([]); setMeasureParts([]); }} title="Measure distance (M)"><Ruler className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Measure</button>
+            <button className={`${btn} ${section ? btnOn : ""}`} onClick={() => setSection(section ? null : { axis: "x", t: 0.5, flip: false })} title="Section view"><SquareSplitHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Section</button>
             <span className="mx-0.5 h-5 w-px bg-white/15" />
-            <button className={`${btn} ${viewsOpen ? btnOn : ""}`} onClick={() => setViewsOpen(!viewsOpen)} title="Standard views">⬚ Views ▴</button>
-            <button className={btn} onClick={fit} title="Fit to view (F)">⤢ Fit</button>
-            <button className={`${btn} ${ortho ? btnOn : ""}`} onClick={() => setOrtho(!ortho)} title="Orthographic camera">Ortho</button>
-            <button className={`${btn} ${edges ? btnOn : ""}`} onClick={() => void toggleEdges()} disabled={edgeProgress !== null} title="Show part edges (E)">Edges</button>
+            <button className={`${btn} ${viewsOpen ? btnOn : ""}`} onClick={() => setViewsOpen(!viewsOpen)} title="Standard views"><Box className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Views <ChevronUp className="h-3 w-3" strokeWidth={1.75} aria-hidden /></button>
+            <button className={btn} onClick={fit} title="Fit to view (F)"><Maximize2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Fit</button>
+            <button className={`${btn} ${ortho ? btnOn : ""}`} onClick={() => setOrtho(!ortho)} title="Orthographic camera"><Grid2x2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Ortho</button>
+            <button className={`${btn} ${edges ? btnOn : ""}`} onClick={() => void toggleEdges()} disabled={edgeProgress !== null} title="Show part edges (E)"><PenLine className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Edges</button>
             <button className={`${btn} ${field ? btnOn : ""}`} title="Show the robot on a competition field"
               onClick={() => {
                 const on = !field;
@@ -753,20 +754,20 @@ export default function ModelViewer(props: Props) {
                   const b = on ? model.box.clone().expandByVector(new Vector3(8, 0, 4.5)) : null;
                   setTimeout(() => viewApi.current?.fitBox(b), 30);
                 }
-              }}>🏟 Field</button>
+              }}><LandPlot className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Field</button>
             {field && (
               <>
                 <button className={`${btn} ${mode === "move" ? btnOn : ""}`} onClick={() => setMode(mode === "move" ? "select" : "move")}
-                  title="Drag the robot on the field, or drive it with the arrow keys">✥ Move robot</button>
+                  title="Drag the robot on the field, or drive it with the arrow keys"><Move className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Move robot</button>
                 {(drive.x !== 0 || drive.z !== 0 || drive.r !== 0) && (
-                  <button className={btn} onClick={() => setDrive({ x: 0, z: 0, r: 0 })} title="Put the robot back at its start spot">↺</button>
+                  <button className={btn} onClick={() => setDrive({ x: 0, z: 0, r: 0 })} title="Put the robot back at its start spot" aria-label="Reset robot position"><RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>
                 )}
               </>
             )}
             {hidden.size > 0 && (
               <>
                 <span className="mx-0.5 h-5 w-px bg-white/15" />
-                <button className={btn} onClick={showAll} title="Show all parts (A)">👁 Show all ({hidden.size} hidden)</button>
+                <button className={btn} onClick={showAll} title="Show all parts (A)"><Eye className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Show all ({hidden.size} hidden)</button>
               </>
             )}
           </div>
@@ -804,7 +805,7 @@ function PartsPanel({ model, selected, hidden, onClose, onSelect, onToggleHidden
       <div className="flex items-center gap-2 border-b border-white/10 p-2">
         <input className="min-w-0 flex-1 rounded-md bg-white/10 px-2 py-1.5 text-xs text-white outline-none placeholder:text-neutral-500 focus:ring-1 focus:ring-[var(--accent)]"
           placeholder={`Search ${model.parts.length} parts…`} value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="px-1 text-neutral-400 hover:text-white" onClick={onClose} aria-label="Close part list">✕</button>
+        <button className="px-1 text-neutral-400 hover:text-white" onClick={onClose} aria-label="Close part list"><X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-1">
         {matches ? (
@@ -839,9 +840,9 @@ function TreeBranch({ node, open: initial = false, ...r }: RowProps & { node: Tr
           <button className="w-4 text-neutral-500" onClick={() => setOpen(!open)} aria-label={open ? "Collapse" : "Expand"}>{open ? "▾" : "▸"}</button>
           <button className={`min-w-0 flex-1 truncate text-left font-medium ${allHidden ? "text-neutral-600" : "text-neutral-200"}`}
             onClick={(e) => r.onSelect(ids, e.shiftKey)} onDoubleClick={() => r.onZoom(ids)} title={node.name}>
-            📁 {node.name} <span className="text-neutral-500">({ids.length})</span>
+            <Folder className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-neutral-500" strokeWidth={1.75} aria-hidden /> {node.name} <span className="text-neutral-500">({ids.length})</span>
           </button>
-          <button className="px-1 text-neutral-500 opacity-0 hover:text-white group-hover:opacity-100" onClick={() => r.onToggleHidden(ids, !allHidden)} title={allHidden ? "Show" : "Hide"}>{allHidden ? "◌" : "👁"}</button>
+          <button className="px-1 text-neutral-500 opacity-0 hover:text-white group-hover:opacity-100" onClick={() => r.onToggleHidden(ids, !allHidden)} title={allHidden ? "Show" : "Hide"}>{allHidden ? <EyeOff className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> : <Eye className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />}</button>
         </div>
       ) : null}
       {open && (
@@ -865,7 +866,7 @@ function PartRow({ id, name, sub, ...r }: RowProps & { id: number; name: string;
         onClick={(e) => r.onSelect([id], e.shiftKey)} onDoubleClick={() => r.onZoom([id])} title={name}>
         {name}{sub && <span className="ml-1 text-neutral-500">· {sub}</span>}
       </button>
-      <button className={`px-1 text-neutral-500 hover:text-white ${isHidden ? "" : "opacity-0 group-hover:opacity-100"}`} onClick={() => r.onToggleHidden([id], !isHidden)} title={isHidden ? "Show" : "Hide"}>{isHidden ? "◌" : "👁"}</button>
+      <button className={`px-1 text-neutral-500 hover:text-white ${isHidden ? "" : "opacity-0 group-hover:opacity-100"}`} onClick={() => r.onToggleHidden([id], !isHidden)} title={isHidden ? "Show" : "Hide"}>{isHidden ? <EyeOff className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> : <Eye className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />}</button>
     </div>
   );
 }

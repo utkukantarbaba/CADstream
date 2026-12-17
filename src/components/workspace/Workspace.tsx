@@ -1,4 +1,5 @@
 "use client";
+import { Ellipsis, Link2, MapPin, Pencil, RefreshCw, Settings, Upload } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -439,7 +440,7 @@ export function Workspace() {
                     <div className="mt-0.5 flex items-center gap-1 text-xs text-neutral-400" title={`Started ${st.date}`}>
                       Started {st.date} · {st.ago}
                       {isOwner && (
-                        <button className="rounded px-1 text-neutral-500 hover:bg-white/10 hover:text-white" onClick={() => setEditStart(true)} aria-label="Change start date">✎</button>
+                        <button className="rounded px-1 text-neutral-500 hover:bg-white/10 hover:text-white" onClick={() => setEditStart(true)} aria-label="Change start date"><Pencil className="h-3 w-3" strokeWidth={1.75} aria-hidden /></button>
                       )}
                     </div>
                   );
@@ -484,9 +485,9 @@ export function Workspace() {
                   <code className="font-semibold text-white">{team.invite_code}</code>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <button className="btn-ghost-dark py-1.5" onClick={() => setShowSettings(true)}>Onshape settings</button>
-                  <button className="btn-ghost-dark py-1.5" onClick={() => setShowShare(true)} title="A read-only link for mentors, sponsors or judges">
-                    {team.share_token ? "🔗 Shared" : "🔗 Share link"}
+                  <button className="btn-ghost-dark px-2 py-1.5 text-xs" onClick={() => setShowSettings(true)}><Settings className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Onshape</button>
+                  <button className="btn-ghost-dark px-2 py-1.5 text-xs" onClick={() => setShowShare(true)} title="A read-only link for mentors, sponsors or judges">
+                    <Link2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> {team.share_token ? "Shared" : "Share link"}
                   </button>
                 </div>
               </div>
@@ -520,8 +521,8 @@ export function Workspace() {
                       {m.role === "viewer" && <span className="chip ml-auto py-0 text-[10px]" title="Can look and read notes, cannot write">View only</span>}
                       {isOwner && m.role !== "owner" && (
                         <span className={`relative ${m.role === "viewer" ? "" : "ml-auto"}`}>
-                          <button className="rounded px-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-800" aria-label={`Manage ${m.display_name}`}
-                            onClick={() => setMemberMenu(memberMenu === m.user_id ? null : m.user_id)}>⋯</button>
+                          <button className="rounded px-1.5 py-0.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-800" aria-label={`Manage ${m.display_name}`}
+                            onClick={() => setMemberMenu(memberMenu === m.user_id ? null : m.user_id)}><Ellipsis className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>
                           {memberMenu === m.user_id && (
                             <span className="absolute right-0 top-6 z-30 flex w-44 flex-col overflow-hidden rounded-lg border border-neutral-200 bg-white py-1 text-left text-xs shadow-xl">
                               {m.role === "viewer"
@@ -574,7 +575,7 @@ export function Workspace() {
               </div>
             )}
             {link && assemblies.length > 0 && (
-              <div className="absolute left-3 top-3 z-10 flex items-center gap-1 rounded-full bg-black/50 py-1 pl-3 pr-1 text-xs text-white backdrop-blur">
+              <div className="absolute left-3 top-3 z-10 flex items-center gap-1 rounded-md bg-black/50 py-1 pl-3 pr-1 text-xs text-white backdrop-blur">
                 <span className="text-neutral-300">Assembly</span>
                 <select
                   className="max-w-48 cursor-pointer rounded-full bg-transparent px-1 py-0.5 font-semibold text-white outline-none [&>option]:text-neutral-900"
@@ -590,7 +591,7 @@ export function Workspace() {
                 </select>
                 <button className="rounded-full px-2 py-0.5 text-neutral-300 hover:bg-white/15 hover:text-white disabled:opacity-50"
                   title="Refresh the assembly list from Onshape (1 API call)" onClick={refreshAssemblies} disabled={refreshingList}>
-                  {refreshingList ? "…" : "↻"}
+                  {refreshingList ? "…" : <RefreshCw className="h-3 w-3" strokeWidth={1.75} aria-hidden />}
                 </button>
               </div>
             )}
@@ -601,7 +602,7 @@ export function Workspace() {
                   <p className="mt-1 text-sm text-neutral-600">
                     Loading it asks Onshape for a 3D export. That uses about 3 API calls from your yearly quota.
                   </p>
-                  <button className="btn-primary mt-4" onClick={manualSync} disabled={!!pending}>
+                  <button className="btn-solid mt-4" onClick={manualSync} disabled={!!pending}>
                     {pending ? "Another export is running…" : "Load this assembly"}
                   </button>
                   {syncMsg && <p className="mt-2 text-xs text-neutral-500">{syncMsg}</p>}
@@ -610,17 +611,17 @@ export function Workspace() {
             )}
             <div className="absolute right-3 top-3 z-10 flex items-center gap-2">
               {syncMsg && <span className="rounded-md bg-white/95 px-2 py-1 text-xs text-neutral-600 shadow">{syncMsg}</span>}
-              <label className="flex items-center gap-1 rounded-full bg-black/40 px-3 py-1.5 text-xs text-white backdrop-blur">
+              <label className="flex items-center gap-1 rounded-md bg-black/40 px-3 py-1.5 text-xs text-white backdrop-blur">
                 <input type="checkbox" checked={zUp} onChange={(e) => setZUp(e.target.checked)} /> Z up
               </label>
               {!isViewer && (
                 <label className="btn cursor-pointer bg-white/95 py-1.5" title="Add a model by hand, with no Onshape API call. In Onshape: right-click the assembly tab, Export, format GLTF, .glb">
-                  {uploading ? "Uploading…" : "Upload .glb"}
+                  {<Upload className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />}{uploading ? "Uploading…" : "Upload .glb"}
                   <input type="file" accept=".glb,model/gltf-binary" className="hidden" disabled={uploading}
                     onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) uploadModel(f); }} />
                 </label>
               )}
-              {link && !isViewer && <button className="btn-primary py-1.5" onClick={manualSync} disabled={!!pending}>Update now</button>}
+              {link && !isViewer && <button className="btn-solid py-1.5" onClick={manualSync} disabled={!!pending}><RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Update now</button>}
             </div>
             <ModelViewer
               url={shownSnap ? modelUrl : null}
@@ -753,8 +754,8 @@ function WorkBar({ notes, userId, canWrite, pinMode, onPin }: { notes: Note[]; u
       )}
       {canWrite && (
         <button onClick={onPin}
-          className={`ml-auto rounded-full px-3 py-1 font-semibold transition ${pinMode ? "bg-neutral-900 text-white" : "bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-95"}`}>
-          {pinMode ? "Click the model… (cancel)" : "📍 Mark something to fix"}
+          className={`ml-auto inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-semibold transition ${pinMode ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white text-neutral-800 hover:border-neutral-400"}`}>
+          {!pinMode && <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />}{pinMode ? "Click the model… (cancel)" : "Mark something to fix"}
         </button>
       )}
     </div>

@@ -78,7 +78,7 @@ export function OnshapeSettings({
         </p>
         {msg && <p className="text-sm text-amber-600">{msg}</p>}
         <div className="flex gap-2">
-          <button className="btn-primary" disabled={busy}>{busy ? "Saving…" : "Save and connect"}</button>
+          <button className="btn-solid" disabled={busy}>{busy ? "Saving…" : "Save and connect"}</button>
           {link && <button type="button" className="btn text-red-600" onClick={disconnect} disabled={busy}>Disconnect</button>}
           <button type="button" className="btn ml-auto" onClick={onClose}>Close</button>
         </div>

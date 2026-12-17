@@ -1,4 +1,5 @@
 "use client";
+import { Cog, MapPin, MessageSquare } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -138,10 +139,10 @@ export function SharedView() {
                   </div>
                   <p className={`mt-1.5 whitespace-pre-wrap break-words ${n.resolved ? "text-neutral-400 line-through" : "text-neutral-800"}`}>{n.body}</p>
                   <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
-                    {pinNo > 0 && <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-600">📍 Pin {pinNo}</span>}
-                    {n.part_name && <span className="max-w-full truncate rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-600">⚙ {n.part_name}</span>}
+                    {pinNo > 0 && <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-600"><span className="inline-flex items-center gap-1 align-middle"><MapPin className="h-3 w-3" strokeWidth={1.75} aria-hidden />Pin {pinNo}</span></span>}
+                    {n.part_name && <span className="max-w-full truncate rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-600"><span className="inline-flex max-w-full items-center gap-1 align-middle"><Cog className="h-3 w-3" strokeWidth={1.75} aria-hidden /><span className="truncate">{n.part_name}</span></span></span>}
                     {n.priority && <span className={`rounded-full px-2 py-0.5 font-semibold ${PRIORITY_STYLE[n.priority]}`}>{PRIORITY_LABEL[n.priority]}</span>}
-                    {(replies.get(n.id)?.length ?? 0) > 0 && <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-600">💬 {replies.get(n.id)!.length}</span>}
+                    {(replies.get(n.id)?.length ?? 0) > 0 && <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-600"><span className="inline-flex items-center gap-1 align-middle"><MessageSquare className="h-3 w-3" strokeWidth={1.75} aria-hidden />{replies.get(n.id)!.length}</span></span>}
                   </div>
                   {selected === n.id && (replies.get(n.id) ?? []).map((r) => (
                     <div key={r.id} className="mt-2 border-t border-neutral-100 pt-2 text-xs">

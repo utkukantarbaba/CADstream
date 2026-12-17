@@ -1,4 +1,5 @@
 "use client";
+import { Check } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -91,7 +92,7 @@ export default function DemoPage() {
             <h2 className="font-semibold">In your own project you can also</h2>
             <ul className="mt-3 space-y-2 text-sm text-neutral-700">
               {IN_PROJECT.map((t) => (
-                <li key={t} className="flex gap-2"><span className="text-[var(--accent-ink)]">✓</span>{t}</li>
+                <li key={t} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-ink)]" strokeWidth={2} aria-hidden />{t}</li>
               ))}
             </ul>
           </div>

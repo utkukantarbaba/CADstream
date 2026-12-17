@@ -1,4 +1,5 @@
 "use client";
+import { Check, MapPin } from "lucide-react";
 
 import { useState } from "react";
 
@@ -74,7 +75,7 @@ export default function TeamDemo() {
         </div>
         <div className="p-4">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-            Members · {MEMBERS.length} <span className="ml-1 normal-case tracking-normal text-[#1d9a0a]">● {MEMBERS.filter((m) => m.online).length} online</span>
+            Members · {MEMBERS.length} <span className="ml-1 normal-case tracking-normal text-[#1d9a0a]">· {MEMBERS.filter((m) => m.online).length} online</span>
           </div>
           <ul className="mt-2 space-y-2">
             {MEMBERS.map((m) => (
@@ -140,8 +141,8 @@ export default function TeamDemo() {
                 <span className={KIND[n.kind].text}>{KIND[n.kind].label}</span>
                 <b className="font-medium text-neutral-800">{n.author}</b>
                 <span className="text-neutral-400">{n.ago}</span>
-                {n.part && <span className="rounded bg-neutral-100 px-1.5 text-[10px] text-neutral-600">📍 {n.part}</span>}
-                {n.resolved && <span className="text-[10px] font-medium text-[#1d9a0a]">✓ Resolved</span>}
+                {n.part && <span className="rounded bg-neutral-100 px-1.5 text-[10px] text-neutral-600"><span className="inline-flex items-center gap-1"><MapPin className="h-2.5 w-2.5" strokeWidth={2} aria-hidden />{n.part}</span></span>}
+                {n.resolved && <span className="text-[10px] font-medium text-[#1d9a0a]"><span className="inline-flex items-center gap-1"><Check className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden />Resolved</span></span>}
               </div>
               <p className={`mt-1 text-neutral-800 ${n.resolved ? "line-through" : ""}`}>{n.text}</p>
               {n.replies.map((r, i) => (

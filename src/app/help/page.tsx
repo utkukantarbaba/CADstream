@@ -9,10 +9,10 @@ const L = "font-medium text-[var(--accent-ink)] underline";
 const TROUBLE: [string, React.ReactNode][] = [
   ["The model takes a long time to appear", <>A full robot can be over a thousand parts. The first export from Onshape takes about a minute, and opening a large model can take 20 to 40 seconds on a slow connection. Later visits are faster.</>],
   ["The model doesn't show my latest change", <>To save API calls, automatic updates run at most once a day. Create a version in Onshape or press <b>Update now</b> in the project to refresh right away.</>],
-  ["My assembly isn't in the Assembly menu", <>Press the <b>↻</b> button next to the menu to refresh the list from Onshape (1 API call). Only assemblies in the linked document are shown.</>],
+  ["My assembly isn't in the Assembly menu", <>Press the <b>refresh</b> button next to the menu to refresh the list from Onshape (1 API call). Only assemblies in the linked document are shown.</>],
   ["Saving the Onshape connection fails", <>Make sure you copied the link of an <b>assembly tab</b>, and that the API key has read and write access. Create a new key if the secret was not copied when it was shown.</>],
   ["The part looks scattered or in the wrong place", <>Try the <b>Z up</b> switch above the viewer. If parts are missing, check that they are not hidden in Onshape: hidden parts are left out.</>],
-  ["I can't post a pin", <>Press <b>📍 Pin to model</b>, click a point on a part (not the background), then write your note and press <b>Post</b>.</>],
+  ["I can't post a pin", <>Press <b>Pin to model</b>, click a point on a part (not the background), then write your note and press <b>Post</b>.</>],
   ["I forgot my password", <>Use <Link href="/login?mode=forgot" className={L}>Forgot password</Link> on the sign-in page.</>],
 ];
 
@@ -27,7 +27,7 @@ const KEYS: [string, string][] = [
   ["F", "Fit the view (to the selection, if any)"],
   ["M", "Measure the distance between two points"],
   ["E", "Show or hide part edges"],
-  ["Arrow keys", "Drive the robot on the field (🏟 Field, then ✥ Move robot)"],
+  ["Arrow keys", "Drive the robot on the field (Field, then Move robot)"],
   ["Ctrl / ⌘ + Enter", "Post the note"],
   ["@", "Mention a teammate"],
 ];

@@ -38,7 +38,7 @@ export function ShareDialog({ teamId, token, onClose, onChange }: {
           <>
             <div className="mt-4 flex gap-2">
               <input className="input flex-1 font-mono text-xs" readOnly value={url} onFocus={(e) => e.target.select()} />
-              <button className="btn-primary py-1.5" onClick={() => { void navigator.clipboard.writeText(url); setMsg("Link copied."); }}>Copy</button>
+              <button className="btn-solid py-1.5" onClick={() => { void navigator.clipboard.writeText(url); setMsg("Link copied."); }}>Copy</button>
             </div>
             <div className="mt-4 flex items-center justify-between text-sm">
               <a href={url} target="_blank" rel="noreferrer" className="font-medium text-[var(--accent-ink)] hover:underline">Open it ↗</a>
@@ -46,7 +46,7 @@ export function ShareDialog({ teamId, token, onClose, onChange }: {
             </div>
           </>
         ) : (
-          <button className="btn-primary mt-4 w-full justify-center" disabled={busy} onClick={() => set(true)}>
+          <button className="btn-solid mt-4 w-full justify-center" disabled={busy} onClick={() => set(true)}>
             {busy ? "Creating…" : "Create read-only link"}
           </button>
         )}

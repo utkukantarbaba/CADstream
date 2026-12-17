@@ -1,3 +1,4 @@
+import { Mail } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InfoPage } from "@/components/InfoPage";
@@ -19,7 +20,7 @@ export default function ContactPage() {
       intro="Questions, feedback or help with setup? Email us, or use GitHub to report a bug.">
       <a href={`mailto:${EMAIL}?subject=CADstream`}
         className="group flex flex-col gap-4 rounded-2xl border-2 border-[var(--accent)] bg-neutral-50 p-6 transition hover:shadow-lg sm:flex-row sm:items-center">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-neutral-900 text-xl text-[var(--accent)]">✉</span>
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-neutral-900 text-xl text-[var(--accent)]"><Mail className="h-5 w-5" strokeWidth={1.75} aria-hidden /></span>
         <span className="flex-1">
           <span className="block text-sm font-semibold uppercase tracking-wide text-neutral-500">Email</span>
           <span className="block text-lg font-semibold text-neutral-900 break-all">{EMAIL}</span>
