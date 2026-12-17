@@ -199,14 +199,16 @@ export function Landing() {
         </section>
 
         {/* White split section */}
-        <section id="features" className="mx-auto grid max-w-6xl scroll-mt-16 items-center gap-12 px-6 py-20 lg:grid-cols-2">
-          <div data-reveal>
-            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Every fix, in one shared list</h2>
-            <p className="mt-4 text-neutral-600">
-              Builders, programmers and mentors spot problems but rarely open the CAD. Here they leave feedback on the
-              part, and the designers get a clear list of what to fix. Try it on the right.
-            </p>
-            <ul className="mt-6 space-y-3 text-sm text-neutral-700">
+        <section id="features" className="mx-auto max-w-6xl scroll-mt-16 px-6 py-20">
+          <div data-reveal className="grid gap-8 lg:grid-cols-[1fr_1.1fr] lg:items-end">
+            <div>
+              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Every fix, in one shared list</h2>
+              <p className="mt-4 text-neutral-600">
+                Builders, programmers and mentors spot problems but rarely open the CAD. Here they leave feedback on the
+                part, and the designers get a clear list of what to fix. Try it below.
+              </p>
+            </div>
+            <ul className="grid gap-3 text-sm text-neutral-700 sm:grid-cols-2">
               {FEATURES.map((f) => (
                 <li key={f.title} className="flex gap-3">
                   <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" />
@@ -215,7 +217,7 @@ export function Landing() {
               ))}
             </ul>
           </div>
-          <div data-reveal>
+          <div data-reveal className="mt-10">
             <TeamDemo />
           </div>
         </section>
