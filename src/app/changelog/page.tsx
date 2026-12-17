@@ -6,6 +6,17 @@ export const metadata: Metadata = { title: "Changelog", description: "What's new
 const ENTRIES: { date: string; title: string; items: string[] }[] = [
   {
     date: "December 17, 2026",
+    title: "CAD tools in the 3D viewer",
+    items: [
+      "Click a part to see its name, sub-assembly and size, highlighted in green.",
+      "Part tree with search: select, zoom to, hide or isolate any part or sub-assembly.",
+      "Standard views (front, top, right, iso…), orthographic camera and fit to selection.",
+      "Part edge lines, a section plane on X, Y or Z, and a distance measuring tool.",
+      "Keyboard shortcuts: H hide, I isolate, A show all, F fit, M measure, E edges.",
+    ],
+  },
+  {
+    date: "December 17, 2026",
     title: "Better notes, project logos and a live demo",
     items: [
       "Team notes: search, filters (Open, Mine, @Me), sorting, @mentions, threaded replies and editing.",

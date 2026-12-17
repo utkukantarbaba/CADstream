@@ -19,7 +19,14 @@ const TROUBLE: [string, React.ReactNode][] = [
 const KEYS: [string, string][] = [
   ["N", "Write a new note"],
   ["P", "Pin to model (on or off)"],
-  ["Esc", "Cancel pinning"],
+  ["Esc", "Cancel pinning, measuring or the selection"],
+  ["Click / Shift + click", "Select a part / add parts to the selection"],
+  ["H", "Hide the selected parts"],
+  ["I", "Show only the selected parts (isolate)"],
+  ["A", "Show all parts again"],
+  ["F", "Fit the view (to the selection, if any)"],
+  ["M", "Measure the distance between two points"],
+  ["E", "Show part edges"],
   ["Ctrl / ⌘ + Enter", "Post the note"],
   ["@", "Mention a teammate"],
 ];

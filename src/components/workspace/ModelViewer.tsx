@@ -1,21 +1,20 @@
 "use client";
-import { Bounds, Environment, Html, Lightformer, OrbitControls, useGLTF } from "@react-three/drei";
-import { Canvas, type ThreeEvent } from "@react-three/fiber";
-import { Suspense, useEffect, useMemo, useRef } from "react";
 import {
-  BufferAttribute,
-  type BufferGeometry,
-  type Color,
-  DoubleSide,
-  Group,
-  type Material,
-  Matrix4,
-  Mesh,
-  type Object3D,
-  type Side,
-} from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { acceleratedRaycast, computeBoundsTree, type MeshBVH } from "three-mesh-bvh";
+  Bounds,
+  Environment,
+  Html,
+  Lightformer,
+  Line,
+  OrbitControls,
+  OrthographicCamera,
+  PerspectiveCamera,
+  useBounds,
+  useGLTF,
+} from "@react-three/drei";
+import { Canvas, type ThreeEvent, useThree } from "@react-three/fiber";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Box3, type Group, Plane, Vector3 } from "three";
+import { CadModel, partsUnder, type TreeNode } from "@/lib/cad-model";
 import { KIND_COLOR, type Note, type Vec3 } from "@/lib/types";
 
 /** ?still in the URL keeps the camera fixed after the first fit (used for screenshots) */
@@ -36,90 +35,146 @@ type Props = {
   emptyText?: string | null;
 };
 
-/**
- * Yüzlerce parçalı CAD modelini hızlı çizmek için aynı malzemeyi kullanan tüm yüzeyleri
- * tek geometride birleştirir (binlerce çizim çağrısı -> birkaç tane). Eskiz çizgileri ve
- * noktalar atlanır; yalnızca katı yüzeyler gösterilir.
- */
-function optimize(scene: Object3D): Object3D {
-  scene.updateMatrixWorld(true);
-  const rootInv = new Matrix4().copy(scene.matrixWorld).invert();
-  const groups = new Map<string, { material: Material; geoms: BufferGeometry[] }>();
-  scene.traverse((o) => {
-    const mesh = o as Mesh;
-    if (!mesh.isMesh || Array.isArray(mesh.material)) return;
-    const g = mesh.geometry.clone();
-    g.applyMatrix4(new Matrix4().multiplyMatrices(rootInv, mesh.matrixWorld));
-    for (const name of Object.keys(g.attributes)) {
-      if (name !== "position" && name !== "normal") g.deleteAttribute(name);
-    }
-    if (!g.attributes.normal) g.computeVertexNormals();
-    if (!g.index) {
-      const n = g.attributes.position.count;
-      g.setIndex(new BufferAttribute(Uint32Array.from({ length: n }, (_, i) => i), 1));
-    }
-    const geo = g;
-    const mat = mesh.material as Material & { color?: Color };
-    const key = mat.color ? mat.color.getHexString() + (mat.transparent ? "t" : "") : mat.uuid;
-    const entry = groups.get(key) ?? { material: mat, geoms: [] };
-    entry.geoms.push(geo);
-    groups.set(key, entry);
-  });
-  const out = new Group();
-  for (const { material, geoms } of groups.values()) {
-    const merged = mergeGeometries(geoms, false);
-    if (!merged) continue;
-    const mat = material.clone() as Material & { side: Side; roughness?: number; metalness?: number };
-    mat.side = DoubleSide;
-    // Onshape'teki gibi hafif parlak, metalimsi görünüm
-    if (mat.roughness !== undefined) mat.roughness = 0.45;
-    if (mat.metalness !== undefined) mat.metalness = 0.2;
-    out.add(new Mesh(merged, mat));
-  }
-  return out.children.length ? out : scene;
-}
+type Mode = "select" | "measure";
+type Axis = "x" | "y" | "z";
+type Section = { axis: Axis; t: number; flip: boolean } | null;
+type ViewName = "iso" | "front" | "back" | "left" | "right" | "top" | "bottom";
 
-function Model({
-  url,
-  pinMode,
-  onPlacePin,
-  onReady,
-}: {
+const VIEWS: Record<ViewName, [number, number, number]> = {
+  iso: [1, 0.8, 1],
+  front: [0, 0, 1],
+  back: [0, 0, -1],
+  right: [1, 0, 0],
+  left: [-1, 0, 0],
+  top: [0, 1, 0.0001],
+  bottom: [0, -1, 0.0001],
+};
+
+type ViewApi = { view: (v: ViewName) => void; fitBox: (box: Box3 | null) => void };
+
+/** Loads the glTF and turns it into a pickable CAD model */
+function Model({ url, onModel, onClickModel }: {
   url: string;
-  pinMode: boolean;
-  onPlacePin: (p: Vec3) => void;
-  onReady?: () => void;
+  onModel: (m: CadModel | null) => void;
+  onClickModel: (e: ThreeEvent<MouseEvent>, model: CadModel) => void;
 }) {
   const { scene } = useGLTF(url);
-  // Her görüntü için ayrı, birleştirilmiş kopya: orijinal önbellekteki sahne bozulmasın
-  const cloned = useMemo(() => optimize(scene.clone(true)), [scene]);
+  const model = useMemo(() => new CadModel(scene.clone(true)), [scene]);
+  const down = useRef<[number, number] | null>(null);
   useEffect(() => {
-    onReady?.();
-  }, [cloned, onReady]);
-  // Large assemblies have millions of triangles; a plain raycast freezes the page for
-  // seconds on every click. Build a BVH once, the first time pin mode is turned on.
-  useEffect(() => {
-    if (!pinMode) return;
-    cloned.traverse((o) => {
-      const m = o as Mesh;
-      const g = m.geometry as BufferGeometry & { boundsTree?: MeshBVH };
-      if (!m.isMesh || g.boundsTree) return;
-      g.boundsTree = computeBoundsTree.call(g) as MeshBVH;
-      m.raycast = acceleratedRaycast;
-    });
-  }, [pinMode, cloned]);
+    onModel(model);
+    // Build the raycast structure once the first frame is on screen
+    const t = setTimeout(() => model.ensureBvh(), 600);
+    return () => {
+      clearTimeout(t);
+      onModel(null);
+    };
+  }, [model, onModel]);
   return (
     <primitive
-      object={cloned}
+      object={model.root}
+      onPointerDown={(e: ThreeEvent<PointerEvent>) => (down.current = [e.clientX, e.clientY])}
       onClick={(e: ThreeEvent<MouseEvent>) => {
-        if (!pinMode) return;
-        e.stopPropagation();
-        // İğneyi modelin yerel koordinatında sakla (döndürme/yeniden yüklemede yerinde kalsın)
-        const parent = cloned.parent as Group | null;
-        const local = parent ? parent.worldToLocal(e.point.clone()) : e.point;
-        onPlacePin({ x: local.x, y: local.y, z: local.z });
+        // Ignore the click that ends a drag (orbiting the camera)
+        const d = down.current;
+        if (d && Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 5) return;
+        onClickModel(e, model);
       }}
     />
+  );
+}
+
+/** Camera helpers that need the Bounds context */
+function ViewController({ apiRef, model, ortho }: { apiRef: React.RefObject<ViewApi | null>; model: CadModel | null; ortho: boolean }) {
+  const bounds = useBounds();
+  const camera = useThree((s) => s.camera);
+  const invalidate = useThree((s) => s.invalidate);
+  const controls = useThree((s) => s.controls) as unknown as { target: Vector3 } | null;
+  const worldBox = useCallback(
+    (b: Box3) => b.clone().applyMatrix4(model!.root.matrixWorld),
+    [model],
+  );
+  useEffect(() => {
+    apiRef.current = {
+      view: (v) => {
+        if (!model) return;
+        bounds.refresh(worldBox(model.box));
+        const { center, distance } = bounds.getSize();
+        const dir = new Vector3(...VIEWS[v]).normalize();
+        bounds.to({ position: center.clone().addScaledVector(dir, distance).toArray(), target: center.toArray() });
+        if (ortho) bounds.fit();
+        invalidate();
+      },
+      fitBox: (box) => {
+        if (!model) return;
+        const target = controls?.target ?? new Vector3();
+        const dir = camera.position.clone().sub(target).normalize();
+        bounds.refresh(worldBox(box && !box.isEmpty() ? box : model.box));
+        const { center, distance } = bounds.getSize();
+        // A single small part would fill the whole screen: leave some room around it
+        bounds.to({ position: center.clone().addScaledVector(dir, distance * (box ? 1.8 : 1)).toArray(), target: center.toArray() });
+        if (ortho) bounds.fit();
+        invalidate();
+      },
+    };
+  }, [apiRef, bounds, camera, controls, invalidate, model, ortho, worldBox]);
+  // Switching between perspective and orthographic: frame the model again
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const t = setTimeout(() => apiRef.current?.view("iso"), 30);
+    return () => clearTimeout(t);
+  }, [ortho, apiRef]);
+  return null;
+}
+
+/** Pushes viewer state into the model and redraws (the canvas only renders on demand) */
+function SceneSync({ model, hidden, selected, edges, planes }: {
+  model: CadModel | null; hidden: Set<number>; selected: Set<number>; edges: boolean; planes: Plane[];
+}) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    model?.setHidden(hidden);
+    invalidate();
+  }, [model, hidden, invalidate]);
+  useEffect(() => {
+    model?.setSelected(selected);
+    invalidate();
+  }, [model, selected, invalidate]);
+  useEffect(() => {
+    model?.setEdgesVisible(edges);
+    invalidate();
+  }, [model, edges, invalidate]);
+  useEffect(() => {
+    model?.setClipping(planes);
+    invalidate();
+  }, [model, planes, invalidate]);
+  return null;
+}
+
+function Measure({ points }: { points: Vector3[] }) {
+  if (points.length === 0) return null;
+  const mid = points.length === 2 ? points[0].clone().add(points[1]).multiplyScalar(0.5) : null;
+  const mm = points.length === 2 ? points[0].distanceTo(points[1]) * 1000 : 0;
+  return (
+    <>
+      {points.length === 2 && <Line points={points} color="#4aff28" lineWidth={2.5} depthTest={false} renderOrder={10} />}
+      {points.map((p, i) => (
+        <Html key={i} position={p} center zIndexRange={[30, 0]}>
+          <span className="pointer-events-none block h-3 w-3 rounded-full border-2 border-neutral-950 bg-[var(--accent)]" />
+        </Html>
+      ))}
+      {mid && (
+        <Html position={mid} center zIndexRange={[31, 0]}>
+          <span className="pointer-events-none whitespace-nowrap rounded-md bg-neutral-950 px-2 py-1 font-mono text-xs font-semibold text-[var(--accent)] shadow-lg">
+            {mm >= 1000 ? `${(mm / 1000).toFixed(3)} m` : `${mm.toFixed(1)} mm`}
+          </span>
+        </Html>
+      )}
+    </>
   );
 }
 
@@ -156,23 +211,156 @@ function Pins({ pins, selectedNoteId, onSelectNote, pendingPin }: Pick<Props, "p
   );
 }
 
+const btn = "flex h-8 shrink-0 items-center whitespace-nowrap gap-1.5 rounded-lg px-2.5 text-xs font-medium text-neutral-200 transition hover:bg-white/10 hover:text-white disabled:opacity-40";
+const btnOn = "bg-[var(--accent)] text-neutral-950 hover:bg-[var(--accent)] hover:text-neutral-950";
+
 export default function ModelViewer(props: Props) {
   const groupRef = useRef<Group>(null);
+  const viewApi = useRef<ViewApi | null>(null);
+  const [model, setModel] = useState<CadModel | null>(null);
+  const [mode, setMode] = useState<Mode>("select");
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [hidden, setHidden] = useState<Set<number>>(new Set());
+  const [edges, setEdges] = useState(false);
+  const [edgeProgress, setEdgeProgress] = useState<number | null>(null);
+  const [section, setSection] = useState<Section>(null);
+  const [measure, setMeasure] = useState<Vector3[]>([]);
+  const [ortho, setOrtho] = useState(false);
+  const [panel, setPanel] = useState(false);
+  const [viewsOpen, setViewsOpen] = useState(false);
+
+  // New model: reset everything that refers to its parts
+  const onModel = useCallback((m: CadModel | null) => {
+    setModel(m);
+    setSelected(new Set());
+    setHidden(new Set());
+    setMeasure([]);
+    setEdges(false);
+  }, []);
+
+  const worldBox = useMemo(() => {
+    if (!model) return null;
+    return model.box.clone().applyMatrix4(model.root.matrixWorld);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [model, props.zUp]);
+
+  const planes = useMemo(() => {
+    if (!section || !worldBox) return [];
+    const i = { x: 0, y: 1, z: 2 }[section.axis];
+    const min = worldBox.min.getComponent(i);
+    const max = worldBox.max.getComponent(i);
+    const c = min + (max - min) * section.t;
+    const n = new Vector3().setComponent(i, section.flip ? 1 : -1);
+    return [new Plane(n, section.flip ? -c : c)];
+  }, [section, worldBox]);
+
+  const onClickModel = useCallback(
+    (e: ThreeEvent<MouseEvent>, m: CadModel) => {
+      // First hit on a visible, not cut away part
+      const hit = e.intersections.find((h) => {
+        if (h.object.userData.cadMesh === undefined || !h.face) return false;
+        const part = m.partAt(h.object, h.face.a);
+        if (part === null || m.isHidden(part)) return false;
+        return planes.every((p) => p.distanceToPoint(h.point) >= 0);
+      });
+      if (!hit || !hit.face) return;
+      e.stopPropagation();
+      const local = groupRef.current ? groupRef.current.worldToLocal(hit.point.clone()) : hit.point.clone();
+      if (props.pinMode) {
+        props.onPlacePin({ x: local.x, y: local.y, z: local.z });
+        return;
+      }
+      if (mode === "measure") {
+        setMeasure((pts) => (pts.length >= 2 ? [local] : [...pts, local]));
+        return;
+      }
+      const part = m.partAt(hit.object, hit.face.a)!;
+      const multi = e.nativeEvent.shiftKey || e.nativeEvent.metaKey || e.nativeEvent.ctrlKey;
+      setSelected((cur) => {
+        const next = new Set(multi ? cur : []);
+        if (multi && cur.has(part)) next.delete(part);
+        else next.add(part);
+        return next;
+      });
+    },
+    [mode, planes, props],
+  );
+
+  const hideSelected = useCallback(() => {
+    if (selected.size === 0) return;
+    setHidden((h) => new Set([...h, ...selected]));
+    setSelected(new Set());
+  }, [selected]);
+  const isolate = useCallback(
+    (ids: Iterable<number>) => {
+      if (!model) return;
+      const keep = new Set(ids);
+      if (keep.size === 0) return;
+      setHidden(new Set(model.parts.map((p) => p.id).filter((id) => !keep.has(id))));
+      setTimeout(() => viewApi.current?.fitBox(model.boxOf(keep)), 30);
+    },
+    [model],
+  );
+  const showAll = useCallback(() => setHidden(new Set()), []);
+  const fit = useCallback(() => {
+    if (!model) return;
+    viewApi.current?.fitBox(selected.size ? model.boxOf(selected) : null);
+  }, [model, selected]);
+
+  const toggleEdges = useCallback(async () => {
+    if (!model) return;
+    if (!model.edgesReady) {
+      setEdgeProgress(0);
+      await model.buildEdges((f) => setEdgeProgress(f));
+      setEdgeProgress(null);
+    }
+    setEdges((v) => !v);
+  }, [model]);
+
+  // Keyboard: Esc clears, H hide, I isolate, A show all, F fit, M measure, E edges
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || t?.closest("input, textarea, select, [contenteditable=true]")) return;
+      const k = e.key.toLowerCase();
+      if (k === "escape") {
+        setSelected(new Set());
+        setMeasure([]);
+        setMode("select");
+      } else if (k === "h") hideSelected();
+      else if (k === "i") isolate(selected);
+      else if (k === "a") showAll();
+      else if (k === "f") fit();
+      else if (k === "m") setMode((m) => (m === "measure" ? "select" : "measure"));
+      else if (k === "e") void toggleEdges();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [hideSelected, isolate, selected, showAll, fit, toggleEdges]);
+
+  const sel = selected.size === 1 && model ? model.parts[[...selected][0]] : null;
+  const selSize = sel ? sel.box.getSize(new Vector3()).multiplyScalar(1000) : null;
+  const measureMm = measure.length === 2 ? measure[0].distanceTo(measure[1]) * 1000 : null;
+
   return (
     <div
-      className={`relative h-full w-full bg-[radial-gradient(ellipse_at_top,#62656b_0%,#3a3c41_50%,#1c1d20_100%)] ${props.pinMode ? "cursor-crosshair" : ""}`}
+      className={`relative h-full w-full overflow-hidden bg-[radial-gradient(ellipse_at_top,#62656b_0%,#3a3c41_50%,#1c1d20_100%)] ${props.pinMode || mode === "measure" ? "cursor-crosshair" : ""}`}
     >
       {!props.url && props.emptyText !== null && (
         <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-neutral-300">
           {props.emptyText ?? "No model yet. The robot will appear here once the owner connects Onshape."}
         </div>
       )}
-      <Canvas
-        camera={{ position: [1.5, 1.2, 1.5], fov: 45, near: 0.001, far: 1000 }}
-        dpr={[1, 1.5]}
-        frameloop="demand"
-        gl={{ alpha: true, antialias: true }}
-      >
+      <Canvas dpr={[1, 1.5]} frameloop="demand" gl={{ alpha: true, antialias: true }}
+        onCreated={({ gl }) => { gl.localClippingEnabled = true; }}
+        onPointerMissed={(e) => {
+          if (e.type === "click" && mode === "select" && !props.pinMode) setSelected(new Set());
+        }}>
+        {ortho
+          ? <OrthographicCamera key="o" makeDefault position={[1.5, 1.2, 1.5]} zoom={200} near={-1000} far={1000} />
+          : <PerspectiveCamera key="p" makeDefault position={[1.5, 1.2, 1.5]} fov={45} near={0.001} far={1000} />}
         <ambientLight intensity={0.35} />
         <directionalLight position={[5, 8, 5]} intensity={1.4} />
         <directionalLight position={[-6, 4, -4]} intensity={0.6} color="#ffffff" />
@@ -188,15 +376,20 @@ export default function ModelViewer(props: Props) {
           <Suspense fallback={null}>
             <Bounds fit clip observe={!STILL} margin={1.2} key={props.url}>
               <group ref={groupRef} rotation={props.zUp ? [-Math.PI / 2, 0, 0] : [0, 0, 0]}>
-                <Model url={props.url} pinMode={props.pinMode} onPlacePin={props.onPlacePin} onReady={props.onReady} />
+                <Model url={props.url} onModel={onModel} onClickModel={onClickModel} />
+                <ModelReady model={model} onReady={props.onReady} />
                 <Pins pins={props.pins} selectedNoteId={props.selectedNoteId} onSelectNote={props.onSelectNote} pendingPin={props.pendingPin} />
+                <Measure points={measure} />
               </group>
+              <ViewController apiRef={viewApi} model={model} ortho={ortho} />
             </Bounds>
           </Suspense>
         )}
+        <SceneSync model={model} hidden={hidden} selected={selected} edges={edges} planes={planes} />
         <gridHelper args={[10, 50, "#6d7076", "#4a4c51"]} />
         <OrbitControls makeDefault />
       </Canvas>
+
       {props.pinMode && (
         <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--accent-fg)] shadow-lg">
           Click a point on the model to pin your note
@@ -207,6 +400,199 @@ export default function ModelViewer(props: Props) {
           📍 Pin placed. Write your note on the right and press Post.
         </div>
       )}
+
+      {model && (
+        <>
+          {panel && (
+            <PartsPanel model={model} selected={selected} hidden={hidden} onClose={() => setPanel(false)}
+              onSelect={(ids, add) => setSelected((cur) => new Set(add ? [...cur, ...ids] : ids))}
+              onToggleHidden={(ids, hide) => setHidden((h) => {
+                const n = new Set(h);
+                for (const id of ids) {
+                  if (hide) n.add(id);
+                  else n.delete(id);
+                }
+                return n;
+              })}
+              onZoom={(ids) => viewApi.current?.fitBox(model.boxOf(ids))} />
+          )}
+
+          {/* Selected part */}
+          {selected.size > 0 && (
+            <div className="absolute right-3 top-14 z-10 w-64 rounded-xl bg-neutral-950/85 p-3 text-xs text-neutral-300 shadow-xl ring-1 ring-white/10 backdrop-blur">
+              {sel ? (
+                <>
+                  <div className="truncate text-sm font-semibold text-white" title={sel.name}>{sel.name}</div>
+                  {sel.path.length > 0 && <div className="mt-0.5 truncate text-neutral-400" title={sel.path.join(" › ")}>{sel.path.join(" › ")}</div>}
+                  {selSize && (
+                    <div className="mt-2 font-mono text-[11px] text-neutral-400">
+                      {selSize.x.toFixed(1)} × {selSize.y.toFixed(1)} × {selSize.z.toFixed(1)} mm
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="text-sm font-semibold text-white">{selected.size} parts selected</div>
+              )}
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                <button className="rounded-md bg-white/10 px-2 py-1 hover:bg-white/20" onClick={() => viewApi.current?.fitBox(model.boxOf(selected))}>Zoom to</button>
+                <button className="rounded-md bg-white/10 px-2 py-1 hover:bg-white/20" onClick={() => isolate(selected)} title="I">Isolate</button>
+                <button className="rounded-md bg-white/10 px-2 py-1 hover:bg-white/20" onClick={hideSelected} title="H">Hide</button>
+                <button className="ml-auto rounded-md px-2 py-1 text-neutral-400 hover:text-white" onClick={() => setSelected(new Set())}>✕</button>
+              </div>
+            </div>
+          )}
+
+          {/* Section controls */}
+          {section && (
+            <div className="absolute bottom-16 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-xl bg-neutral-950/85 px-3 py-2 text-xs text-neutral-200 shadow-xl ring-1 ring-white/10 backdrop-blur">
+              <span className="font-semibold text-white">Section</span>
+              {(["x", "y", "z"] as Axis[]).map((a) => (
+                <button key={a} className={`h-6 w-6 rounded-md font-mono uppercase ${section.axis === a ? "bg-[var(--accent)] text-neutral-950" : "bg-white/10 hover:bg-white/20"}`}
+                  onClick={() => setSection({ ...section, axis: a })}>{a}</button>
+              ))}
+              <input type="range" min={0} max={1} step={0.002} value={section.t} className="w-40 accent-[#4aff28]"
+                onChange={(e) => setSection({ ...section, t: Number(e.target.value) })} aria-label="Section position" />
+              <button className="rounded-md bg-white/10 px-2 py-1 hover:bg-white/20" onClick={() => setSection({ ...section, flip: !section.flip })} title="Show the other side">Flip</button>
+              <button className="rounded-md px-1.5 py-1 text-neutral-400 hover:text-white" onClick={() => setSection(null)} aria-label="Close section">✕</button>
+            </div>
+          )}
+
+          {mode === "measure" && (
+            <div className="absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-full bg-neutral-950/85 px-4 py-1.5 text-sm text-white shadow-lg ring-1 ring-white/10">
+              {measureMm !== null
+                ? <><span className="font-mono font-semibold text-[var(--accent)]">{measureMm >= 1000 ? `${(measureMm / 1000).toFixed(3)} m` : `${measureMm.toFixed(1)} mm`}</span> <span className="text-neutral-400">· click again to start over · Esc to exit</span></>
+                : measure.length === 1 ? "Click the second point" : "Measure: click two points on the model"}
+            </div>
+          )}
+          {edgeProgress !== null && (
+            <div className="absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-full bg-white/95 px-4 py-1.5 text-sm font-medium text-neutral-700 shadow-lg">
+              Drawing edges… {Math.round(edgeProgress * 100)}%
+            </div>
+          )}
+
+          {viewsOpen && (
+            <div className="absolute bottom-16 left-1/2 z-20 grid w-64 -translate-x-1/2 grid-cols-4 gap-1 rounded-xl bg-neutral-950/95 p-1.5 shadow-xl ring-1 ring-white/10">
+              {(Object.keys(VIEWS) as ViewName[]).map((v) => (
+                <button key={v} className="rounded-md px-2 py-1.5 text-xs capitalize text-neutral-200 hover:bg-white/10"
+                  onClick={() => { viewApi.current?.view(v); setViewsOpen(false); }}>{v === "iso" ? "Iso" : v}</button>
+              ))}
+            </div>
+          )}
+          {/* Toolbar */}
+          <div className="absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto rounded-xl bg-neutral-950/85 p-1 shadow-xl ring-1 ring-white/10 backdrop-blur">
+            <button className={`${btn} ${panel ? btnOn : ""}`} onClick={() => setPanel(!panel)} title="Part list">☰ Parts</button>
+            <span className="mx-0.5 h-5 w-px bg-white/15" />
+            <button className={`${btn} ${mode === "select" && !props.pinMode ? btnOn : ""}`} onClick={() => setMode("select")} title="Select parts (Shift for several)">↖ Select</button>
+            <button className={`${btn} ${mode === "measure" ? btnOn : ""}`} onClick={() => { setMode(mode === "measure" ? "select" : "measure"); setMeasure([]); }} title="Measure distance (M)">📏 Measure</button>
+            <button className={`${btn} ${section ? btnOn : ""}`} onClick={() => setSection(section ? null : { axis: "x", t: 0.5, flip: false })} title="Section view">◧ Section</button>
+            <span className="mx-0.5 h-5 w-px bg-white/15" />
+            <button className={`${btn} ${viewsOpen ? btnOn : ""}`} onClick={() => setViewsOpen(!viewsOpen)} title="Standard views">⬚ Views ▴</button>
+            <button className={btn} onClick={fit} title="Fit to view (F)">⤢ Fit</button>
+            <button className={`${btn} ${ortho ? btnOn : ""}`} onClick={() => setOrtho(!ortho)} title="Orthographic camera">Ortho</button>
+            <button className={`${btn} ${edges ? btnOn : ""}`} onClick={() => void toggleEdges()} disabled={edgeProgress !== null} title="Show part edges (E)">Edges</button>
+            {hidden.size > 0 && (
+              <>
+                <span className="mx-0.5 h-5 w-px bg-white/15" />
+                <button className={btn} onClick={showAll} title="Show all parts (A)">👁 Show all ({hidden.size} hidden)</button>
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ModelReady({ model, onReady }: { model: CadModel | null; onReady?: () => void }) {
+  useEffect(() => {
+    if (model) onReady?.();
+  }, [model, onReady]);
+  return null;
+}
+
+/** Searchable tree of subassemblies and parts */
+function PartsPanel({ model, selected, hidden, onClose, onSelect, onToggleHidden, onZoom }: {
+  model: CadModel;
+  selected: Set<number>;
+  hidden: Set<number>;
+  onClose: () => void;
+  onSelect: (ids: number[], add: boolean) => void;
+  onToggleHidden: (ids: number[], hide: boolean) => void;
+  onZoom: (ids: number[]) => void;
+}) {
+  const [q, setQ] = useState("");
+  const matches = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    if (!s) return null;
+    return model.parts.filter((p) => p.name.toLowerCase().includes(s) || p.path.some((x) => x.toLowerCase().includes(s))).slice(0, 300);
+  }, [q, model]);
+  return (
+    <div className="absolute bottom-16 left-3 top-14 z-10 flex w-72 flex-col overflow-hidden rounded-xl bg-neutral-950/90 text-xs text-neutral-300 shadow-xl ring-1 ring-white/10 backdrop-blur">
+      <div className="flex items-center gap-2 border-b border-white/10 p-2">
+        <input className="min-w-0 flex-1 rounded-md bg-white/10 px-2 py-1.5 text-xs text-white outline-none placeholder:text-neutral-500 focus:ring-1 focus:ring-[var(--accent)]"
+          placeholder={`Search ${model.parts.length} parts…`} value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="px-1 text-neutral-400 hover:text-white" onClick={onClose} aria-label="Close part list">✕</button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-1">
+        {matches ? (
+          matches.length === 0 ? <p className="p-3 text-neutral-500">No parts match.</p> : matches.map((p) => (
+            <PartRow key={p.id} id={p.id} name={p.name} sub={p.path.at(-1)} model={model} selected={selected} hidden={hidden}
+              onSelect={onSelect} onToggleHidden={onToggleHidden} onZoom={onZoom} depth={0} />
+          ))
+        ) : (
+          <TreeBranch node={model.tree} depth={0} model={model} selected={selected} hidden={hidden}
+            onSelect={onSelect} onToggleHidden={onToggleHidden} onZoom={onZoom} open />
+        )}
+      </div>
+      <p className="border-t border-white/10 px-2 py-1.5 text-[10px] text-neutral-500">Click to select · Shift+click to add · double-click to zoom</p>
+    </div>
+  );
+}
+
+type RowProps = {
+  model: CadModel; selected: Set<number>; hidden: Set<number>; depth: number;
+  onSelect: (ids: number[], add: boolean) => void; onToggleHidden: (ids: number[], hide: boolean) => void; onZoom: (ids: number[]) => void;
+};
+
+function TreeBranch({ node, open: initial = false, ...r }: RowProps & { node: TreeNode; open?: boolean }) {
+  const [open, setOpen] = useState(initial);
+  const ids = useMemo(() => partsUnder(node), [node]);
+  const allHidden = ids.every((id) => r.hidden.has(id));
+  const isRoot = node.name === "" || initial;
+  return (
+    <div>
+      {!isRoot || node.name ? (
+        <div className="group flex items-center gap-1 rounded-md py-1 pr-1 hover:bg-white/5" style={{ paddingLeft: 4 + r.depth * 12 }}>
+          <button className="w-4 text-neutral-500" onClick={() => setOpen(!open)} aria-label={open ? "Collapse" : "Expand"}>{open ? "▾" : "▸"}</button>
+          <button className={`min-w-0 flex-1 truncate text-left font-medium ${allHidden ? "text-neutral-600" : "text-neutral-200"}`}
+            onClick={(e) => r.onSelect(ids, e.shiftKey)} onDoubleClick={() => r.onZoom(ids)} title={node.name}>
+            📁 {node.name} <span className="text-neutral-500">({ids.length})</span>
+          </button>
+          <button className="px-1 text-neutral-500 opacity-0 hover:text-white group-hover:opacity-100" onClick={() => r.onToggleHidden(ids, !allHidden)} title={allHidden ? "Show" : "Hide"}>{allHidden ? "◌" : "👁"}</button>
+        </div>
+      ) : null}
+      {open && (
+        <div>
+          {node.children.map((c) => <TreeBranch key={c.key} node={c} {...r} depth={r.depth + (node.name ? 1 : 0)} />)}
+          {node.parts.map((id) => (
+            <PartRow key={id} id={id} name={r.model.parts[id].name} {...r} depth={r.depth + (node.name ? 1 : 0)} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PartRow({ id, name, sub, ...r }: RowProps & { id: number; name: string; sub?: string }) {
+  const isSel = r.selected.has(id);
+  const isHidden = r.hidden.has(id);
+  return (
+    <div className={`group flex items-center gap-1 rounded-md py-1 pr-1 ${isSel ? "bg-[var(--accent)]/20 text-white" : "hover:bg-white/5"}`} style={{ paddingLeft: 20 + r.depth * 12 }}>
+      <button className={`min-w-0 flex-1 truncate text-left ${isHidden ? "text-neutral-600 line-through" : ""}`}
+        onClick={(e) => r.onSelect([id], e.shiftKey)} onDoubleClick={() => r.onZoom([id])} title={name}>
+        {name}{sub && <span className="ml-1 text-neutral-500">· {sub}</span>}
+      </button>
+      <button className={`px-1 text-neutral-500 hover:text-white ${isHidden ? "" : "opacity-0 group-hover:opacity-100"}`} onClick={() => r.onToggleHidden([id], !isHidden)} title={isHidden ? "Show" : "Hide"}>{isHidden ? "◌" : "👁"}</button>
     </div>
   );
 }

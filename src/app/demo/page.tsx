@@ -73,7 +73,7 @@ export default function DemoPage() {
           <ModelViewer url={url} pins={[]} selectedNoteId={null} onSelectNote={() => {}} pinMode={false}
             onPlacePin={() => {}} zUp={false} onReady={onReady} emptyText={null} />
           {demo?.updatedAt && (
-            <div className="absolute bottom-3 left-3 rounded-full bg-black/50 px-3 py-1 text-xs text-white backdrop-blur">
+            <div className="absolute left-3 top-3 z-10 rounded-full bg-black/50 px-3 py-1 text-xs text-white backdrop-blur">
               {demo.document ? `${demo.document} · ` : ""}updated {timeAgo(demo.updatedAt)}
             </div>
           )}
