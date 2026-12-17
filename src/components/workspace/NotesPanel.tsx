@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { initialsOf } from "@/components/ProfileMenu";
 import { supabase } from "@/lib/supabase/browser";
 import { KIND_COLOR, KIND_LABEL, timeAgo, type Note, type NoteKind, type Vec3 } from "@/lib/types";
 
@@ -9,6 +10,7 @@ type Props = {
   userName: string;
   isOwner: boolean;
   notes: Note[];
+  memberNames: string[];
   pinIndex: Map<string, number>;
   currentSnapshotId: string | null;
   selectedNoteId: string | null;
@@ -20,23 +22,134 @@ type Props = {
   onDeleted: (id: string) => void;
 };
 
+type Filter = "open" | "all" | "resolved" | "mine" | "mentions";
+type Sort = "newest" | "oldest" | "active";
+
+/** "@Name" tokens: a name may contain spaces, so match against the known member names */
+function mentionsIn(body: string, names: string[]): string[] {
+  const lower = body.toLowerCase();
+  return names.filter((n) => lower.includes(`@${n.toLowerCase()}`));
+}
+
+/** Renders text with @mentions highlighted */
+function RichText({ text, names, me }: { text: string; names: string[]; me: string }) {
+  const sorted = [...names].sort((a, b) => b.length - a.length);
+  if (sorted.length === 0) return <>{text}</>;
+  const re = new RegExp(`(@(?:${sorted.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")}))`, "gi");
+  return (
+    <>
+      {text.split(re).map((part, i) =>
+        i % 2 === 1 ? (
+          <span key={i} className={`rounded px-0.5 font-semibold ${part.slice(1).toLowerCase() === me.toLowerCase() ? "bg-[#4aff28]/30 text-neutral-900" : "bg-neutral-100 text-neutral-800"}`}>{part}</span>
+        ) : (
+          <span key={i}>{part}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+function Avatar({ name, size = 6 }: { name: string; size?: 5 | 6 }) {
+  return (
+    <span className={`flex ${size === 6 ? "h-6 w-6 text-[10px]" : "h-5 w-5 text-[9px]"} shrink-0 items-center justify-center rounded-full bg-neutral-800 font-bold text-white`}>
+      {initialsOf(name) || "?"}
+    </span>
+  );
+}
+
+/** Textarea with @mention suggestions */
+function MentionBox({ value, onChange, names, placeholder, onSubmit, rows = 3, autoFocus = false }: {
+  value: string; onChange: (v: string) => void; names: string[]; placeholder: string;
+  onSubmit: () => void; rows?: number; autoFocus?: boolean;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const [query, setQuery] = useState<string | null>(null);
+  const matches = query === null ? [] : names.filter((n) => n.toLowerCase().startsWith(query.toLowerCase())).slice(0, 5);
+
+  function update(v: string) {
+    onChange(v);
+    const caret = ref.current?.selectionStart ?? v.length;
+    const m = /(^|\s)@([^\s@]*)$/.exec(v.slice(0, caret));
+    setQuery(m ? m[2] : null);
+  }
+  function pick(name: string) {
+    const el = ref.current; const caret = el?.selectionStart ?? value.length;
+    const before = value.slice(0, caret).replace(/@([^\s@]*)$/, `@${name} `);
+    const next = before + value.slice(caret);
+    onChange(next); setQuery(null);
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(before.length, before.length); });
+  }
+  return (
+    <div className="relative">
+      <textarea ref={ref} rows={rows} autoFocus={autoFocus} className="input resize-none" placeholder={placeholder} value={value} maxLength={4000}
+        onChange={(e) => update(e.target.value)}
+        onKeyDown={(e) => {
+          if (matches.length && (e.key === "Enter" || e.key === "Tab")) { e.preventDefault(); pick(matches[0]); return; }
+          if (e.key === "Escape") setQuery(null);
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onSubmit(); }
+        }} />
+      {matches.length > 0 && (
+        <ul className="absolute left-2 top-full z-30 mt-1 w-52 overflow-hidden rounded-lg border border-neutral-200 bg-white py-1 text-sm shadow-xl">
+          {matches.map((n) => (
+            <li key={n}>
+              <button type="button" onMouseDown={(e) => { e.preventDefault(); pick(n); }}
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-neutral-100">
+                <Avatar name={n} size={5} /> {n}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function NotesPanel(p: Props) {
   const [kind, setKind] = useState<NoteKind>("note");
   const [body, setBody] = useState("");
-  const [filter, setFilter] = useState<"all" | NoteKind | "open">("all");
+  const [filter, setFilter] = useState<Filter>("open");
+  const [kindFilter, setKindFilter] = useState<NoteKind | "any">("any");
+  const [sort, setSort] = useState<Sort>("newest");
+  const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [posting, setPosting] = useState(false);
 
-  const roots = p.notes.filter((n) => !n.parent_id);
-  const replies = (id: string) =>
-    p.notes.filter((n) => n.parent_id === id).sort((a, b) => a.created_at.localeCompare(b.created_at));
-  const shown = roots.filter((n) =>
-    filter === "all" ? true : filter === "open" ? !n.resolved : n.kind === filter,
-  );
+  const names = useMemo(() => [...new Set(p.memberNames)], [p.memberNames]);
+  const roots = useMemo(() => p.notes.filter((n) => !n.parent_id), [p.notes]);
+  const repliesOf = useMemo(() => {
+    const m = new Map<string, Note[]>();
+    for (const n of p.notes) if (n.parent_id) m.set(n.parent_id, [...(m.get(n.parent_id) ?? []), n]);
+    for (const list of m.values()) list.sort((a, b) => a.created_at.localeCompare(b.created_at));
+    return m;
+  }, [p.notes]);
+  const lastActivity = (n: Note) => repliesOf.get(n.id)?.at(-1)?.created_at ?? n.created_at;
+  const mentionsMe = (n: Note) =>
+    [n, ...(repliesOf.get(n.id) ?? [])].some((x) => x.author_id !== p.userId && mentionsIn(x.body, [p.userName]).length > 0);
 
-  async function add(e: React.FormEvent) {
-    e.preventDefault();
-    if (!body.trim()) return;
+  const counts: Record<Filter, number> = {
+    open: roots.filter((n) => !n.resolved).length,
+    all: roots.length,
+    resolved: roots.filter((n) => n.resolved).length,
+    mine: roots.filter((n) => n.author_id === p.userId).length,
+    mentions: roots.filter(mentionsMe).length,
+  };
+
+  const q = search.trim().toLowerCase();
+  const shown = roots
+    .filter((n) =>
+      filter === "all" ? true : filter === "open" ? !n.resolved : filter === "resolved" ? n.resolved
+        : filter === "mine" ? n.author_id === p.userId : mentionsMe(n))
+    .filter((n) => kindFilter === "any" || n.kind === kindFilter)
+    .filter((n) => !q || [n, ...(repliesOf.get(n.id) ?? [])].some((x) => x.body.toLowerCase().includes(q) || x.author_name.toLowerCase().includes(q)))
+    .sort((a, b) =>
+      sort === "oldest" ? a.created_at.localeCompare(b.created_at)
+        : sort === "active" ? lastActivity(b).localeCompare(lastActivity(a))
+          : b.created_at.localeCompare(a.created_at));
+
+  async function add() {
+    if (!body.trim() || posting) return;
     setError(null);
+    setPosting(true);
     const { error } = await supabase().from("notes").insert({
       team_id: p.teamId,
       author_id: p.userId,
@@ -46,64 +159,88 @@ export function NotesPanel(p: Props) {
       position: p.pendingPin,
       snapshot_id: p.currentSnapshotId,
     });
+    setPosting(false);
     if (error) return setError(error.message);
     setBody("");
     p.clearPendingPin();
+    if (filter === "resolved") setFilter("open");
   }
 
   return (
     <div className="flex h-full flex-col">
-      <form onSubmit={add} className="space-y-2.5 border-b border-neutral-200 bg-neutral-50 p-3">
-        <h2 className="border-l-2 border-[var(--accent)] pl-2 text-sm font-semibold text-neutral-800">Team notes</h2>
-        <div className="flex gap-1">
+      <form onSubmit={(e) => { e.preventDefault(); add(); }} className="space-y-2.5 border-b border-neutral-200 bg-neutral-50 p-3">
+        <div className="flex items-baseline justify-between">
+          <h2 className="border-l-2 border-[var(--accent)] pl-2 text-sm font-semibold text-neutral-800">Team notes</h2>
+          <span className="text-xs text-neutral-500">{counts.open} open · {counts.all} total</span>
+        </div>
+        <div className="grid grid-cols-3 gap-1 rounded-lg bg-neutral-200/60 p-1">
           {(Object.keys(KIND_LABEL) as NoteKind[]).map((k) => (
             <button type="button" key={k} onClick={() => setKind(k)}
-              className="flex-1 rounded-lg border px-2 py-1.5 text-xs font-semibold transition"
-              style={{
-                borderColor: kind === k ? "#1f1f1f" : "#e5e5e5",
-                color: kind === k ? "#fff" : "#525252",
-                background: kind === k ? "#1f1f1f" : "#fff",
-              }}>
-              <span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ background: KIND_COLOR[k] }} />
+              className={`flex items-center justify-center gap-1.5 truncate rounded-md px-1.5 py-1 text-xs font-semibold transition ${kind === k ? "bg-white text-neutral-900 shadow-sm" : "text-neutral-500 hover:text-neutral-800"}`}>
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: KIND_COLOR[k] }} />
               {KIND_LABEL[k]}
             </button>
           ))}
         </div>
-        <textarea className="input min-h-20" placeholder="Write a note, question or suggestion…"
-          value={body} onChange={(e) => setBody(e.target.value)} maxLength={4000} />
+        <MentionBox value={body} onChange={setBody} names={names.filter((n) => n !== p.userName)} onSubmit={add}
+          placeholder={kind === "question" ? "Ask the team… use @ to mention someone" : kind === "suggestion" ? "Suggest a change… use @ to mention someone" : "Write a note… use @ to mention someone"} />
         <div className="flex items-center gap-2">
-          <button type="button" className="btn" onClick={() => p.setPinMode(!p.pinMode)}>
-            {p.pinMode ? "Cancel" : p.pendingPin ? "📍 Pin placed" : "📍 Pin to model"}
+          <button type="button" className={`btn py-1.5 text-xs ${p.pinMode || p.pendingPin ? "border-[var(--accent-ink)] text-[var(--accent-ink)]" : ""}`}
+            onClick={() => p.setPinMode(!p.pinMode)} title="Click a spot on the model to attach this note to it">
+            {p.pinMode ? "Click the model… (cancel)" : p.pendingPin ? "📍 Pin placed" : "📍 Pin to model"}
           </button>
           {p.pendingPin && !p.pinMode && (
-            <button type="button" className="text-xs text-neutral-500 underline" onClick={p.clearPendingPin}>
-              remove pin
-            </button>
+            <button type="button" className="text-xs text-neutral-500 underline" onClick={p.clearPendingPin}>remove</button>
           )}
-          <button className="btn-primary ml-auto" disabled={!body.trim()}>Post</button>
+          <button className="btn-primary ml-auto py-1.5" disabled={!body.trim() || posting} title="Ctrl/⌘ + Enter">
+            {posting ? "Posting…" : "Post"}
+          </button>
         </div>
         {error && <p className="text-xs text-red-600">{error}</p>}
       </form>
 
-      <div className="flex flex-wrap gap-1 px-3 py-2 text-xs">
-        {(["all", "open", "note", "question", "suggestion"] as const).map((f) => (
-          <button key={f} onClick={() => setFilter(f)}
-            className={`rounded-full px-2.5 py-1 font-medium transition ${filter === f ? "bg-neutral-900 text-white" : "text-neutral-500 hover:bg-neutral-100"}`}>
-            {f === "all" ? "All" : f === "open" ? "Open" : KIND_LABEL[f]}
-          </button>
-        ))}
+      <div className="space-y-2 border-b border-neutral-100 px-3 py-2">
+        <div className="relative">
+          <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-neutral-400">⌕</span>
+          <input className="input py-1.5 pl-7 text-xs" placeholder="Search notes and replies" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+        <div className="flex flex-wrap gap-1 text-xs">
+          {([["open", "Open"], ["all", "All"], ["resolved", "Resolved"], ["mine", "Mine"], ["mentions", "@Me"]] as const).map(([f, label]) => (
+            <button key={f} onClick={() => setFilter(f)}
+              className={`flex items-center gap-1 rounded-full px-2.5 py-1 font-medium transition ${filter === f ? "bg-neutral-900 text-white" : "text-neutral-500 hover:bg-neutral-100"}`}>
+              {label}
+              <span className={`rounded-full px-1.5 text-[10px] ${filter === f ? "bg-white/20" : "bg-neutral-100"} ${f === "mentions" && counts.mentions > 0 && filter !== f ? "bg-[#4aff28]/40 text-neutral-900" : ""}`}>{counts[f]}</span>
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-2 text-xs">
+          <select className="input flex-1 py-1 text-xs" value={kindFilter} onChange={(e) => setKindFilter(e.target.value as NoteKind | "any")}>
+            <option value="any">All types</option>
+            {(Object.keys(KIND_LABEL) as NoteKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}s</option>)}
+          </select>
+          <select className="input flex-1 py-1 text-xs" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+            <option value="newest">Newest first</option>
+            <option value="active">Recent activity</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+        </div>
       </div>
 
-      <ul className="flex-1 space-y-2 overflow-y-auto px-3 pb-3">
+      <ul className="flex-1 space-y-2 overflow-y-auto p-3">
         {shown.length === 0 && (
-          <li className="rounded-xl border border-dashed border-neutral-200 p-6 text-center text-sm text-neutral-400">
-            No notes yet. Be the first to leave one!
+          <li className="rounded-xl border border-dashed border-neutral-200 p-5 text-center text-sm text-neutral-400">
+            {roots.length === 0 ? (
+              <>
+                <p className="font-medium text-neutral-500">No notes yet</p>
+                <p className="mt-1 text-xs">Ask a question, suggest a change or pin a note to a part with 📍. Mention teammates with @.</p>
+              </>
+            ) : q ? "No notes match your search." : "Nothing here."}
           </li>
         )}
         {shown.map((n) => (
-          <NoteItem key={n.id} note={n} replies={replies(n.id)} pinNo={p.pinIndex.get(n.id)}
-            selected={p.selectedNoteId === n.id} onSelect={() => p.onSelectNote(n.id)}
-            canDelete={n.author_id === p.userId || p.isOwner} {...p} />
+          <NoteItem key={n.id} note={n} replies={repliesOf.get(n.id) ?? []} pinNo={p.pinIndex.get(n.id)}
+            selected={p.selectedNoteId === n.id} onSelect={() => p.onSelectNote(p.selectedNoteId === n.id ? null : n.id)}
+            canDelete={n.author_id === p.userId || p.isOwner} names={names} {...p} />
         ))}
       </ul>
     </div>
@@ -111,78 +248,134 @@ export function NotesPanel(p: Props) {
 }
 
 function NoteItem({
-  note, replies, pinNo, selected, onSelect, canDelete, teamId, userId, userName, onDeleted,
+  note, replies, pinNo, selected, onSelect, canDelete, teamId, userId, userName, onDeleted, names, isOwner,
 }: {
-  note: Note; replies: Note[]; pinNo?: number; selected: boolean; onSelect: () => void;
-  canDelete: boolean; teamId: string; userId: string; userName: string; onDeleted: (id: string) => void;
+  note: Note; replies: Note[]; pinNo?: number; selected: boolean; onSelect: () => void; names: string[];
+  canDelete: boolean; teamId: string; userId: string; userName: string; onDeleted: (id: string) => void; isOwner: boolean;
 }) {
-  const [delError, setDelError] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
   const [reply, setReply] = useState("");
-  const [open, setOpen] = useState(false);
+  const [replying, setReplying] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(note.body);
   const sb = supabase();
+  const color = KIND_COLOR[note.kind];
+  const visibleReplies = showAll || replies.length <= 2 ? replies : replies.slice(-2);
 
-  async function sendReply(e: React.FormEvent) {
-    e.preventDefault();
+  async function sendReply() {
     if (!reply.trim()) return;
-    await sb.from("notes").insert({
+    const { error } = await sb.from("notes").insert({
       team_id: teamId, author_id: userId, author_name: userName,
       kind: "note", body: reply.trim(), parent_id: note.id,
     });
+    if (error) return setErr(error.message);
     setReply("");
+    setShowAll(true);
+  }
+  async function saveEdit() {
+    if (!draft.trim()) return;
+    const { error } = await sb.from("notes").update({ body: draft.trim() }).eq("id", note.id);
+    if (error) return setErr(error.message);
+    setEditing(false);
+  }
+  async function remove(id: string) {
+    setErr(null);
+    // Realtime does not deliver filtered DELETE events, so remove it from the list here
+    const { error, count } = await sb.from("notes").delete({ count: "exact" }).eq("id", id);
+    if (error) setErr(error.message);
+    else if (!count) setErr("You can't delete this.");
+    else onDeleted(id);
   }
 
   return (
     <li onClick={onSelect}
-      className={`cursor-pointer rounded-xl border bg-white p-3 text-sm shadow-sm transition hover:shadow-md ${selected ? "border-[var(--accent-ink)] ring-4 ring-[#4aff28]/20" : "border-neutral-200"} ${note.resolved ? "opacity-60" : ""}`}
-      style={{ borderLeftWidth: 4, borderLeftColor: KIND_COLOR[note.kind] }}>
-      <div className="mb-1 flex items-center gap-2 text-xs">
-        {pinNo && (
-          <span className="flex h-5 w-5 items-center justify-center rounded-full font-bold text-neutral-950"
-            style={{ background: KIND_COLOR[note.kind] }}>{pinNo}</span>
+      className={`group cursor-pointer rounded-xl border bg-white text-sm shadow-sm transition hover:shadow-md ${selected ? "border-[var(--accent-ink)] ring-4 ring-[#4aff28]/20" : "border-neutral-200"}`}>
+      <div className="p-3" style={{ borderLeft: `4px solid ${color}`, borderTopLeftRadius: 12, borderBottomLeftRadius: replies.length || replying ? 0 : 12 }}>
+        <div className="flex items-center gap-2 text-xs">
+          <Avatar name={note.author_name} />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <span className="truncate font-semibold text-neutral-900">{note.author_name}</span>
+              <span className="shrink-0 text-neutral-400">· {timeAgo(note.created_at)}</span>
+            </div>
+          </div>
+          <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: `${color}22`, color }}>{KIND_LABEL[note.kind]}</span>
+        </div>
+
+        {editing ? (
+          <div className="mt-2 space-y-1.5" onClick={(e) => e.stopPropagation()}>
+            <MentionBox value={draft} onChange={setDraft} names={names} onSubmit={saveEdit} placeholder="Edit note" autoFocus />
+            <div className="flex justify-end gap-2 text-xs">
+              <button className="text-neutral-500" onClick={() => { setEditing(false); setDraft(note.body); }}>Cancel</button>
+              <button className="btn-primary px-3 py-1 text-xs" onClick={saveEdit}>Save</button>
+            </div>
+          </div>
+        ) : (
+          <p className={`mt-2 whitespace-pre-wrap break-words ${note.resolved ? "text-neutral-400 line-through decoration-neutral-300" : "text-neutral-800"}`}>
+            <RichText text={note.body} names={names} me={userName} />
+          </p>
         )}
-        <span className="font-semibold" style={{ color: KIND_COLOR[note.kind] }}>{KIND_LABEL[note.kind]}</span>
-        <span className="font-medium text-neutral-800">{note.author_name}</span>
-        <span className="text-neutral-400">{timeAgo(note.created_at)}</span>
-        {note.resolved && <span className="rounded bg-emerald-100 px-1 text-emerald-700">resolved</span>}
-      </div>
-      <p className="whitespace-pre-wrap break-words">{note.body}</p>
 
-      {replies.length > 0 && (
-        <ul className="mt-2 space-y-1 border-l border-neutral-200 pl-2">
-          {replies.map((r) => (
-            <li key={r.id} className="text-xs">
-              <span className="font-medium text-neutral-600">{r.author_name}: </span>
-              <span className="whitespace-pre-wrap">{r.body}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+          {pinNo && (
+            <span className="flex items-center gap-1 rounded-full bg-neutral-100 px-2 py-0.5 font-medium text-neutral-600" title="Click the note to highlight its pin on the model">
+              <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-[8px] font-bold text-neutral-950" style={{ background: color }}>{pinNo}</span>
+              Pinned on model
+            </span>
+          )}
+          {note.resolved && <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">✓ Resolved</span>}
+          {replies.length > 0 && <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-600">💬 {replies.length}</span>}
+        </div>
 
-      <div className="mt-2 flex gap-3 text-xs font-medium text-neutral-500" onClick={(e) => e.stopPropagation()}>
-        <button onClick={() => setOpen(!open)}>Reply</button>
-        <button onClick={() => sb.from("notes").update({ resolved: !note.resolved }).eq("id", note.id)}>
-          {note.resolved ? "Reopen" : "Mark resolved"}
-        </button>
-        {canDelete && (
-          <button className="ml-auto text-red-600" onClick={async () => {
-            setDelError(null);
-            // Realtime does not deliver filtered DELETE events, so remove it from the list here
-            const { error, count } = await sb.from("notes").delete({ count: "exact" }).eq("id", note.id);
-            if (error) setDelError(error.message);
-            else if (!count) setDelError("You can't delete this note.");
-            else onDeleted(note.id);
-          }}>
-            Delete
+        <div className="mt-2 flex items-center gap-3 text-xs font-medium text-neutral-500" onClick={(e) => e.stopPropagation()}>
+          <button className="hover:text-neutral-900" onClick={() => setReplying(!replying)}>Reply</button>
+          <button className={note.resolved ? "hover:text-neutral-900" : "text-emerald-700 hover:text-emerald-800"}
+            onClick={() => sb.from("notes").update({ resolved: !note.resolved }).eq("id", note.id)}>
+            {note.resolved ? "Reopen" : "✓ Resolve"}
           </button>
-        )}
+          {note.author_id === userId && !editing && <button className="hover:text-neutral-900" onClick={() => setEditing(true)}>Edit</button>}
+          {canDelete && <button className="ml-auto text-red-600 opacity-70 hover:opacity-100" onClick={() => remove(note.id)}>Delete</button>}
+        </div>
+        {err && <p className="mt-1 text-xs text-red-600">{err}</p>}
       </div>
-      {delError && <p className="mt-1 text-xs text-red-600">{delError}</p>}
-      {open && (
-        <form onSubmit={sendReply} className="mt-2 flex gap-2" onClick={(e) => e.stopPropagation()}>
-          <input className="input py-1 text-xs" value={reply} onChange={(e) => setReply(e.target.value)}
-            placeholder="Write a reply…" />
-          <button className="btn text-xs">Post</button>
-        </form>
+
+      {(replies.length > 0 || replying) && (
+        <div className="space-y-2 rounded-b-xl border-t border-neutral-100 bg-neutral-50 px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
+          {replies.length > visibleReplies.length && (
+            <button className="text-xs font-medium text-neutral-500 hover:text-neutral-900" onClick={() => setShowAll(true)}>
+              Show {replies.length - visibleReplies.length} earlier {replies.length - visibleReplies.length === 1 ? "reply" : "replies"}
+            </button>
+          )}
+          {visibleReplies.map((r) => (
+            <div key={r.id} className="flex gap-2 text-xs">
+              <Avatar name={r.author_name} size={5} />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-semibold text-neutral-800">{r.author_name}</span>
+                  <span className="text-neutral-400">{timeAgo(r.created_at)}</span>
+                  {(r.author_id === userId || isOwner) && (
+                    <button className="ml-auto text-neutral-400 hover:text-red-600" onClick={() => remove(r.id)} title="Delete reply">✕</button>
+                  )}
+                </div>
+                <p className="whitespace-pre-wrap break-words text-neutral-700"><RichText text={r.body} names={names} me={userName} /></p>
+              </div>
+            </div>
+          ))}
+          {replying ? (
+            <div className="space-y-1.5">
+              <MentionBox value={reply} onChange={setReply} names={names.filter((n) => n !== userName)} onSubmit={sendReply} rows={2} autoFocus placeholder="Write a reply… (Ctrl/⌘ + Enter)" />
+              <div className="flex justify-end gap-2 text-xs">
+                <button className="text-neutral-500" onClick={() => { setReplying(false); setReply(""); }}>Cancel</button>
+                <button className="btn-primary px-3 py-1 text-xs" disabled={!reply.trim()} onClick={sendReply}>Reply</button>
+              </div>
+            </div>
+          ) : (
+            <button className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-left text-xs text-neutral-400 hover:border-neutral-300" onClick={() => setReplying(true)}>
+              Reply…
+            </button>
+          )}
+        </div>
       )}
     </li>
   );

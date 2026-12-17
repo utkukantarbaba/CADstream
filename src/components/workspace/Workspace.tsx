@@ -488,6 +488,7 @@ export function Workspace() {
             userName={displayNameOf(session)}
             isOwner={isOwner}
             notes={notes}
+            memberNames={members.map((m) => m.display_name)}
             onDeleted={(id) => setNotes((x) => x.filter((n) => n.id !== id && n.parent_id !== id))}
             pinIndex={pinIndex}
             currentSnapshotId={shownSnapId}
