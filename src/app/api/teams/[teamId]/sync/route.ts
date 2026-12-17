@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { errorResponse, HttpError, requireMember } from "@/lib/api-auth";
+import { assertBudget, QuotaError } from "@/lib/quota";
 import {
   isAutoSyncDue,
   loadLink,
@@ -40,6 +41,12 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[teamId]/
       if (since < MANUAL_SYNC_MIN_MINUTES) {
         const wait = Math.ceil(MANUAL_SYNC_MIN_MINUTES - since);
         throw new HttpError(429, `Updated just now. Try again in ${wait} min.`);
+      }
+      try {
+        await assertBudget(teamId, "manual");
+      } catch (e) {
+        if (e instanceof QuotaError) throw new HttpError(429, e.message);
+        throw e;
       }
       // Onshape'in dışa aktarım isteği 30 sn'yi bulabiliyor; yanıtı bekletmeden arka planda başlat
       after(() => startExport(teamId, "manual", "Manual update", element).catch((e) => console.error(e)));

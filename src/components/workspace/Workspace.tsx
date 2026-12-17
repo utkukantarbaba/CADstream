@@ -13,6 +13,7 @@ import { ProjectSwitcher, TopBar } from "@/components/TopBar";
 import { displayNameOf, useSession } from "@/lib/useSession";
 import { NotesPanel } from "./NotesPanel";
 import { OnshapeSettings } from "./OnshapeSettings";
+import { usageOf } from "@/lib/quota-core";
 import { Timeline } from "./Timeline";
 
 const ModelViewer = dynamic(() => import("./ModelViewer"), {
@@ -92,8 +93,8 @@ export function Workspace() {
 
   // Apply pending database updates (idempotent, once per browser session)
   useEffect(() => {
-    if (sessionStorage.getItem("cadstream-setup-v4")) return;
-    fetch("/api/setup").then((r) => r.json()).then((r) => { if (r.ok) sessionStorage.setItem("cadstream-setup-v4", "1"); }).catch(() => {});
+    if (sessionStorage.getItem("cadstream-setup-v5")) return;
+    fetch("/api/setup").then((r) => r.json()).then((r) => { if (r.ok) sessionStorage.setItem("cadstream-setup-v5", "1"); }).catch(() => {});
   }, []);
 
   // Browser tab shows the project name
@@ -306,6 +307,26 @@ export function Workspace() {
     }
   }, [team, el]);
 
+  const [uploading, setUploading] = useState(false);
+  const uploadModel = useCallback(async (file: File) => {
+    if (!team) return;
+    if (!file.name.toLowerCase().endsWith(".glb")) { setSyncMsg("Pick a .glb file (Onshape: Export, format GLTF, .glb)."); return; }
+    setUploading(true);
+    setSyncMsg(null);
+    try {
+      const start = await apiFetch(`/api/teams/${team.id}/upload`, { method: "POST", body: JSON.stringify({ step: "start", size: file.size }) });
+      const { error } = await supabase().storage.from("models").uploadToSignedUrl(start.path, start.token, file, { contentType: "model/gltf-binary" });
+      if (error) throw error;
+      await apiFetch(`/api/teams/${team.id}/upload`, { method: "POST", body: JSON.stringify({ step: "finish", path: start.path, elementId: el }) });
+      setFollowLatest(true);
+      setSyncMsg("Model uploaded. No Onshape API calls used.");
+    } catch (e) {
+      setSyncMsg((e as Error).message);
+    } finally {
+      setUploading(false);
+    }
+  }, [team, el]);
+
   // Pins only belong to the assembly whose snapshot they were placed on
   const snapEl = useMemo(() => new Map(snapshots.map((s) => [s.id, elOf(s)])), [snapshots, elOf]);
   const pinnedRoots = useMemo(
@@ -443,6 +464,19 @@ export function Workspace() {
               <span className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${isError ? "bg-red-500" : pending ? "animate-pulse bg-amber-500" : "bg-emerald-500"}`} />
               <span className="break-words">{isError ? `Error: ${link?.last_error?.slice(0, 160)}` : status}</span>
             </div>
+            {link && !isViewer && (() => {
+              const u = usageOf(link);
+              const pct = Math.min(100, Math.round((u.used / u.budget) * 100));
+              return (
+                <div className="mt-2 text-[11px] text-neutral-400" title={`Planned Onshape API budget for this project until ${u.windowEnd}. Automatic updates follow the pace of the year; Update now can use the rest. Uploading a .glb uses no calls.`}>
+                  <div className="flex justify-between"><span>Onshape API this year</span><span className={pct >= 90 ? "text-red-400" : ""}>{u.used} / {u.budget}</span></div>
+                  <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10">
+                    <div className={`h-full ${pct >= 90 ? "bg-red-500" : pct >= 70 ? "bg-amber-400" : "bg-[var(--accent)]"}`} style={{ width: `${pct}%` }} />
+                  </div>
+                  {!u.autoOk && <div className="mt-1 text-amber-300">Auto updates paused to save calls. Update now still works.</div>}
+                </div>
+              );
+            })()}
             {isOwner && (
               <div className="mt-3 space-y-2">
                 <div className="flex items-center justify-between rounded-lg border border-dashed border-white/25 px-2.5 py-1.5 text-xs" title="Teammates join with this code">
@@ -579,6 +613,13 @@ export function Workspace() {
               <label className="flex items-center gap-1 rounded-full bg-black/40 px-3 py-1.5 text-xs text-white backdrop-blur">
                 <input type="checkbox" checked={zUp} onChange={(e) => setZUp(e.target.checked)} /> Z up
               </label>
+              {!isViewer && (
+                <label className="btn cursor-pointer bg-white/95 py-1.5" title="Add a model by hand, with no Onshape API call. In Onshape: right-click the assembly tab, Export, format GLTF, .glb">
+                  {uploading ? "Uploading…" : "Upload .glb"}
+                  <input type="file" accept=".glb,model/gltf-binary" className="hidden" disabled={uploading}
+                    onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) uploadModel(f); }} />
+                </label>
+              )}
               {link && !isViewer && <button className="btn-primary py-1.5" onClick={manualSync} disabled={!!pending}>Update now</button>}
             </div>
             <ModelViewer

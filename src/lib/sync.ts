@@ -2,6 +2,7 @@ import { decrypt } from "@/lib/crypto";
 import { onshapeFetch, onshapeJson, type OnshapeKeys } from "@/lib/onshape/client";
 import { normalizeModelFile, type ModelFile } from "@/lib/model-file";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { assertBudget, QuotaError } from "@/lib/quota";
 
 export type RecentEdit = { user: string; at: string; what: string };
 
@@ -49,6 +50,7 @@ export type LinkRow = {
   last_change_at: string | null;
   last_export_at: string | null;
   export_lock_until: string | null;
+  recent_edits_at?: string | null;
 };
 
 export async function loadKeys(teamId: string): Promise<OnshapeKeys> {
@@ -110,6 +112,25 @@ export async function startExport(
   elementId?: string,
 ): Promise<{ snapshotId: string } | null> {
   const db = supabaseAdmin();
+  // Yearly Onshape budget: automatic updates follow the pace, manual ones may use the rest
+  const kind = trigger === "manual" ? "manual" : trigger === "initial" ? "small" : "auto";
+  try {
+    await assertBudget(teamId, kind);
+  } catch (e) {
+    if (e instanceof QuotaError && kind === "auto") {
+      await db.from("onshape_links").update({ has_pending_changes: true }).eq("team_id", teamId);
+      return null;
+    }
+    throw e;
+  }
+  if (trigger === "version") {
+    // Several versions in a row would each cost a full export; one per half hour is enough
+    const l0 = await loadLink(teamId);
+    if (l0 && minutesSince(l0.last_export_at) < 30) {
+      await db.from("onshape_links").update({ has_pending_changes: true }).eq("team_id", teamId);
+      return null;
+    }
+  }
   const { data: locked } = await db.rpc("try_lock_export", {
     p_team: teamId,
     p_seconds: EXPORT_LOCK_SECONDS,
@@ -177,8 +198,8 @@ export async function startExport(
     if (!tid) console.error("Onshape translation response has no id", res);
     // Çizimi en son kimlerin düzenlediği (1 API çağrısı; hata olursa önemsiz)
     let recentEdits: RecentEdit[] | undefined;
-    // Sadece ana assembly'de: diğer assembly'ler için kotadan yemesin
-    if (isMain) try {
+    // Sadece ana assembly'de ve en fazla 6 saatte bir: kotadan yemesin
+    if (isMain && minutesSince(link.recent_edits_at ?? null) >= 360) try {
       const hist = await onshapeJson<{ username?: string; date?: string; description?: string }[]>(
         keys,
         "GET",
@@ -197,7 +218,7 @@ export async function startExport(
     await db
       .from("onshape_links")
       .update({
-        ...(recentEdits ? { recent_edits: recentEdits } : {}),
+        ...(recentEdits ? { recent_edits: recentEdits, recent_edits_at: new Date().toISOString() } : {}),
         has_pending_changes: false,
         last_export_at: new Date().toISOString(),
         status: "exporting",

@@ -53,6 +53,26 @@ const STEPS: string[][] = [
   ],
   // 4: project start date the owner can set (defaults to the creation date)
   ["alter table public.teams add column if not exists started_on date"],
+  // 5: yearly Onshape API budget per project, fewer repeat calls
+  [
+    "alter table public.onshape_links add column if not exists calls_year int not null default 0",
+    "alter table public.onshape_links add column if not exists calls_year_start date",
+    "alter table public.onshape_links add column if not exists recent_edits_at timestamptz",
+    "alter table public.onshape_links add column if not exists assemblies_at timestamptz",
+    "update public.onshape_links set calls_year = api_calls_used, calls_year_start = current_date where calls_year_start is null",
+    "alter table public.snapshots add column if not exists check_count int not null default 0",
+    "alter table public.snapshots add column if not exists checked_at timestamptz",
+    `create or replace function public.add_api_calls(p_team uuid, p_n int)
+       returns void language sql security definer set search_path = public as $$
+       update onshape_links set
+         api_calls_used = api_calls_used + p_n,
+         calls_year = case when calls_year_start is null or calls_year_start <= current_date - 365 then p_n else calls_year + p_n end,
+         calls_year_start = case when calls_year_start is null or calls_year_start <= current_date - 365 then current_date else calls_year_start end
+       where team_id = p_team;
+     $$`,
+    "revoke execute on function public.add_api_calls(uuid, int) from public, anon, authenticated",
+    "grant execute on function public.add_api_calls(uuid, int) to service_role",
+  ],
 ];
 
 export const SCHEMA_VERSION = STEPS.length;

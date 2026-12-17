@@ -1,4 +1,5 @@
 "use client";
+import { EXPORT_COST, MANUAL_PER_DAY, usageOf, YEARLY_BUDGET } from "@/lib/quota-core";
 import { useState } from "react";
 import { apiFetch } from "@/lib/supabase/browser";
 import type { OnshapeLink, Team } from "@/lib/types";
@@ -69,8 +70,11 @@ export function OnshapeSettings({
           value={secretKey} onChange={(e) => setSecretKey(e.target.value)} required={!link} autoComplete="off" />
         <p className="text-xs text-neutral-400">
           Keys are stored encrypted on the server and are never shown to members. A free Onshape account gets
-          2,500 API calls per year; to protect that, the site auto-updates at most once a day. Creating a version in Onshape or pressing Update now refreshes right away.
-          {link && ` Used so far: ${link.api_calls_used} calls.`}
+          2,500 API calls per year. CADstream plans to use at most {YEARLY_BUDGET} of them per project and spreads them
+          over the year: one model update costs about {EXPORT_COST} calls, auto-updates run at most once a day and pause
+          if the project is ahead of pace, and Update now is limited to {MANUAL_PER_DAY} a day. Uploading a .glb file by
+          hand uses no calls. Use your own team&apos;s keys: every Onshape account has its own quota.
+          {link && ` Used this year: ${usageOf(link).used} of ${YEARLY_BUDGET}.`}
         </p>
         {msg && <p className="text-sm text-amber-600">{msg}</p>}
         <div className="flex gap-2">

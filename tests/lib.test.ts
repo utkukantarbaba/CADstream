@@ -149,3 +149,21 @@ describe("mergeGltfs", () => {
     expect(m.accessors[3].bufferView).toBe(3);
   });
 });
+
+import { usageOf, YEARLY_BUDGET } from "@/lib/quota-core";
+describe("Onshape API budget", () => {
+  const day = 86_400_000;
+  const start = Date.parse("2026-01-01T00:00:00Z");
+  it("paces automatic updates over the year", () => {
+    const u = usageOf({ calls_year: 100, calls_year_start: "2026-01-01" }, start + 10 * day);
+    expect(u.paced).toBe(Math.round(120 + YEARLY_BUDGET * (10 / 365)));
+    expect(u.autoOk).toBe(true);
+    const late = usageOf({ calls_year: 1000, calls_year_start: "2026-01-01" }, start + 30 * day);
+    expect(late.autoOk).toBe(false);
+    expect(late.manualOk).toBe(true);
+  });
+  it("stops at the yearly budget and resets after a year", () => {
+    expect(usageOf({ calls_year: YEARLY_BUDGET - 2, calls_year_start: "2026-01-01" }, start + 300 * day).manualOk).toBe(false);
+    expect(usageOf({ calls_year: YEARLY_BUDGET, calls_year_start: "2026-01-01" }, start + 366 * day).used).toBe(0);
+  });
+});

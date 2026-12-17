@@ -44,6 +44,8 @@ export type OnshapeLink = {
   last_change_at: string | null;
   last_export_at: string | null;
   api_calls_used: number;
+  calls_year?: number | null;
+  calls_year_start?: string | null;
   status: "connected" | "exporting" | "error";
   last_error: string | null;
 };

@@ -99,6 +99,10 @@ const FAQ = [
     a: "Free and education Onshape accounts get 2,500 API calls a year. CADstream updates automatically at most once a day and an update costs about 3 calls, so a season fits easily. Creating a version in Onshape or pressing Update now refreshes right away.",
   },
   {
+    q: "Will we run out of Onshape API calls?",
+    a: "No. Each project uses its own Onshape keys, and CADstream plans at most 2,000 of the 2,500 yearly calls, spread over the year. Auto-updates pause if a project gets ahead of pace, and you can always upload a .glb by hand with no API calls at all.",
+  },
+  {
     q: "Who can see my keys?",
     a: "Nobody. Keys are encrypted on the server, never shown to members and only used to read your own document.",
   },
