@@ -37,8 +37,8 @@ export function CookieNotice() {
           Cookies and storage
         </div>
         <p className="mt-2 leading-relaxed">
-          CADstream only uses essential browser storage to keep you signed in and remember settings like this one.
-          No advertising or tracking cookies.
+          CADstream uses browser storage to keep you signed in, remember settings like this one and count page
+          visits for our own statistics (no IP addresses). No advertising or third-party tracking.
         </p>
         <div className="mt-4 flex items-center gap-3">
           <button onClick={accept} className="btn-primary py-1.5">Accept</button>
