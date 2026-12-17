@@ -41,6 +41,7 @@ function greeting() {
 }
 
 function ProjectList({ displayName, userId }: { displayName: string; userId: string }) {
+  const router = useRouter();
   const [projects, setProjects] = useState<ProjectRow[] | null>(null);
   const [feed, setFeed] = useState<Feed>({ notes: [], snapshots: [] });
   // Time of the last load, for "this week" and overdue (render stays pure)
@@ -132,8 +133,8 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
       </div>
     </section>
     <main className="mx-auto max-w-6xl px-4 py-8">
-      {showNew && <NewProject displayName={displayName} onDone={() => { setShowNew(false); load(); }} />}
-      {showJoin && <JoinProject displayName={displayName} onDone={() => { setShowJoin(false); load(); }} />}
+      {showNew && <NewProject displayName={displayName} onClose={() => setShowNew(false)} onDone={(slug) => { setShowNew(false); if (slug) router.push(`/t/${slug}`); else load(); }} />}
+      {showJoin && <JoinProject displayName={displayName} onClose={() => setShowJoin(false)} onDone={(slug) => { setShowJoin(false); if (slug) router.push(`/t/${slug}`); else load(); }} />}
       {msg && <p className="mb-4 text-sm text-red-600">{msg}</p>}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
@@ -286,58 +287,92 @@ function CubeIcon() {
   );
 }
 
-function NewProject({ displayName, onDone }: { displayName: string; onDone: () => void }) {
+/** Centered dialog over the page, closes with Esc or a click outside */
+function Dialog({ title, sub, onClose, children }: { title: string; sub: string; onClose: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[15vh] backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="card w-full max-w-md p-6 shadow-2xl" role="dialog" aria-modal="true" aria-label={title}>
+        <h2 className="text-lg font-semibold tracking-tight text-neutral-900">{title}</h2>
+        <p className="mt-1 text-sm text-neutral-500">{sub}</p>
+        <div className="mt-5">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function NewProject({ displayName, onDone, onClose }: { displayName: string; onDone: (slug?: string) => void; onClose: () => void }) {
   const [name, setName] = useState("");
   const [number, setNumber] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setMsg(null);
-    const { error } = await supabase().rpc("create_team", {
+    setBusy(true);
+    const { data, error } = await supabase().rpc("create_team", {
       p_name: name.trim(),
       p_team_number: number ? Number(number) : null,
       p_display_name: displayName,
     });
+    setBusy(false);
     if (error) return setMsg(error.message);
-    onDone();
+    onDone((data as { slug?: string } | null)?.slug);
   }
   return (
-    <form onSubmit={submit} className="card mb-6 grid gap-3 p-5 sm:grid-cols-[1fr_200px_auto] sm:items-end">
-      <label className="space-y-1 text-sm">
-        <span className="font-medium text-neutral-700">Project name</span>
-        <input className="input" placeholder="e.g. 2026 Competition Robot" value={name}
-          onChange={(e) => setName(e.target.value)} required minLength={2} autoFocus />
-      </label>
-      <label className="space-y-1 text-sm">
-        <span className="font-medium text-neutral-700">FRC team number (optional)</span>
-        <input className="input" placeholder="6838" inputMode="numeric" value={number}
-          onChange={(e) => setNumber(e.target.value.replace(/\D/g, ""))} />
-      </label>
-      <button className="btn-primary">Create</button>
-      {msg && <p className="text-sm text-red-600 sm:col-span-3">{msg}</p>}
-    </form>
+    <Dialog title="New project" sub="You can connect Onshape and invite teammates once it is created." onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <label className="block space-y-1 text-sm">
+          <span className="font-medium text-neutral-700">Project name</span>
+          <input className="input" placeholder="e.g. 2026 Competition Robot" value={name}
+            onChange={(e) => setName(e.target.value)} required minLength={2} autoFocus />
+        </label>
+        <label className="block space-y-1 text-sm">
+          <span className="font-medium text-neutral-700">FRC team number <span className="font-normal text-neutral-400">(optional)</span></span>
+          <input className="input" placeholder="6838" inputMode="numeric" value={number}
+            onChange={(e) => setNumber(e.target.value.replace(/\D/g, ""))} />
+        </label>
+        {msg && <p className="text-sm text-red-600">{msg}</p>}
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn-solid" disabled={busy || name.trim().length < 2}>{busy ? "Creating…" : "Create project"}</button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 
-function JoinProject({ displayName, onDone }: { displayName: string; onDone: () => void }) {
+function JoinProject({ displayName, onDone, onClose }: { displayName: string; onDone: (slug?: string) => void; onClose: () => void }) {
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setMsg(null);
-    const { error } = await supabase().rpc("join_team", { p_invite_code: code.trim(), p_display_name: displayName });
+    setBusy(true);
+    const { data, error } = await supabase().rpc("join_team", { p_invite_code: code.trim(), p_display_name: displayName });
+    setBusy(false);
     if (error) return setMsg(error.message);
-    onDone();
+    onDone((data as { slug?: string } | null)?.slug);
   }
   return (
-    <form onSubmit={submit} className="card mb-6 grid gap-3 p-5 sm:grid-cols-[1fr_auto] sm:items-end">
-      <label className="space-y-1 text-sm">
-        <span className="font-medium text-neutral-700">Invite code</span>
-        <input className="input font-mono" placeholder="e.g. 3fa9c21b04de" value={code}
-          onChange={(e) => setCode(e.target.value)} required autoFocus />
-      </label>
-      <button className="btn-primary">Join</button>
-      {msg && <p className="text-sm text-red-600 sm:col-span-2">{msg}</p>}
-    </form>
+    <Dialog title="Join a project" sub="Ask the project owner for the invite code. It is shown on the project page." onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <label className="block space-y-1 text-sm">
+          <span className="font-medium text-neutral-700">Invite code</span>
+          <input className="input font-mono" placeholder="e.g. 3fa9c21b04de" value={code}
+            onChange={(e) => setCode(e.target.value)} required autoFocus />
+        </label>
+        {msg && <p className="text-sm text-red-600">{msg}</p>}
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn-solid" disabled={busy || !code.trim()}>{busy ? "Joining…" : "Join project"}</button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
