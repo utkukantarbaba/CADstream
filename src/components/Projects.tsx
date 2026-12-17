@@ -53,7 +53,7 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
   const load = useCallback(async () => {
     const sb = supabase();
     const { data, error } = await sb.from("teams").select("*").order("created_at", { ascending: false });
-    if (error) setMsg(error.message);
+    if (error) setMsg(friendly(error.message));
     const teams = (data as Team[]) ?? [];
     const ids = teams.map((t) => t.id);
     const [{ data: links }, { data: members }, { data: notes }, { data: snaps }] = await Promise.all([
@@ -287,6 +287,17 @@ function CubeIcon() {
   );
 }
 
+/** Short, plain message instead of a raw database error */
+function friendly(msg: string) {
+  const m = msg.toLowerCase();
+  if (m.includes("team_number")) return "Team number must be between 1 and 99999.";
+  if (m.includes("invite") || m.includes("not found") || m.includes("invalid")) return "That invite code did not work. Check it and try again.";
+  if (m.includes("already")) return "You are already in this project.";
+  if (m.includes("not authenticated") || m.includes("jwt")) return "Your session expired. Sign in again.";
+  if (m.includes("fetch") || m.includes("network")) return "No connection. Try again in a moment.";
+  return "Something went wrong. Try again.";
+}
+
 /** Centered dialog over the page, closes with Esc or a click outside */
 function Dialog({ title, sub, onClose, children }: { title: string; sub: string; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {
@@ -313,14 +324,16 @@ function NewProject({ displayName, onDone, onClose }: { displayName: string; onD
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setMsg(null);
+    const num = number.trim() ? Number(number) : null;
+    if (num !== null && !(num >= 1 && num <= 99999)) return setMsg("Team number must be between 1 and 99999.");
     setBusy(true);
     const { data, error } = await supabase().rpc("create_team", {
       p_name: name.trim(),
-      p_team_number: number ? Number(number) : null,
+      p_team_number: num,
       p_display_name: displayName,
     });
     setBusy(false);
-    if (error) return setMsg(error.message);
+    if (error) return setMsg(friendly(error.message));
     onDone((data as { slug?: string } | null)?.slug);
   }
   return (
@@ -333,10 +346,10 @@ function NewProject({ displayName, onDone, onClose }: { displayName: string; onD
         </label>
         <label className="block space-y-1 text-sm">
           <span className="font-medium text-neutral-700">FRC team number <span className="font-normal text-neutral-400">(optional)</span></span>
-          <input className="input" placeholder="6838" inputMode="numeric" value={number}
+          <input className="input" placeholder="6838" inputMode="numeric" maxLength={5} value={number}
             onChange={(e) => setNumber(e.target.value.replace(/\D/g, ""))} />
         </label>
-        {msg && <p className="text-sm text-red-600">{msg}</p>}
+        {msg && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{msg}</p>}
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <button className="btn-solid" disabled={busy || name.trim().length < 2}>{busy ? "Creating…" : "Create project"}</button>
@@ -356,7 +369,7 @@ function JoinProject({ displayName, onDone, onClose }: { displayName: string; on
     setBusy(true);
     const { data, error } = await supabase().rpc("join_team", { p_invite_code: code.trim(), p_display_name: displayName });
     setBusy(false);
-    if (error) return setMsg(error.message);
+    if (error) return setMsg(friendly(error.message));
     onDone((data as { slug?: string } | null)?.slug);
   }
   return (
@@ -367,7 +380,7 @@ function JoinProject({ displayName, onDone, onClose }: { displayName: string; on
           <input className="input font-mono" placeholder="e.g. 3fa9c21b04de" value={code}
             onChange={(e) => setCode(e.target.value)} required autoFocus />
         </label>
-        {msg && <p className="text-sm text-red-600">{msg}</p>}
+        {msg && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{msg}</p>}
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <button className="btn-solid" disabled={busy || !code.trim()}>{busy ? "Joining…" : "Join project"}</button>
