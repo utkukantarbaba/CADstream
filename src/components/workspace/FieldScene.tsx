@@ -4,7 +4,7 @@ import { Suspense, useMemo } from "react";
 import type { Box3, Mesh } from "three";
 
 /** Official 2026 field (FIRST's Onshape CAD, simplified and compressed once; Z up, origin at field centre) */
-const FIELD_URL = "/field/rebuilt-2026.glb";
+const FIELD_URL = "/field/rebuilt-2026-hd.glb";
 /** Where the robot is placed on the field, x along the field and z across it (meters, from the centre) */
 export const ROBOT_SPOT: [number, number] = [0, 2.6];
 
