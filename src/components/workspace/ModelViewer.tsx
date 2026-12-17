@@ -296,6 +296,12 @@ export default function ModelViewer(props: Props) {
   const [drive, setDrive] = useState<Drive>({ x: 0, z: 0, r: 0 });
   // 3D preview of the selected part (remembered between visits)
   const [preview, setPreview] = useState(() => typeof window === "undefined" || localStorage.getItem("cadstream-part-preview") !== "off");
+  // Part shown large, on its own, over the 3D view
+  const [bigPart, setBigPart] = useState<number | null>(null);
+  const bigOpen = useRef(false);
+  useEffect(() => {
+    bigOpen.current = bigPart !== null;
+  }, [bigPart]);
   const togglePreview = useCallback(() => {
     setPreview((v) => {
       localStorage.setItem("cadstream-part-preview", v ? "off" : "on");
@@ -312,6 +318,7 @@ export default function ModelViewer(props: Props) {
     setMeasure([]);
     setEdges(false);
     setDrive({ x: 0, z: 0, r: 0 });
+    setBigPart(null);
   }, []);
 
   const worldBox = useMemo(() => {
@@ -421,7 +428,9 @@ export default function ModelViewer(props: Props) {
       const t = e.target as HTMLElement | null;
       if (e.metaKey || e.ctrlKey || e.altKey || t?.closest("input, textarea, select, [contenteditable=true]")) return;
       const k = e.key.toLowerCase();
-      if (k === "escape") {
+      if (k === "escape" && bigOpen.current) {
+        setBigPart(null); // Esc first closes the large part view only
+      } else if (k === "escape") {
         setSelected(new Set());
         setMeasure([]);
         setMode("select");
@@ -539,6 +548,20 @@ export default function ModelViewer(props: Props) {
               onZoom={(ids) => viewApi.current?.fitBox(model.boxOf(ids))} />
           )}
 
+          {/* One part, large */}
+          {bigPart !== null && model.parts[bigPart] && (
+            <div className="absolute inset-0 z-40 flex flex-col bg-neutral-950/80 p-3 backdrop-blur-sm" onKeyDown={(e) => e.key === "Escape" && setBigPart(null)}>
+              <div className="mb-2 flex items-center gap-3 text-white">
+                <div className="min-w-0">
+                  <div className="truncate font-semibold">{model.parts[bigPart].name}</div>
+                  {model.parts[bigPart].path.length > 0 && <div className="truncate text-xs text-neutral-400">{model.parts[bigPart].path.join(" › ")}</div>}
+                </div>
+                <button className="ml-auto rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20" onClick={() => setBigPart(null)}>✕ Close</button>
+              </div>
+              <div className="min-h-0 flex-1"><PartPreview model={model} part={bigPart} big /></div>
+            </div>
+          )}
+
           {/* Selected part */}
           {selected.size > 0 && (
             <div className="absolute right-3 top-14 z-10 w-72 rounded-xl bg-neutral-950/85 p-3 text-xs text-neutral-300 shadow-xl ring-1 ring-white/10 backdrop-blur">
@@ -550,7 +573,7 @@ export default function ModelViewer(props: Props) {
                       title={preview ? "Hide the part preview" : "Show the part on its own"}>{preview ? "Hide 3D" : "Show 3D"}</button>
                     <button className="shrink-0 rounded-md px-1.5 py-0.5 text-neutral-400 hover:bg-white/10 hover:text-white" onClick={() => setSelected(new Set())} aria-label="Close">✕</button>
                   </div>
-                  {preview && <div className="mt-2"><PartPreview model={model} part={sel.id} /></div>}
+                  {preview && bigPart === null && <div className="mt-2"><PartPreview model={model} part={sel.id} onOpen={() => setBigPart(sel.id)} /></div>}
                   {sel.path.length > 0 && <div className="mt-0.5 truncate text-neutral-400" title={sel.path.join(" › ")}>{sel.path.join(" › ")}</div>}
                   {selSize && (
                     <div className="mt-2 font-mono text-[11px] text-neutral-400">
