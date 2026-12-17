@@ -13,7 +13,7 @@ import {
 } from "@react-three/drei";
 import { Canvas, type ThreeEvent, useThree } from "@react-three/fiber";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Box3, type Group, Plane, Vector3 } from "three";
+import { Box3, type Group, type PerspectiveCamera as PerspectiveCameraT, Plane, Vector3 } from "three";
 import { CadModel, type PartMeasure, partsUnder, type TreeNode } from "@/lib/cad-model";
 import { FieldScene } from "./FieldScene";
 import { PartPreview } from "./PartPreview";
@@ -593,7 +593,7 @@ export default function ModelViewer(props: Props) {
         </Environment>
         {props.url && (
           <Suspense fallback={null}>
-            <Bounds fit clip observe={!STILL} margin={1.2} key={props.url}>
+            <Bounds fit clip={!field} observe={!STILL} margin={1.2} key={props.url}>
               {/* Outer groups move and turn the robot around its own centre on the field */}
               <group position={[(driveCenter?.x ?? 0) + drive.x, 0, (driveCenter?.z ?? 0) + drive.z]} rotation-y={drive.r}>
                 <group position={[-(driveCenter?.x ?? 0), 0, -(driveCenter?.z ?? 0)]}>
@@ -614,7 +614,8 @@ export default function ModelViewer(props: Props) {
         {!field && <gridHelper args={[10, 50, "#6d7076", "#4a4c51"]} />}
         {field && <FieldScene robot={worldBox} />}
         <RobotDrive active={field && mode === "move"} box={worldBox} drive={drive} setDrive={setDrive} />
-        <OrbitControls makeDefault />
+        <OrbitControls makeDefault zoomToCursor={field} />
+        <FieldCamera active={field} />
       </Canvas>
 
       {props.pinMode && (
@@ -867,4 +868,27 @@ function PartRow({ id, name, sub, ...r }: RowProps & { id: number; name: string;
       <button className={`px-1 text-neutral-500 hover:text-white ${isHidden ? "" : "opacity-0 group-hover:opacity-100"}`} onClick={() => r.onToggleHidden([id], !isHidden)} title={isHidden ? "Show" : "Hide"}>{isHidden ? "◌" : "👁"}</button>
     </div>
   );
+}
+
+/** On the field: zoom toward the mouse, allow zooming far out and in close, and keep the whole field in the clip range */
+function FieldCamera({ active }: { active: boolean }) {
+  const get = useThree((s) => s.get);
+  const hasControls = useThree((s) => !!s.controls);
+  const cam = useThree((s) => s.camera);
+  useEffect(() => {
+    const { camera, controls: c, invalidate } = get();
+    const controls = c as unknown as { minDistance: number; maxDistance: number; zoomSpeed: number } | null;
+    if (!active || !controls) return;
+    const prev = { min: controls.minDistance, max: controls.maxDistance, speed: controls.zoomSpeed, near: camera.near, far: camera.far };
+    controls.minDistance = 0.05;
+    controls.maxDistance = 60;
+    controls.zoomSpeed = 1.6;
+    if ((camera as PerspectiveCameraT).isPerspectiveCamera) { camera.near = 0.01; camera.far = 400; camera.updateProjectionMatrix(); }
+    invalidate();
+    return () => {
+      controls.minDistance = prev.min; controls.maxDistance = prev.max; controls.zoomSpeed = prev.speed;
+      camera.near = prev.near; camera.far = prev.far; camera.updateProjectionMatrix(); invalidate();
+    };
+  }, [active, hasControls, cam, get]);
+  return null;
 }

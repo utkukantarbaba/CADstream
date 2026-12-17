@@ -522,6 +522,8 @@ export function Workspace() {
           {latestFailed && !pending && (
             <div className="border-b border-red-100 bg-red-50 px-4 py-1.5 text-xs text-red-700">Last update failed: {latestFailed.error}</div>
           )}
+          <WorkBar notes={notes} userId={session.user.id} canWrite={!isViewer} pinMode={pinMode}
+            onPin={() => setPinMode((v) => !v)} />
           <div className="relative min-h-0 flex-1">
             {modelStatus && (
               <div className="absolute left-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full bg-white/95 px-4 py-1.5 text-sm font-medium text-neutral-700 shadow-lg ring-1 ring-neutral-200">
@@ -601,7 +603,7 @@ export function Workspace() {
         </section>
 
         {/* Sağ: notlar */}
-        <aside className="card flex h-[60vh] w-full shrink-0 flex-col overflow-hidden xl:h-auto xl:w-80">
+        <aside className="card flex h-[60vh] w-full shrink-0 flex-col overflow-hidden xl:h-auto xl:w-96">
           <NotesPanel
             teamId={team.id}
             userId={session.user.id}
@@ -669,6 +671,43 @@ export function WorkspaceSkeleton({ staticBar = false }: { staticBar?: boolean }
           {[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-lg bg-neutral-100" />)}
         </aside>
       </div>
+    </div>
+  );
+}
+
+/** Strip above the model: what still needs work, and a quick way to pin a new note */
+function WorkBar({ notes, userId, canWrite, pinMode, onPin }: { notes: Note[]; userId: string; canWrite: boolean; pinMode: boolean; onPin: () => void }) {
+  const open = notes.filter((n) => !n.parent_id && !n.resolved);
+  const done = notes.filter((n) => !n.parent_id && n.resolved).length;
+  const q = open.filter((n) => n.kind === "question").length;
+  const sg = open.filter((n) => n.kind === "suggestion").length;
+  const urgent = open.filter((n) => n.priority === "high" || n.priority === "critical").length;
+  const mine = open.filter((n) => n.assignee_id === userId).length;
+  const total = open.length + done;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-neutral-200 bg-neutral-50 px-3 py-2 text-xs">
+      <span className="flex items-center gap-1.5 font-semibold text-neutral-900">
+        <span className={`h-2 w-2 rounded-full ${open.length ? "bg-amber-500" : "bg-[var(--accent)]"}`} />
+        {open.length ? `${open.length} open ${open.length === 1 ? "item" : "items"} to work on` : "Nothing open, all caught up"}
+      </span>
+      {q > 0 && <span className="text-neutral-600">{q} question{q > 1 ? "s" : ""}</span>}
+      {sg > 0 && <span className="text-neutral-600">{sg} suggestion{sg > 1 ? "s" : ""}</span>}
+      {urgent > 0 && <span className="font-medium text-red-600">{urgent} high priority</span>}
+      {mine > 0 && <span className="rounded-full bg-[#4aff28]/40 px-2 py-0.5 font-medium text-neutral-900">{mine} assigned to you</span>}
+      {total > 0 && (
+        <span className="flex items-center gap-1.5 text-neutral-500">
+          <span className="h-1.5 w-16 overflow-hidden rounded-full bg-neutral-200">
+            <span className="block h-full bg-[var(--accent)]" style={{ width: `${Math.round((done / total) * 100)}%` }} />
+          </span>
+          {done}/{total} resolved
+        </span>
+      )}
+      {canWrite && (
+        <button onClick={onPin}
+          className={`ml-auto rounded-full px-3 py-1 font-semibold transition ${pinMode ? "bg-neutral-900 text-white" : "bg-[var(--accent)] text-[var(--accent-fg)] hover:brightness-95"}`}>
+          {pinMode ? "Click the model… (cancel)" : "📍 Mark something to fix"}
+        </button>
+      )}
     </div>
   );
 }

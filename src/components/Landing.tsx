@@ -11,22 +11,22 @@ import { SCREENS } from "@/components/screens";
 
 const FEATURES = [
   {
-    title: "Live 3D assembly",
-    body: "Every time the design changes in Onshape, the latest assembly shows up here automatically. Rotate, zoom and inspect it in the browser.",
+    title: "Notes pinned to parts",
+    body: "Click the part that needs work and leave a note, question or suggestion. No screenshots, no guessing which part.",
   },
   {
-    title: "Notes pinned to parts",
-    body: "Click a spot on the model to leave a note, question or suggestion. Teammates reply, and you mark it resolved when it is done.",
+    title: "One list of what to fix",
+    body: "Open items, priorities, who it is assigned to and what is resolved, all in one place.",
+  },
+  {
+    title: "Live 3D assembly",
+    body: "The latest Onshape design shows up by itself, so feedback is always on the current robot.",
   },
   {
     title: "Who edited what",
-    body: "See who is on the project and who last changed the CAD in Onshape, right next to the model.",
+    body: "See who is on the project and who last changed the CAD, right next to the model.",
   },
-  {
-    title: "Design history",
-    body: "Scrub back through earlier snapshots to see how the design evolved over the build season.",
-  },
-];
+]
 
 const WHY = [
   { title: "Open one link", body: "The latest robot in 3D. No Onshape needed.",
@@ -120,14 +120,14 @@ export function Landing() {
                 <span className="absolute h-full w-full animate-ping rounded-full bg-[var(--accent)] opacity-70" />
                 <span className="relative h-2 w-2 rounded-full bg-[var(--accent)]" />
               </span>
-              Live from Onshape · Built for robotics teams
+              Team feedback on live CAD · Built for robotics teams
             </div>
             <h1 className="max-w-2xl text-4xl font-semibold leading-[1.1] tracking-tight sm:text-6xl">
-              The live 3D view of your team&apos;s CAD
+              Fix your robot together, not in the group chat
             </h1>
             <p className="mt-5 max-w-xl text-base text-neutral-300 sm:text-lg">
-              Follow your team&apos;s design as it changes and give feedback in the same place. No more opening Onshape,
-              hunting for a problem and describing it in a group chat.
+              Pin notes, questions and to-dos right on the part in your live Onshape model. Everyone sees what needs
+              work, who is on it and what is already fixed.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <LandingCta dark demo />
@@ -197,10 +197,10 @@ export function Landing() {
         {/* White split section */}
         <section id="features" className="mx-auto grid max-w-6xl scroll-mt-16 items-center gap-12 px-6 py-20 lg:grid-cols-2">
           <div data-reveal>
-            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Your whole team, on the same design</h2>
+            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Every fix, in one shared list</h2>
             <p className="mt-4 text-neutral-600">
-              Programmers, builders and mentors rarely open the CAD, but they all need to see it. CADstream puts the
-              model, the people working on it and the conversation about it on one page.
+              Builders, programmers and mentors spot problems but rarely open the CAD. Here they leave feedback on the
+              part, and the designers get a clear list of what to fix. Try it on the right.
             </p>
             <ul className="mt-6 space-y-3 text-sm text-neutral-700">
               {FEATURES.map((f) => (
