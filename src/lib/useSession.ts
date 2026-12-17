@@ -9,7 +9,15 @@ export function useSession() {
   useEffect(() => {
     const sb = supabase();
     sb.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = sb.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data } = sb.auth.onAuthStateChange((event, s) => {
+      setSession(s);
+      // A password reset link signs the user in; send them to pick a new password
+      // even if Supabase redirected to another page (e.g. the Site URL).
+      if (event === "PASSWORD_RECOVERY" && window.location.pathname !== "/reset-password") {
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- runs in an auth callback, not a component
+        window.location.assign("/reset-password");
+      }
+    });
     return () => data.subscription.unsubscribe();
   }, []);
   return session;

@@ -5,7 +5,8 @@ import { AuthForm } from "@/components/AuthForm";
 import { TopBar } from "@/components/TopBar";
 
 function LoginInner() {
-  const mode = useSearchParams().get("mode") === "signup" ? "signup" : "signin";
+  const m = useSearchParams().get("mode");
+  const mode = m === "signup" ? "signup" : m === "forgot" ? "forgot" : "signin";
   return <AuthForm key={mode} initialMode={mode} />;
 }
 
