@@ -31,7 +31,7 @@ export default function PrivacyPage() {
         </p>
       </Section>
       <Section title="Cookies">
-        <p>CADstream uses only what is needed to keep you signed in. There are no advertising or analytics cookies.</p>
+        <p>CADstream uses only essential browser storage: your sign-in session and small settings such as whether you have seen the cookie notice. There are no advertising, analytics or tracking cookies, and nothing is shared with ad networks.</p>
       </Section>
       <Section title="Retention and deletion">
         <p>

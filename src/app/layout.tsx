@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Exo_2, Geist, Geist_Mono } from "next/font/google";
+import { CookieNotice } from "@/components/CookieNotice";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin", "latin-ext"] });
@@ -29,7 +30,10 @@ export const viewport: Viewport = { themeColor: "#18191b" };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={`${geistSans.variable} ${geistMono.variable} ${display.variable} antialiased`}>{children}</body>
+      <body className={`${geistSans.variable} ${geistMono.variable} ${display.variable} antialiased`}>
+        {children}
+        <CookieNotice />
+      </body>
     </html>
   );
 }
