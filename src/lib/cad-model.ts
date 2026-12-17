@@ -249,6 +249,31 @@ export class CadModel {
     }
   }
 
+  /**
+   * A standalone copy of one part (its own small geometry per material, model space), for the part preview.
+   * Only that part's vertices are copied, so it is cheap even on a large robot.
+   */
+  partMeshes(id: number): { geometry: BufferGeometry; material: Material }[] {
+    const part = this.parts[id];
+    if (!part) return [];
+    return part.segs.map(({ m, seg }) => {
+      const mm = this.meshes[m];
+      const s = mm.segs[seg];
+      const src = mm.render.geometry;
+      const g = new BufferGeometry();
+      for (const name of ["position", "normal"] as const) {
+        const a = src.attributes[name] as BufferAttribute | undefined;
+        if (a) g.setAttribute(name, new BufferAttribute((a.array as Float32Array).slice(s.v0 * 3, s.v1 * 3), 3));
+      }
+      const idx = new Uint32Array(s.i1 - s.i0);
+      for (let k = 0; k < idx.length; k++) idx[k] = mm.full[s.i0 + k] - s.v0;
+      g.setIndex(new BufferAttribute(idx, 1));
+      const material = (mm.render.material as Material).clone();
+      material.clippingPlanes = null;
+      return { geometry: g, material };
+    });
+  }
+
   /** Box of some parts in model space */
   boxOf(parts: Iterable<number>) {
     const b = new Box3();

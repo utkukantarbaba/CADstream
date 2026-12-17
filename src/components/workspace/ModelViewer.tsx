@@ -16,6 +16,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { Box3, type Group, Plane, Vector3 } from "three";
 import { CadModel, partsUnder, type TreeNode } from "@/lib/cad-model";
 import { FieldScene } from "./FieldScene";
+import { PartPreview } from "./PartPreview";
 import { type Drive, RobotDrive } from "./RobotDrive";
 import { type CamView, KIND_COLOR, type Note, type Vec3 } from "@/lib/types";
 
@@ -293,6 +294,14 @@ export default function ModelViewer(props: Props) {
   const [field, setField] = useState(false);
   // Robot position on the field (Move mode)
   const [drive, setDrive] = useState<Drive>({ x: 0, z: 0, r: 0 });
+  // 3D preview of the selected part (remembered between visits)
+  const [preview, setPreview] = useState(() => typeof window === "undefined" || localStorage.getItem("cadstream-part-preview") !== "off");
+  const togglePreview = useCallback(() => {
+    setPreview((v) => {
+      localStorage.setItem("cadstream-part-preview", v ? "off" : "on");
+      return !v;
+    });
+  }, []);
   const [viewsOpen, setViewsOpen] = useState(false);
 
   // New model: reset everything that refers to its parts
@@ -532,10 +541,16 @@ export default function ModelViewer(props: Props) {
 
           {/* Selected part */}
           {selected.size > 0 && (
-            <div className="absolute right-3 top-14 z-10 w-64 rounded-xl bg-neutral-950/85 p-3 text-xs text-neutral-300 shadow-xl ring-1 ring-white/10 backdrop-blur">
+            <div className="absolute right-3 top-14 z-10 w-72 rounded-xl bg-neutral-950/85 p-3 text-xs text-neutral-300 shadow-xl ring-1 ring-white/10 backdrop-blur">
               {sel ? (
                 <>
-                  <div className="truncate text-sm font-semibold text-white" title={sel.name}>{sel.name}</div>
+                  <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1 truncate text-sm font-semibold text-white" title={sel.name}>{sel.name}</div>
+                    <button className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] text-neutral-400 hover:bg-white/10 hover:text-white" onClick={togglePreview}
+                      title={preview ? "Hide the part preview" : "Show the part on its own"}>{preview ? "Hide 3D" : "Show 3D"}</button>
+                    <button className="shrink-0 rounded-md px-1.5 py-0.5 text-neutral-400 hover:bg-white/10 hover:text-white" onClick={() => setSelected(new Set())} aria-label="Close">✕</button>
+                  </div>
+                  {preview && <div className="mt-2"><PartPreview model={model} part={sel.id} /></div>}
                   {sel.path.length > 0 && <div className="mt-0.5 truncate text-neutral-400" title={sel.path.join(" › ")}>{sel.path.join(" › ")}</div>}
                   {selSize && (
                     <div className="mt-2 font-mono text-[11px] text-neutral-400">
@@ -550,7 +565,7 @@ export default function ModelViewer(props: Props) {
                 <button className="rounded-md bg-white/10 px-2 py-1 hover:bg-white/20" onClick={() => viewApi.current?.fitBox(model.boxOf(selected))}>Zoom to</button>
                 <button className="rounded-md bg-white/10 px-2 py-1 hover:bg-white/20" onClick={() => isolate(selected)} title="I">Isolate</button>
                 <button className="rounded-md bg-white/10 px-2 py-1 hover:bg-white/20" onClick={hideSelected} title="H">Hide</button>
-                <button className="ml-auto rounded-md px-2 py-1 text-neutral-400 hover:text-white" onClick={() => setSelected(new Set())}>✕</button>
+                {!sel && <button className="ml-auto rounded-md px-2 py-1 text-neutral-400 hover:text-white" onClick={() => setSelected(new Set())}>✕</button>}
               </div>
             </div>
           )}
