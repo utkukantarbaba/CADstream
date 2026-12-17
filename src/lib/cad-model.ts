@@ -23,6 +23,8 @@ import { acceleratedRaycast, computeBoundsTree, type MeshBVH } from "three-mesh-
 /** A run of one part's triangles inside one merged mesh */
 export type Seg = { part: number; v0: number; v1: number; i0: number; i1: number };
 export type Part = { id: number; name: string; path: string[]; segs: { m: number; seg: number }[]; box: Box3; tris: number };
+/** Pairs of points [on A, on B] in model space */
+export type PartMeasure = { center: [Vector3, Vector3]; min: [Vector3, Vector3]; max: [Vector3, Vector3] };
 export type TreeNode = { key: string; name: string; children: TreeNode[]; parts: number[] };
 
 type MergedMesh = {
@@ -272,6 +274,61 @@ export class CadModel {
       material.clippingPlanes = null;
       return { geometry: g, material };
     });
+  }
+
+  /** One geometry with all of a part's triangles (model space) */
+  private partGeometry(id: number): BufferGeometry | null {
+    const ms = this.partMeshes(id);
+    if (!ms.length) return null;
+    for (const m of ms) m.material.dispose();
+    const g = ms.length === 1 ? ms[0].geometry : mergeGeometries(ms.map((m) => m.geometry), false);
+    if (ms.length > 1) for (const m of ms) m.geometry.dispose();
+    return g;
+  }
+
+  /**
+   * Distances between two parts, in model space: bounding-box centres, the closest points on their surfaces
+   * and the two vertices farthest apart.
+   */
+  measureParts(a: number, b: number): PartMeasure | null {
+    const ga = this.partGeometry(a);
+    const gb = this.partGeometry(b);
+    if (!ga || !gb) return null;
+    try {
+      const ca = this.parts[a].box.getCenter(new Vector3());
+      const cb = this.parts[b].box.getCenter(new Vector3());
+      // Closest points: BVH of part A against the triangles of part B
+      const bvh = computeBoundsTree.call(ga) as MeshBVH;
+      const t1 = { point: new Vector3(), distance: 0, faceIndex: 0 };
+      const t2 = { point: new Vector3(), distance: 0, faceIndex: 0 };
+      bvh.closestPointToGeometry(gb, new Matrix4(), t1, t2);
+      // Farthest vertices (sampled on very large parts)
+      const pa = ga.attributes.position;
+      const pb = gb.attributes.position;
+      const stepA = Math.max(1, Math.floor(pa.count / 3000));
+      const stepB = Math.max(1, Math.floor(pb.count / 3000));
+      let best = -1;
+      const fa = new Vector3();
+      const fb = new Vector3();
+      const va = new Vector3();
+      const vb = new Vector3();
+      for (let i = 0; i < pa.count; i += stepA) {
+        va.fromBufferAttribute(pa, i);
+        for (let j = 0; j < pb.count; j += stepB) {
+          vb.fromBufferAttribute(pb, j);
+          const d = va.distanceToSquared(vb);
+          if (d > best) {
+            best = d;
+            fa.copy(va);
+            fb.copy(vb);
+          }
+        }
+      }
+      return { center: [ca, cb], min: [t1.point.clone(), t2.point.clone()], max: [fa, fb] };
+    } finally {
+      ga.dispose();
+      gb.dispose();
+    }
   }
 
   /** Box of some parts in model space */

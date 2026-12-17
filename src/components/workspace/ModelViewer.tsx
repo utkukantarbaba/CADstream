@@ -14,7 +14,7 @@ import {
 import { Canvas, type ThreeEvent, useThree } from "@react-three/fiber";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box3, type Group, Plane, Vector3 } from "three";
-import { CadModel, partsUnder, type TreeNode } from "@/lib/cad-model";
+import { CadModel, type PartMeasure, partsUnder, type TreeNode } from "@/lib/cad-model";
 import { FieldScene } from "./FieldScene";
 import { PartPreview } from "./PartPreview";
 import { type Drive, RobotDrive } from "./RobotDrive";
@@ -241,6 +241,87 @@ function Measure({ points }: { points: Vector3[] }) {
   );
 }
 
+/** Onshape axes: glTF is Y-up, Onshape is Z-up (X = x, Y = -z, Z = y) unless the model is shown Z-up */
+function axes(v: Vector3, zUp: boolean): [number, number, number] {
+  return zUp ? [v.x, v.y, v.z] : [v.x, -v.z, v.y];
+}
+const fmt = (m: number) => (Math.abs(m) >= 1 ? `${m.toFixed(3)} m` : `${(m * 1000).toFixed(1)} mm`);
+
+function Dist({ label, color, a, b, zUp, strong = false }: { label: string; color: string; a: Vector3; b: Vector3; zUp: boolean; strong?: boolean }) {
+  const d = axes(b.clone().sub(a), zUp);
+  return (
+    <div className="grid grid-cols-[auto_1fr] items-baseline gap-x-3">
+      <span className="flex items-center gap-1.5 text-neutral-400"><span className="h-0.5 w-3" style={{ background: color }} />{label}</span>
+      <span className={`text-right font-mono ${strong ? "text-base font-semibold text-[var(--accent)]" : "text-white"}`}>{fmt(a.distanceTo(b))}</span>
+      <span className="col-span-2 mt-0.5 grid grid-cols-3 gap-1 text-right font-mono text-[11px] text-neutral-400">
+        {(["X", "Y", "Z"] as const).map((ax, i) => (
+          <span key={ax} className="rounded bg-white/5 px-1.5 py-0.5"><span className="text-neutral-500">Δ{ax} </span>{fmt(Math.abs(d[i]))}</span>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+function MeasurePanel({ kind, setKind, points, parts, result, zUp, onClose }: {
+  kind: "parts" | "points"; setKind: (k: "parts" | "points") => void; points: Vector3[]; parts: string[];
+  result: PartMeasure | null; zUp: boolean; onClose: () => void;
+}) {
+  const tab = (k: "parts" | "points", label: string) => (
+    <button className={`rounded-md px-2 py-0.5 ${kind === k ? "bg-[var(--accent)] font-semibold text-neutral-950" : "text-neutral-300 hover:bg-white/10"}`} onClick={() => setKind(k)}>{label}</button>
+  );
+  return (
+    <div className="absolute left-1/2 top-3 z-20 w-[22rem] max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-xl bg-neutral-950/90 p-3 text-xs text-neutral-300 shadow-xl ring-1 ring-white/10 backdrop-blur">
+      <div className="flex items-center gap-1">
+        <span className="mr-1 font-semibold text-white">Measure</span>
+        {tab("parts", "Part to part")}
+        {tab("points", "Point to point")}
+        <button className="ml-auto rounded-md px-1.5 text-neutral-400 hover:text-white" onClick={onClose} aria-label="Close measure">✕</button>
+      </div>
+      <div className="mt-2.5 space-y-2">
+        {kind === "points" ? (
+          points.length === 2 ? <Dist label="Distance" color="#4aff28" a={points[0]} b={points[1]} zUp={zUp} strong />
+            : <p className="text-neutral-400">{points.length === 1 ? "Click the second point." : "Click two points on the model."}</p>
+        ) : (
+          <>
+            <div className="space-y-0.5">
+              <div className="truncate"><span className="text-neutral-500">A </span><span className="text-white">{parts[0] ?? "click the first part"}</span></div>
+              <div className="truncate"><span className="text-neutral-500">B </span><span className="text-white">{parts[1] ?? (parts[0] ? "click the second part" : "")}</span></div>
+            </div>
+            {result && (
+              <div className="space-y-2 border-t border-white/10 pt-2">
+                <Dist label="Min distance" color="#4aff28" a={result.min[0]} b={result.min[1]} zUp={zUp} strong />
+                <Dist label="Center distance" color="#ffffff" a={result.center[0]} b={result.center[1]} zUp={zUp} />
+                <Dist label="Max distance" color="#ff9f1c" a={result.max[0]} b={result.max[1]} zUp={zUp} />
+                <p className="text-[10px] text-neutral-500">Centers are bounding-box centers. ΔX/Y/Z use Onshape axes. Click another part to start over.</p>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PartMeasureLines({ m }: { m: PartMeasure }) {
+  const pairs: [Vector3[], string, boolean][] = [[m.min, "#4aff28", false], [m.center, "#ffffff", true], [m.max, "#ff9f1c", true]];
+  return (
+    <>
+      {pairs.map(([pts, color, dashed]) => (
+        <group key={color}>
+          {pts[0].distanceTo(pts[1]) > 1e-6 && (
+            <Line points={pts} color={color} lineWidth={2} dashed={dashed} dashSize={0.01} gapSize={0.006} depthTest={false} renderOrder={10} />
+          )}
+          {pts.map((p, i) => (
+            <Html key={i} position={p} center zIndexRange={[30, 0]}>
+              <span className="pointer-events-none block h-2.5 w-2.5 rounded-full border-2 border-neutral-950" style={{ background: color }} />
+            </Html>
+          ))}
+        </group>
+      ))}
+    </>
+  );
+}
+
 function Pins({ pins, selectedNoteId, onSelectNote, pendingPin }: Pick<Props, "pins" | "selectedNoteId" | "onSelectNote" | "pendingPin">) {
   return (
     <>
@@ -288,6 +369,9 @@ export default function ModelViewer(props: Props) {
   const [edgeProgress, setEdgeProgress] = useState<number | null>(null);
   const [section, setSection] = useState<Section>(null);
   const [measure, setMeasure] = useState<Vector3[]>([]);
+  // Measure between two points, or between two parts (centre, closest and farthest distance)
+  const [measureKind, setMeasureKind] = useState<"parts" | "points">("parts");
+  const [measureParts, setMeasureParts] = useState<number[]>([]);
   const [ortho, setOrtho] = useState(false);
   const [panel, setPanel] = useState(false);
   // Show the robot on a competition field
@@ -356,8 +440,13 @@ export default function ModelViewer(props: Props) {
         props.onPlacePin({ x: local.x, y: local.y, z: local.z }, part === null ? null : m.parts[part].name);
         return;
       }
-      if (mode === "measure") {
+      if (mode === "measure" && measureKind === "points") {
         setMeasure((pts) => (pts.length >= 2 ? [local] : [...pts, local]));
+        return;
+      }
+      if (mode === "measure") {
+        const part = m.partAt(hit.object, hit.face.a)!;
+        setMeasureParts((cur) => (cur.length >= 2 ? [part] : cur[0] === part ? cur : [...cur, part]));
         return;
       }
       if (mode === "orbit" || mode === "move") return;
@@ -370,7 +459,7 @@ export default function ModelViewer(props: Props) {
         return next;
       });
     },
-    [mode, planes, props],
+    [mode, measureKind, planes, props],
   );
 
   const hideSelected = useCallback(() => {
@@ -428,6 +517,7 @@ export default function ModelViewer(props: Props) {
       const t = e.target as HTMLElement | null;
       if (e.metaKey || e.ctrlKey || e.altKey || t?.closest("input, textarea, select, [contenteditable=true]")) return;
       const k = e.key.toLowerCase();
+      if (k === "escape") setMeasureParts([]);
       if (k === "escape" && bigOpen.current) {
         setBigPart(null); // Esc first closes the large part view only
       } else if (k === "escape") {
@@ -466,7 +556,12 @@ export default function ModelViewer(props: Props) {
 
   const sel = selected.size === 1 && model ? model.parts[[...selected][0]] : null;
   const selSize = sel ? sel.box.getSize(new Vector3()).multiplyScalar(1000) : null;
-  const measureMm = measure.length === 2 ? measure[0].distanceTo(measure[1]) * 1000 : null;
+  const partMeasure = useMemo<PartMeasure | null>(
+    () => (model && measureParts.length === 2 ? model.measureParts(measureParts[0], measureParts[1]) : null),
+    [model, measureParts],
+  );
+  // Parts being measured are highlighted like a selection
+  const shownSelected = useMemo(() => (mode === "measure" && measureKind === "parts" ? new Set(measureParts) : selected), [mode, measureKind, measureParts, selected]);
 
   return (
     <div
@@ -506,7 +601,8 @@ export default function ModelViewer(props: Props) {
                     <Model url={props.url} onModel={onModel} onClickModel={onClickModel} />
                     <ModelReady model={model} onReady={props.onReady} />
                     <Pins pins={props.pins} selectedNoteId={props.selectedNoteId} onSelectNote={props.onSelectNote} pendingPin={props.pendingPin} />
-                    <Measure points={measure} />
+                    {mode === "measure" && measureKind === "points" && <Measure points={measure} />}
+                    {mode === "measure" && partMeasure && <PartMeasureLines m={partMeasure} />}
                   </group>
                 </group>
               </group>
@@ -514,7 +610,7 @@ export default function ModelViewer(props: Props) {
             </Bounds>
           </Suspense>
         )}
-        <SceneSync model={model} hidden={hidden} selected={selected} edges={edges} planes={planes} />
+        <SceneSync model={model} hidden={hidden} selected={shownSelected} edges={edges} planes={planes} />
         {!field && <gridHelper args={[10, 50, "#6d7076", "#4a4c51"]} />}
         {field && <FieldScene robot={worldBox} />}
         <RobotDrive active={field && mode === "move"} box={worldBox} drive={drive} setDrive={setDrive} />
@@ -609,11 +705,10 @@ export default function ModelViewer(props: Props) {
           )}
 
           {mode === "measure" && (
-            <div className="absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-full bg-neutral-950/85 px-4 py-1.5 text-sm text-white shadow-lg ring-1 ring-white/10">
-              {measureMm !== null
-                ? <><span className="font-mono font-semibold text-[var(--accent)]">{measureMm >= 1000 ? `${(measureMm / 1000).toFixed(3)} m` : `${measureMm.toFixed(1)} mm`}</span> <span className="text-neutral-400">· click again to start over · Esc to exit</span></>
-                : measure.length === 1 ? "Click the second point" : "Measure: click two points on the model"}
-            </div>
+            <MeasurePanel kind={measureKind} zUp={props.zUp}
+              setKind={(k) => { setMeasureKind(k); setMeasure([]); setMeasureParts([]); }}
+              points={measure} parts={measureParts.map((id) => model.parts[id]?.name ?? "?")} result={partMeasure}
+              onClose={() => { setMode("select"); setMeasure([]); setMeasureParts([]); }} />
           )}
           {edgeProgress !== null && (
             <div className="absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-full bg-white/95 px-4 py-1.5 text-sm font-medium text-neutral-700 shadow-lg">
@@ -637,7 +732,7 @@ export default function ModelViewer(props: Props) {
                 // Pressing Select again turns it off and clears the selection
                 if (mode === "select") { setMode("orbit"); setSelected(new Set()); } else setMode("select");
               }} title="Select parts (Shift for several). Press again to turn off.">↖ Select</button>
-            <button className={`${btn} ${mode === "measure" ? btnOn : ""}`} onClick={() => { setMode(mode === "measure" ? "select" : "measure"); setMeasure([]); }} title="Measure distance (M)">📏 Measure</button>
+            <button className={`${btn} ${mode === "measure" ? btnOn : ""}`} onClick={() => { setMode(mode === "measure" ? "select" : "measure"); setMeasure([]); setMeasureParts([]); }} title="Measure distance (M)">📏 Measure</button>
             <button className={`${btn} ${section ? btnOn : ""}`} onClick={() => setSection(section ? null : { axis: "x", t: 0.5, flip: false })} title="Section view">◧ Section</button>
             <span className="mx-0.5 h-5 w-px bg-white/15" />
             <button className={`${btn} ${viewsOpen ? btnOn : ""}`} onClick={() => setViewsOpen(!viewsOpen)} title="Standard views">⬚ Views ▴</button>
