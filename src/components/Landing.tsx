@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { DemoTeamBadge } from "@/components/DemoTeamBadge";
 import { HeroTabs } from "@/components/HeroTabs";
 import { LandingCta } from "@/components/LandingCta";
 import { RevealOnScroll } from "@/components/RevealOnScroll";
@@ -135,7 +136,7 @@ export function Landing() {
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-2 px-6 py-5 text-sm text-neutral-500">
             <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">In use by</span>
             <span className="flex items-center gap-2 font-semibold text-neutral-900">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-neutral-900 font-display text-[10px] font-bold text-[var(--accent)]">6838</span>
+              <DemoTeamBadge />
               FRC Team 6838 · X-SHARC
             </span>
             <span className="hidden h-4 w-px bg-neutral-200 sm:block" />
