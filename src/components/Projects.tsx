@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { initialsOf } from "@/components/ProfileMenu";
 import { TeamLogo } from "@/components/TeamLogo";
 import { TopBar } from "@/components/TopBar";
 import { supabase } from "@/lib/supabase/browser";
-import { startedText, timeAgo, type Team } from "@/lib/types";
+import { KIND_COLOR, KIND_LABEL, type Note, PRIORITY_LABEL, PRIORITY_STYLE, type Snapshot, startedText, timeAgo, TRIGGER_LABEL, type Team } from "@/lib/types";
 import { displayNameOf, useSession } from "@/lib/useSession";
 
 export function Projects() {
@@ -17,18 +18,33 @@ export function Projects() {
   return (
     <div className="min-h-full">
       <TopBar />
-      {session && <ProjectList displayName={displayNameOf(session)} />}
+      {session && <ProjectList displayName={displayNameOf(session)} userId={session.user.id} />}
     </div>
   );
 }
 
 type ProjectRow = Team & {
-  link: { document_name: string | null; last_export_at: string | null } | null;
+  link: { document_name: string | null; last_export_at: string | null; api_calls_used: number } | null;
   members: number;
+  open: number;
+  lastActivity: string | null;
 };
 
-function ProjectList({ displayName }: { displayName: string }) {
+type Feed = {
+  notes: Note[];
+  snapshots: { team_id: string; ready_at: string | null; created_at: string; trigger: Snapshot["trigger"] }[];
+};
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
+
+function ProjectList({ displayName, userId }: { displayName: string; userId: string }) {
   const [projects, setProjects] = useState<ProjectRow[] | null>(null);
+  const [feed, setFeed] = useState<Feed>({ notes: [], snapshots: [] });
+  // Time of the last load, for "this week" and overdue (render stays pure)
+  const [now, setNow] = useState(0);
   const [showNew, setShowNew] = useState(false);
   const [showJoin, setShowJoin] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -39,16 +55,28 @@ function ProjectList({ displayName }: { displayName: string }) {
     if (error) setMsg(error.message);
     const teams = (data as Team[]) ?? [];
     const ids = teams.map((t) => t.id);
-    const [{ data: links }, { data: members }] = await Promise.all([
-      sb.from("onshape_links").select("team_id, document_name, last_export_at").in("team_id", ids),
-      sb.from("team_members").select("team_id").in("team_id", ids),
+    const [{ data: links }, { data: members }, { data: notes }, { data: snaps }] = await Promise.all([
+      sb.from("onshape_links").select("team_id, document_name, last_export_at, api_calls_used").in("team_id", ids),
+      sb.from("team_members").select("team_id, last_seen_at").in("team_id", ids),
+      sb.from("notes").select("*").in("team_id", ids).order("created_at", { ascending: false }).limit(300),
+      sb.from("snapshots").select("team_id, ready_at, created_at, trigger").in("team_id", ids).eq("status", "ready")
+        .order("created_at", { ascending: false }).limit(20),
     ]);
+    const N = (notes as Note[]) ?? [];
+    setFeed({ notes: N, snapshots: snaps ?? [] });
+    setNow(Date.now());
     setProjects(
-      teams.map((t) => ({
-        ...t,
-        link: links?.find((l) => l.team_id === t.id) ?? null,
-        members: members?.filter((m) => m.team_id === t.id).length ?? 0,
-      })),
+      teams.map((t) => {
+        const ms = members?.filter((m) => m.team_id === t.id) ?? [];
+        const tn = N.filter((n) => n.team_id === t.id);
+        return {
+          ...t,
+          link: links?.find((l) => l.team_id === t.id) ?? null,
+          members: ms.length,
+          open: tn.filter((n) => !n.parent_id && !n.resolved).length,
+          lastActivity: [tn[0]?.created_at, ...ms.map((m) => m.last_seen_at)].filter(Boolean).sort().at(-1) ?? null,
+        };
+      }).sort((a, b) => (b.lastActivity ?? b.created_at ?? "").localeCompare(a.lastActivity ?? a.created_at ?? "")),
     );
   }, []);
   useEffect(() => {
@@ -64,18 +92,43 @@ function ProjectList({ displayName }: { displayName: string }) {
     }
   }, []);
 
+  const teamOf = useMemo(() => new Map((projects ?? []).map((p) => [p.id, p])), [projects]);
+  const me = displayName.toLowerCase();
+  const roots = feed.notes.filter((n) => !n.parent_id);
+  const assigned = roots.filter((n) => n.assignee_id === userId && !n.resolved)
+    .sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
+  const mentions = feed.notes.filter((n) => n.author_id !== userId && n.body.toLowerCase().includes(`@${me}`)).slice(0, 5);
+  const weekAgo = now - 7 * 86_400_000;
+  const stats = [
+    { label: "Projects", value: projects?.length ?? 0 },
+    { label: "Open notes", value: roots.filter((n) => !n.resolved).length },
+    { label: "Assigned to you", value: assigned.length, hot: assigned.length > 0 },
+    { label: "Notes this week", value: feed.notes.filter((n) => Date.parse(n.created_at) > weekAgo).length },
+  ];
+  const noteLink = (n: Note) => `/t/${teamOf.get(n.team_id)?.slug ?? ""}`;
+
   return (
     <>
     <section className="border-b-2 border-[var(--accent)] bg-neutral-900 text-white">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-end gap-4 px-4 py-10">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Your projects</h1>
-          <p className="mt-1 text-sm text-neutral-400">Each project connects to one Onshape assembly and has its own members and notes.</p>
+      <div className="mx-auto max-w-6xl px-4 pb-6 pt-10">
+        <div className="flex flex-wrap items-end gap-4">
+          <div>
+            <p className="text-sm text-neutral-400">{greeting()},</p>
+            <h1 className="text-3xl font-semibold tracking-tight">{displayName}</h1>
+          </div>
+          <div className="ml-auto flex gap-2">
+            <button className="btn-ghost-dark" onClick={() => { setShowJoin(true); setShowNew(false); }}>Join with invite code</button>
+            <button className="btn-primary" onClick={() => { setShowNew(true); setShowJoin(false); }}>+ New project</button>
+          </div>
         </div>
-        <div className="ml-auto flex gap-2">
-          <button className="btn-ghost-dark" onClick={() => { setShowJoin(true); setShowNew(false); }}>Join with invite code</button>
-          <button className="btn-primary" onClick={() => { setShowNew(true); setShowJoin(false); }}>+ New project</button>
-        </div>
+        <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {stats.map((s) => (
+            <div key={s.label} className={`rounded-xl px-4 py-3 ring-1 ${s.hot ? "bg-[var(--accent)]/10 ring-[var(--accent)]/40" : "bg-white/5 ring-white/10"}`}>
+              <dt className="text-xs text-neutral-400">{s.label}</dt>
+              <dd className={`font-display text-2xl font-semibold ${s.hot ? "text-[var(--accent)]" : "text-white"}`}>{projects ? s.value : "–"}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </section>
     <main className="mx-auto max-w-6xl px-4 py-8">
@@ -83,50 +136,144 @@ function ProjectList({ displayName }: { displayName: string }) {
       {showJoin && <JoinProject displayName={displayName} onDone={() => { setShowJoin(false); load(); }} />}
       {msg && <p className="mb-4 text-sm text-red-600">{msg}</p>}
 
-      {projects === null ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {[0, 1, 2].map((i) => <div key={i} className="card h-40 animate-pulse bg-neutral-50" />)}
+      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+        <div>
+          <h2 className="mb-3 border-l-2 border-[var(--accent)] pl-2 text-sm font-semibold uppercase tracking-wide text-neutral-600">Your projects</h2>
+          {projects === null ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {[0, 1].map((i) => <div key={i} className="card h-40 animate-pulse bg-neutral-50" />)}
+            </div>
+          ) : projects.length === 0 ? (
+            <div className="card flex flex-col items-center gap-3 p-10 text-center">
+              <div className="text-lg font-semibold">No projects yet</div>
+              <p className="max-w-md text-sm text-neutral-500">
+                Create your first project, connect your Onshape assembly and invite your teammates with the invite code.
+              </p>
+              <button className="btn-primary" onClick={() => setShowNew(true)}>+ New project</button>
+            </div>
+          ) : (
+            <ul className="grid gap-4 sm:grid-cols-2">
+              {projects.map((p) => (
+                <li key={p.id}>
+                  <Link href={`/t/${p.slug}`} className="card group block overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
+                    <div className="relative flex h-28 items-center justify-center bg-[radial-gradient(ellipse_at_top,#5a5d62_0%,#34363a_60%,#1f2023_100%)]">
+                      {p.logo_url ? <TeamLogo name={p.name} url={p.logo_url} size={64} className="shadow-lg ring-1 ring-white/20" /> : <CubeIcon />}
+                      {p.team_number && <span className="chip absolute left-3 top-3">FRC #{p.team_number}</span>}
+                      {p.open > 0 && <span className="absolute right-3 top-3 rounded-full bg-[var(--accent)] px-2 py-0.5 text-xs font-semibold text-neutral-950">{p.open} open</span>}
+                    </div>
+                    <div className="space-y-1 p-4">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate font-semibold">{p.name}</span>
+                        <span className="ml-auto text-neutral-300 transition group-hover:translate-x-0.5 group-hover:text-neutral-900">→</span>
+                      </div>
+                      <div className="truncate text-sm text-neutral-500">{p.link?.document_name ?? "Onshape not connected"}</div>
+                      <div className="flex flex-wrap gap-x-3 pt-1 text-xs text-neutral-400">
+                        <span>{p.members} {p.members === 1 ? "member" : "members"}</span>
+                        {startedText(p) && <span title={`Started ${startedText(p)!.date}`}>Started {startedText(p)!.ago}</span>}
+                        {p.link?.last_export_at && <span>Updated {timeAgo(p.link.last_export_at)}</span>}
+                      </div>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <h2 className="mb-3 mt-8 border-l-2 border-[var(--accent)] pl-2 text-sm font-semibold uppercase tracking-wide text-neutral-600">Recent activity</h2>
+          <div className="card divide-y divide-neutral-100">
+            {feed.notes.length === 0 && feed.snapshots.length === 0 ? (
+              <p className="p-5 text-sm text-neutral-400">Nothing yet. Notes and model updates from all your projects show up here.</p>
+            ) : (
+              [
+                ...feed.notes.slice(0, 12).map((n) => ({ at: n.created_at, key: n.id, el: (
+                  <Link href={noteLink(n)} className="flex gap-3 p-3 text-sm hover:bg-neutral-50">
+                    <Avatar name={n.author_name} />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-neutral-600">
+                        <b className="text-neutral-900">{n.author_name}</b> {n.parent_id ? "replied" : `wrote a ${KIND_LABEL[n.kind].toLowerCase()}`} in{" "}
+                        <b className="text-neutral-900">{teamOf.get(n.team_id)?.name ?? "a project"}</b>
+                      </div>
+                      <p className="truncate text-neutral-500">{n.body}</p>
+                    </div>
+                    <span className="shrink-0 text-xs text-neutral-400">{timeAgo(n.created_at)}</span>
+                  </Link>
+                ) })),
+                ...feed.snapshots.slice(0, 6).map((s, i) => ({ at: s.ready_at ?? s.created_at, key: `s${i}`, el: (
+                  <Link href={`/t/${teamOf.get(s.team_id)?.slug ?? ""}`} className="flex gap-3 p-3 text-sm hover:bg-neutral-50">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-xs text-[var(--accent)]">⟳</span>
+                    <div className="min-w-0 flex-1 text-neutral-600">
+                      New 3D model from Onshape in <b className="text-neutral-900">{teamOf.get(s.team_id)?.name ?? "a project"}</b>
+                      <span className="text-neutral-400"> · {TRIGGER_LABEL[s.trigger]}</span>
+                    </div>
+                    <span className="shrink-0 text-xs text-neutral-400">{timeAgo(s.ready_at ?? s.created_at)}</span>
+                  </Link>
+                ) })),
+              ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 14).map((x) => <div key={x.key}>{x.el}</div>)
+            )}
+          </div>
         </div>
-      ) : projects.length === 0 ? (
-        <div className="card flex flex-col items-center gap-3 p-10 text-center">
-          <div className="text-lg font-semibold">No projects yet</div>
-          <p className="max-w-md text-sm text-neutral-500">
-            Create your first project, connect your Onshape assembly and invite your teammates with the invite code.
-          </p>
-          <button className="btn-primary" onClick={() => setShowNew(true)}>+ New project</button>
-        </div>
-      ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {projects.map((p) => (
-            <li key={p.id}>
-              <Link href={`/t/${p.slug}`} className="card group block overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
-                <div className="relative flex h-28 items-center justify-center bg-[radial-gradient(ellipse_at_top,#5a5d62_0%,#34363a_60%,#1f2023_100%)]">
-                  {p.logo_url ? <TeamLogo name={p.name} url={p.logo_url} size={64} className="shadow-lg ring-1 ring-white/20" /> : <CubeIcon />}
-                  {p.team_number && (
-                    <span className="chip absolute left-3 top-3">FRC #{p.team_number}</span>
-                  )}
-                </div>
-                <div className="space-y-1 p-4">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate font-semibold">{p.name}</span>
-                    <span className="ml-auto text-neutral-300 transition group-hover:translate-x-0.5 group-hover:text-neutral-900">→</span>
-                  </div>
-                  <div className="truncate text-sm text-neutral-500">
-                    {p.link?.document_name ?? "Onshape not connected"}
-                  </div>
-                  <div className="flex gap-3 pt-1 text-xs text-neutral-400">
-                    <span>{p.members} {p.members === 1 ? "member" : "members"}</span>
-                    {startedText(p) && <span title={`Started ${startedText(p)!.date}`}>Started {startedText(p)!.ago}</span>}
-                    {p.link?.last_export_at && <span>Updated {timeAgo(p.link.last_export_at)}</span>}
-                  </div>
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+
+        <aside className="space-y-6">
+          <div className="card p-4">
+            <h3 className="mb-3 flex items-center text-sm font-semibold">Assigned to you <span className="ml-auto rounded-full bg-neutral-100 px-2 text-xs text-neutral-500">{assigned.length}</span></h3>
+            {assigned.length === 0 ? <p className="text-xs text-neutral-400">Nothing assigned to you. Notes assigned to you in any project show up here.</p> : (
+              <ul className="space-y-2">
+                {assigned.slice(0, 8).map((n) => {
+                  const overdue = n.due_date && Date.parse(`${n.due_date}T23:59:59`) < now;
+                  return (
+                    <li key={n.id}>
+                      <Link href={noteLink(n)} className="block rounded-lg border border-neutral-200 p-2.5 text-sm hover:border-neutral-300 hover:bg-neutral-50" style={{ borderLeft: `3px solid ${KIND_COLOR[n.kind]}` }}>
+                        <p className="line-clamp-2 text-neutral-800">{n.body}</p>
+                        <div className="mt-1 flex flex-wrap gap-1.5 text-[11px] text-neutral-500">
+                          <span>{teamOf.get(n.team_id)?.name}</span>
+                          {n.priority && <span className={`rounded-full px-1.5 font-semibold ${PRIORITY_STYLE[n.priority]}`}>{PRIORITY_LABEL[n.priority]}</span>}
+                          {n.due_date && <span className={overdue ? "font-semibold text-red-600" : ""}>Due {new Date(`${n.due_date}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>}
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          <div className="card p-4">
+            <h3 className="mb-3 text-sm font-semibold">Mentions</h3>
+            {mentions.length === 0 ? <p className="text-xs text-neutral-400">When a teammate writes @{displayName}, it shows up here.</p> : (
+              <ul className="space-y-2.5">
+                {mentions.map((n) => (
+                  <li key={n.id}>
+                    <Link href={noteLink(n)} className="block text-sm hover:opacity-80">
+                      <span className="font-semibold">{n.author_name}</span> <span className="text-xs text-neutral-400">{timeAgo(n.created_at)} · {teamOf.get(n.team_id)?.name}</span>
+                      <p className="line-clamp-2 text-neutral-600">{n.body}</p>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="rounded-xl bg-neutral-900 p-4 text-sm text-white">
+            <p className="font-semibold">Quick links</p>
+            <ul className="mt-2 space-y-1.5 text-neutral-300">
+              <li><Link href="/demo" className="hover:text-white">▸ Live demo robot</Link></li>
+              <li><Link href="/#how" className="hover:text-white">▸ Setup guide</Link></li>
+              <li><Link href="/help" className="hover:text-white">▸ Help and keyboard shortcuts</Link></li>
+              <li><Link href="/changelog" className="hover:text-white">▸ What&apos;s new</Link></li>
+            </ul>
+          </div>
+        </aside>
+      </div>
     </main>
     </>
+  );
+}
+
+function Avatar({ name }: { name: string }) {
+  return (
+    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-neutral-800 text-[10px] font-bold text-white">
+      {initialsOf(name) || "?"}
+    </span>
   );
 }
 
