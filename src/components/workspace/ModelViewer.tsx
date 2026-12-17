@@ -600,7 +600,7 @@ export default function ModelViewer(props: Props) {
                 setField(on);
                 // Step back so the field is in view; back to the robot when turned off
                 if (model) {
-                  const b = on ? model.box.clone().expandByVector(new Vector3(6, 0, 3)) : null;
+                  const b = on ? model.box.clone().expandByVector(new Vector3(8, 0, 4.5)) : null;
                   setTimeout(() => viewApi.current?.fitBox(b), 30);
                 }
               }}>🏟 Field</button>

@@ -1,6 +1,25 @@
 "use client";
-import { Line } from "@react-three/drei";
-import type { Box3 } from "three";
+import { Line, useGLTF } from "@react-three/drei";
+import { Suspense, useMemo } from "react";
+import type { Box3, Mesh } from "three";
+
+/** Official 2026 field (FIRST's Onshape CAD, simplified and compressed once; Z up, origin at field centre) */
+const FIELD_URL = "/field/rebuilt-2026.glb";
+/** Where the robot is placed on the field, x along the field and z across it (meters, from the centre) */
+const ROBOT_SPOT: [number, number] = [0, 2.6];
+
+function RealField() {
+  const { scene } = useGLTF(FIELD_URL);
+  const field = useMemo(() => {
+    const s = scene.clone(true);
+    s.traverse((o) => {
+      const m = o as Mesh;
+      if (m.isMesh) m.raycast = () => {}; // the field never takes clicks meant for the robot
+    });
+    return s;
+  }, [scene]);
+  return <primitive object={field} rotation-x={-Math.PI / 2} />;
+}
 
 /** Generic FRC-size field (about 16.5 m × 8.1 m) drawn around the robot. Units are meters, Y up. */
 const L = 16.54;
@@ -13,7 +32,27 @@ function Tape({ points }: { points: [number, number, number][] }) {
   return <Line points={points} color={TAPE} lineWidth={2} />;
 }
 
+/** The real field; the simple field shows while it downloads */
 export function FieldScene({ robot }: { robot: Box3 | null }) {
+  if (!robot) return null;
+  const cx = (robot.min.x + robot.max.x) / 2;
+  const cz = (robot.min.z + robot.max.z) / 2;
+  return (
+    <Suspense fallback={<SimpleField robot={robot} />}>
+      {/* The robot stands on open carpet next to the centre, not inside the game pieces */}
+      <group position={[cx - ROBOT_SPOT[0], robot.min.y, cz - ROBOT_SPOT[1]]}>
+        <RealField />
+        {/* Floor around the field */}
+        <mesh rotation-x={-Math.PI / 2} position-y={-0.02}>
+          <planeGeometry args={[40, 30]} />
+          <meshStandardMaterial color="#2e3034" roughness={1} />
+        </mesh>
+      </group>
+    </Suspense>
+  );
+}
+
+function SimpleField({ robot }: { robot: Box3 | null }) {
   if (!robot) return null;
   const cx = (robot.min.x + robot.max.x) / 2;
   const cz = (robot.min.z + robot.max.z) / 2;
