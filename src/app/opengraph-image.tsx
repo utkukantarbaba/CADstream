@@ -9,7 +9,7 @@ export const contentType = "image/png";
 /** Social share card (link previews in chats and social media) */
 export default async function OgImage() {
   const [hero, icon] = await Promise.all([
-    readFile(join(process.cwd(), "public/screens/hero-gearbox-v5.jpg")),
+    readFile(join(process.cwd(), "public/screens/hero-gearbox-v7.jpg")),
     readFile(join(process.cwd(), "src/app/icon.svg")),
   ]);
   const heroSrc = `data:image/jpeg;base64,${hero.toString("base64")}`;
