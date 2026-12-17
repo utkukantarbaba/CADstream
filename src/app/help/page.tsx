@@ -26,7 +26,8 @@ const KEYS: [string, string][] = [
   ["A", "Show all parts again"],
   ["F", "Fit the view (to the selection, if any)"],
   ["M", "Measure the distance between two points"],
-  ["E", "Show part edges"],
+  ["E", "Show or hide part edges"],
+  ["Arrow keys", "Drive the robot on the field (🏟 Field, then ✥ Move robot)"],
   ["Ctrl / ⌘ + Enter", "Post the note"],
   ["@", "Mention a teammate"],
 ];

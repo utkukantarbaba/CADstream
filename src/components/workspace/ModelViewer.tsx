@@ -16,6 +16,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { Box3, type Group, Plane, Vector3 } from "three";
 import { CadModel, partsUnder, type TreeNode } from "@/lib/cad-model";
 import { FieldScene } from "./FieldScene";
+import { type Drive, RobotDrive } from "./RobotDrive";
 import { type CamView, KIND_COLOR, type Note, type Vec3 } from "@/lib/types";
 
 /** ?still in the URL keeps the camera fixed after the first fit (used for screenshots) */
@@ -39,7 +40,7 @@ type Props = {
 };
 
 /** "orbit" = clicks only move the camera, nothing gets selected */
-type Mode = "select" | "measure" | "orbit";
+type Mode = "select" | "measure" | "orbit" | "move";
 type Axis = "x" | "y" | "z";
 type Section = { axis: Axis; t: number; flip: boolean } | null;
 type ViewName = "iso" | "front" | "back" | "left" | "right" | "top" | "bottom";
@@ -290,6 +291,8 @@ export default function ModelViewer(props: Props) {
   const [panel, setPanel] = useState(false);
   // Show the robot on a competition field
   const [field, setField] = useState(false);
+  // Robot position on the field (Move mode)
+  const [drive, setDrive] = useState<Drive>({ x: 0, z: 0, r: 0 });
   const [viewsOpen, setViewsOpen] = useState(false);
 
   // New model: reset everything that refers to its parts
@@ -299,6 +302,7 @@ export default function ModelViewer(props: Props) {
     setHidden(new Set());
     setMeasure([]);
     setEdges(false);
+    setDrive({ x: 0, z: 0, r: 0 });
   }, []);
 
   const worldBox = useMemo(() => {
@@ -306,6 +310,8 @@ export default function ModelViewer(props: Props) {
     return model.box.clone().applyMatrix4(model.root.matrixWorld);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, props.zUp]);
+
+  const driveCenter = useMemo(() => worldBox?.getCenter(new Vector3()) ?? null, [worldBox]);
 
   const planes = useMemo(() => {
     if (!section || !worldBox) return [];
@@ -338,7 +344,7 @@ export default function ModelViewer(props: Props) {
         setMeasure((pts) => (pts.length >= 2 ? [local] : [...pts, local]));
         return;
       }
-      if (mode === "orbit") return;
+      if (mode === "orbit" || mode === "move") return;
       const part = m.partAt(hit.object, hit.face.a)!;
       const multi = e.nativeEvent.shiftKey || e.nativeEvent.metaKey || e.nativeEvent.ctrlKey;
       setSelected((cur) => {
@@ -475,11 +481,16 @@ export default function ModelViewer(props: Props) {
         {props.url && (
           <Suspense fallback={null}>
             <Bounds fit clip observe={!STILL} margin={1.2} key={props.url}>
-              <group ref={groupRef} rotation={props.zUp ? [-Math.PI / 2, 0, 0] : [0, 0, 0]}>
-                <Model url={props.url} onModel={onModel} onClickModel={onClickModel} />
-                <ModelReady model={model} onReady={props.onReady} />
-                <Pins pins={props.pins} selectedNoteId={props.selectedNoteId} onSelectNote={props.onSelectNote} pendingPin={props.pendingPin} />
-                <Measure points={measure} />
+              {/* Outer groups move and turn the robot around its own centre on the field */}
+              <group position={[(driveCenter?.x ?? 0) + drive.x, 0, (driveCenter?.z ?? 0) + drive.z]} rotation-y={drive.r}>
+                <group position={[-(driveCenter?.x ?? 0), 0, -(driveCenter?.z ?? 0)]}>
+                  <group ref={groupRef} rotation={props.zUp ? [-Math.PI / 2, 0, 0] : [0, 0, 0]}>
+                    <Model url={props.url} onModel={onModel} onClickModel={onClickModel} />
+                    <ModelReady model={model} onReady={props.onReady} />
+                    <Pins pins={props.pins} selectedNoteId={props.selectedNoteId} onSelectNote={props.onSelectNote} pendingPin={props.pendingPin} />
+                    <Measure points={measure} />
+                  </group>
+                </group>
               </group>
               <ViewController apiRef={viewApi} model={model} ortho={ortho} setOrtho={setOrtho} />
             </Bounds>
@@ -488,6 +499,7 @@ export default function ModelViewer(props: Props) {
         <SceneSync model={model} hidden={hidden} selected={selected} edges={edges} planes={planes} />
         {!field && <gridHelper args={[10, 50, "#6d7076", "#4a4c51"]} />}
         {field && <FieldScene robot={worldBox} />}
+        <RobotDrive active={field && mode === "move"} box={worldBox} drive={drive} setDrive={setDrive} />
         <OrbitControls makeDefault />
       </Canvas>
 
@@ -598,12 +610,25 @@ export default function ModelViewer(props: Props) {
               onClick={() => {
                 const on = !field;
                 setField(on);
+                if (!on) {
+                  setDrive({ x: 0, z: 0, r: 0 });
+                  if (mode === "move") setMode("select");
+                }
                 // Step back so the field is in view; back to the robot when turned off
                 if (model) {
                   const b = on ? model.box.clone().expandByVector(new Vector3(8, 0, 4.5)) : null;
                   setTimeout(() => viewApi.current?.fitBox(b), 30);
                 }
               }}>🏟 Field</button>
+            {field && (
+              <>
+                <button className={`${btn} ${mode === "move" ? btnOn : ""}`} onClick={() => setMode(mode === "move" ? "select" : "move")}
+                  title="Drag the robot on the field, or drive it with the arrow keys">✥ Move robot</button>
+                {(drive.x !== 0 || drive.z !== 0 || drive.r !== 0) && (
+                  <button className={btn} onClick={() => setDrive({ x: 0, z: 0, r: 0 })} title="Put the robot back at its start spot">↺</button>
+                )}
+              </>
+            )}
             {hidden.size > 0 && (
               <>
                 <span className="mx-0.5 h-5 w-px bg-white/15" />

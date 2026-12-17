@@ -6,7 +6,7 @@ import type { Box3, Mesh } from "three";
 /** Official 2026 field (FIRST's Onshape CAD, simplified and compressed once; Z up, origin at field centre) */
 const FIELD_URL = "/field/rebuilt-2026.glb";
 /** Where the robot is placed on the field, x along the field and z across it (meters, from the centre) */
-const ROBOT_SPOT: [number, number] = [0, 2.6];
+export const ROBOT_SPOT: [number, number] = [0, 2.6];
 
 function RealField() {
   const { scene } = useGLTF(FIELD_URL);
@@ -22,8 +22,10 @@ function RealField() {
 }
 
 /** Generic FRC-size field (about 16.5 m × 8.1 m) drawn around the robot. Units are meters, Y up. */
-const L = 16.54;
-const W = 8.07;
+export const FIELD_L = 16.54;
+const L = FIELD_L;
+export const FIELD_W = 8.07;
+const W = FIELD_W;
 const WALL = 0.5;
 const STATION_H = 1.98;
 const TAPE = "#e9e9e9";
