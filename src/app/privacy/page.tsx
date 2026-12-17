@@ -37,7 +37,7 @@ export default function PrivacyPage() {
         <p>
           Older 3D snapshots are deleted automatically; each assembly keeps only its latest few. A project owner can
           disconnect Onshape at any time, which removes the stored keys. To delete your account and the data tied to
-          it, <Link href="/contact" className="font-medium text-[var(--accent-ink)] underline">contact us</Link>.
+          it, email <a href="mailto:utkukantar7474@gmail.com" className="font-medium text-[var(--accent-ink)] underline">utkukantar7474@gmail.com</a> or <Link href="/contact" className="font-medium text-[var(--accent-ink)] underline">contact us</Link>.
         </p>
       </Section>
       <Section title="Children and students">

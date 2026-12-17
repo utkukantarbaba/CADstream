@@ -5,6 +5,7 @@ import { InfoPage } from "@/components/InfoPage";
 export const metadata: Metadata = { title: "Contact", description: "Report a bug, ask a question or suggest a feature." };
 
 const REPO = "https://github.com/utkukantarbaba/CADstream";
+const EMAIL = "utkukantar7474@gmail.com";
 
 const CARDS = [
   { title: "Report a bug", body: "Something broken or confusing? Tell us what you did and what you expected.", href: `${REPO}/issues/new?labels=bug`, cta: "Open a bug report" },
@@ -15,7 +16,17 @@ const CARDS = [
 export default function ContactPage() {
   return (
     <InfoPage eyebrow="Contact" title="Get in touch"
-      intro="CADstream is developed in the open. The fastest way to reach us is through GitHub issues.">
+      intro="Questions, feedback or help with setup? Email us, or use GitHub to report a bug.">
+      <a href={`mailto:${EMAIL}?subject=CADstream`}
+        className="group flex flex-col gap-4 rounded-2xl border-2 border-[var(--accent)] bg-neutral-50 p-6 transition hover:shadow-lg sm:flex-row sm:items-center">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-neutral-900 text-xl text-[var(--accent)]">✉</span>
+        <span className="flex-1">
+          <span className="block text-sm font-semibold uppercase tracking-wide text-neutral-500">Email</span>
+          <span className="block text-lg font-semibold text-neutral-900 break-all">{EMAIL}</span>
+          <span className="block text-sm text-neutral-600">For questions, partnerships, account or data requests. We usually reply within a few days.</span>
+        </span>
+        <span className="btn-primary self-start sm:self-center">Send an email</span>
+      </a>
       <div className="grid gap-4 sm:grid-cols-3">
         {CARDS.map((c) => (
           <a key={c.title} href={c.href} target="_blank" rel="noreferrer"
