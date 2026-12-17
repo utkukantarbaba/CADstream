@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, supabase } from "@/lib/supabase/browser";
 import { timeAgo, type Assembly, type Note, type OnshapeLink, type Snapshot, type Team, type Vec3 } from "@/lib/types";
 import { initialsOf } from "@/components/ProfileMenu";
-import { TopBar } from "@/components/TopBar";
+import { ProjectSwitcher, TopBar } from "@/components/TopBar";
 import { displayNameOf, useSession } from "@/lib/useSession";
 import { NotesPanel } from "./NotesPanel";
 import { OnshapeSettings } from "./OnshapeSettings";
@@ -319,8 +319,7 @@ export function Workspace() {
   return (
     <div className="flex h-screen flex-col">
       <TopBar>
-        <span className="hidden text-neutral-300 sm:inline">/</span>
-        <span className="mr-2 hidden max-w-48 truncate text-sm font-semibold text-neutral-800 sm:inline">{team.name}</span>
+        <ProjectSwitcher current={{ name: team.name, slug: team.slug }} />
       </TopBar>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 xl:flex-row">

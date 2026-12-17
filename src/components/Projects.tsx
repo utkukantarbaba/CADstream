@@ -54,6 +54,14 @@ function ProjectList({ displayName }: { displayName: string }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
+  // "+ New project" in the top bar links here with ?new=1
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("new")) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setShowNew(true);
+      window.history.replaceState(null, "", "/projects");
+    }
+  }, []);
 
   return (
     <>

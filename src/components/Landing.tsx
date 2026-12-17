@@ -73,7 +73,7 @@ export function Landing() {
         </HeroTabs>
 
         {/* White split section */}
-        <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-20 lg:grid-cols-2">
+        <section id="features" className="mx-auto grid max-w-6xl scroll-mt-16 items-center gap-12 px-6 py-20 lg:grid-cols-2">
           <div>
             <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Your whole team, on the same design</h2>
             <p className="mt-4 text-neutral-600">
@@ -97,7 +97,7 @@ export function Landing() {
 
 
         {/* Gallery: any assembly, not only robots */}
-        <section className="mx-auto max-w-6xl px-6 py-20">
+        <section id="gallery" className="mx-auto max-w-6xl scroll-mt-16 px-6 py-20">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">From full robots to a single bracket</h2>
@@ -130,7 +130,7 @@ export function Landing() {
         </section>
 
         {/* Dark charcoal section with the product */}
-        <section className="bg-gradient-to-b from-neutral-800 to-neutral-900 text-white">
+        <section id="viewer" className="scroll-mt-14 bg-gradient-to-b from-neutral-800 to-neutral-900 text-white">
           <div className="mx-auto max-w-6xl px-6 py-20 text-center">
             <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">See every part, right where it sits</h2>
             <p className="mx-auto mt-3 max-w-2xl text-neutral-400">
