@@ -111,8 +111,8 @@ export function Landing() {
               The live 3D view of your team&apos;s CAD
             </h1>
             <p className="mt-5 max-w-xl text-base text-neutral-300 sm:text-lg">
-              CADstream turns any Onshape assembly, from a competition robot to a single gearbox, into a live 3D view
-              for the whole team. Explore it without opening Onshape and leave notes right on the parts.
+              Follow your team&apos;s design as it changes and give feedback in the same place. No more opening Onshape,
+              hunting for a problem and describing it in a group chat.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <LandingCta dark />
@@ -127,6 +127,55 @@ export function Landing() {
               ))}
             </dl>
         </HeroTabs>
+
+        {/* Why: before / after */}
+        <section id="why" className="border-b border-neutral-200 bg-neutral-50">
+          <div className="mx-auto max-w-6xl px-6 py-20">
+            <p className="text-sm font-semibold uppercase tracking-wide text-[var(--accent-ink)]">Why CADstream</p>
+            <h2 className="mt-2 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl">
+              One shared place to follow the design and talk about it
+            </h2>
+            <p className="mt-4 max-w-2xl text-neutral-600">
+              In a team, a few people design and everyone else wants to see the progress and help. CADstream shows the
+              latest version of your Onshape model to the whole team, live, and lets anyone leave a note right on the
+              part they mean.
+            </p>
+            <div className="mt-10 grid gap-5 md:grid-cols-2">
+              <div className="rounded-2xl border border-neutral-200 bg-white p-6">
+                <h3 className="flex items-center gap-2 font-semibold text-neutral-500">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-neutral-200 text-xs text-neutral-500">✕</span>
+                  The usual way
+                </h3>
+                <ol className="mt-4 space-y-3 text-sm text-neutral-600">
+                  {[
+                    "Someone opens Onshape and digs through the assembly.",
+                    "They spot a problem, take a screenshot and post it in the group chat.",
+                    "Others try to guess which part it is and reply in a long thread.",
+                    "The message gets buried, and nobody knows if it was fixed.",
+                  ].map((t, i) => (
+                    <li key={t} className="flex gap-3"><span className="font-mono text-xs text-neutral-400">{i + 1}</span>{t}</li>
+                  ))}
+                </ol>
+              </div>
+              <div className="rounded-2xl border-2 border-[var(--accent)] bg-white p-6 shadow-sm">
+                <h3 className="flex items-center gap-2 font-semibold text-neutral-900">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-xs text-neutral-950">✓</span>
+                  With CADstream
+                </h3>
+                <ol className="mt-4 space-y-3 text-sm text-neutral-700">
+                  {[
+                    "Everyone opens one link and sees the latest robot in 3D, no Onshape needed.",
+                    "Spot a problem? Pin a note, question or suggestion right on the part.",
+                    "The whole team sees it at once, replies under it and @mentions who should fix it.",
+                    "When it is done, mark it resolved. The model updates itself as the design changes.",
+                  ].map((t, i) => (
+                    <li key={t} className="flex gap-3"><span className="font-mono text-xs font-semibold text-[var(--accent-ink)]">{i + 1}</span>{t}</li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+          </div>
+        </section>
 
         {/* White split section */}
         <section id="features" className="mx-auto grid max-w-6xl scroll-mt-16 items-center gap-12 px-6 py-20 lg:grid-cols-2">

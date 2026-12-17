@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase/browser";
 import { useSession } from "@/lib/useSession";
 
 const NAV = [
+  { href: "/#why", label: "Why CADstream" },
   { href: "/#features", label: "Features" },
   { href: "/#gallery", label: "Gallery" },
   { href: "/#viewer", label: "3D viewer" },
