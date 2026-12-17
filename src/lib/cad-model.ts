@@ -83,7 +83,7 @@ export class CadModel {
       if (part === undefined) {
         part = this.parts.length;
         partOf.set(partObj, part);
-        this.parts.push({ id: part, name: cleanName(partObj.name || mesh.name) || `Part ${part + 1}`, path: pathOf(partObj, scene), segs: [], box: new Box3(), tris: 0 });
+        this.parts.push({ id: part, name: cleanName(rawName(partObj) || rawName(mesh)) || `Part ${part + 1}`, path: pathOf(partObj, scene), segs: [], box: new Box3(), tris: 0 });
       }
       const g = mesh.geometry.clone();
       g.applyMatrix4(new Matrix4().multiplyMatrices(rootInv, mesh.matrixWorld));
@@ -425,6 +425,18 @@ function partObjectOf(mesh: Mesh): Object3D {
   return mesh;
 }
 
+/** The node name as written in the file. three.js strips "." ":" "/" "[" "]" from Object3D.name (0.375" became 0375"). */
+function rawName(o: Object3D): string {
+  const n = o.userData?.name;
+  return typeof n === "string" && n ? n : o.name;
+}
+
+/** Compares part names loosely, so notes saved with the older stripped names still find their part */
+export function samePartName(a: string, b: string) {
+  const k = (s: string) => s.replace(/[[\].:/]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  return a === b || k(a) === k(b);
+}
+
 function cleanName(n: string) {
   return fixUtf8(n).replace(/_/g, " ").replace(/^occurrence of /i, "").replace(/\s+/g, " ").trim();
 }
@@ -443,7 +455,7 @@ function pathOf(obj: Object3D, scene: Object3D): string[] {
   const out: string[] = [];
   let o = obj.parent;
   while (o && o !== scene) {
-    const n = cleanName(o.name);
+    const n = cleanName(rawName(o));
     if (n) out.unshift(n);
     o = o.parent;
   }

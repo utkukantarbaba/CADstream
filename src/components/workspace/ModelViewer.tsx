@@ -16,7 +16,7 @@ import {
 import { Canvas, type ThreeEvent, useThree } from "@react-three/fiber";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box3, type Group, type PerspectiveCamera as PerspectiveCameraT, Plane, Vector3 } from "three";
-import { CadModel, type PartMeasure, partsUnder, type TreeNode } from "@/lib/cad-model";
+import { CadModel, type PartMeasure, partsUnder, samePartName, type TreeNode } from "@/lib/cad-model";
 import { FieldScene } from "./FieldScene";
 import { PartPreview } from "./PartPreview";
 import { type Drive, RobotDrive } from "./RobotDrive";
@@ -553,7 +553,7 @@ export default function ModelViewer(props: Props) {
       capture: () => (model ? viewApi.current?.capture() ?? null : null),
       focusPart: (name) => {
         if (!model) return 0;
-        const ids = model.parts.filter((p) => p.name === name).map((p) => p.id);
+        const ids = model.parts.filter((p) => samePartName(p.name, name)).map((p) => p.id);
         if (ids.length) setSelected(new Set(ids));
         return ids.length;
       },

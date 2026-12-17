@@ -34,11 +34,11 @@ const EDITS = [
 
 const START: DemoNote[] = [
   { id: 1, kind: "question", author: "Ayşe", text: "Is there room for the battery behind the intake?", ago: "25 min", part: "Intake plate", high: true, forYou: true,
-    pin: { x: 27, y: 62 }, replies: [{ author: "Deniz", text: "About 40 mm if we move the PDH up. I'll check bumper clearance.", ago: "18 min" }, { author: "Ayşe", text: "Perfect, ping me when the sketch is updated.", ago: "5 min" }] },
+    pin: { x: 31, y: 58 }, replies: [{ author: "Deniz", text: "About 40 mm if we move the PDH up. I'll check bumper clearance.", ago: "18 min" }, { author: "Ayşe", text: "Perfect, ping me when the sketch is updated.", ago: "5 min" }] },
   { id: 2, kind: "suggestion", author: "Coach Lee", text: "Use 1/8\" gussets on the arm pivot, the thin ones bent last season.", ago: "2 h", part: "Gusset 3",
-    pin: { x: 47, y: 37 }, replies: [] },
+    pin: { x: 65, y: 42 }, replies: [] },
   { id: 3, kind: "note", author: "Mert", text: "Roller spacing updated to fit the new game piece.", ago: "3 h", part: "Intake roller",
-    pin: { x: 62, y: 48 }, replies: [{ author: "Deniz", text: "Looks good.", ago: "2 h" }] },
+    pin: { x: 44, y: 69 }, replies: [{ author: "Deniz", text: "Looks good.", ago: "2 h" }] },
 ];
 
 const initials = (n: string) => n.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
@@ -130,7 +130,7 @@ export default function TeamDemo() {
               setTimeout(() => box.current?.focus(), 30);
             }}>
             <Image src={SCREENS.demoRobot.src} width={SCREENS.demoRobot.w} height={SCREENS.demoRobot.h} alt="A competition robot in the CADstream viewer"
-              sizes="(min-width: 1024px) 800px, 100vw" className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover" draggable={false} />
+              sizes="(min-width: 1200px) 800px, (min-width: 1024px) 68vw, 100vw" quality={90} className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover" draggable={false} />
             {showPins && notes.filter((n) => n.pin).map((n) => {
               const no = notes.filter((x) => x.pin).indexOf(n) + 1;
               const on = n.id === sel;

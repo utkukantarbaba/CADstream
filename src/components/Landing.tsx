@@ -265,8 +265,9 @@ export function Landing() {
               preview it, hide or isolate it, cut a section or measure between parts.
             </p>
             <Frame dark className="mt-12" reveal>
-              <Image src={SCREENS.tools.src} width={SCREENS.tools.w} height={SCREENS.tools.h}
-                alt="The CADstream viewer with the parts tree and a selected gear shown in 3D" className="h-auto w-full" />
+              <Image src={SCREENS.tools.src} width={SCREENS.tools.w} height={SCREENS.tools.h} quality={90}
+                sizes="(min-width: 1200px) 1100px, 100vw"
+                alt="The CADstream viewer with the parts tree open and a selected pulley shown on its own in 3D" className="h-auto w-full" />
             </Frame>
           </div>
         </section>

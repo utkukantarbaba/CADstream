@@ -1,9 +1,9 @@
 /** Landing page screenshots (public/screens) and their pixel sizes */
 export const SCREENS = {
   workspace: { src: "/screens/workspace-v3.jpg", w: 1600, h: 1000 },
-  tools: { src: "/screens/tools-v6.jpg", w: 1244, h: 878 },
-  model: { src: "/screens/robot-v6.jpg", w: 1244, h: 878 },
-  demoRobot: { src: "/screens/demo-robot-v8.jpg", w: 1232, h: 688 },
+  tools: { src: "/screens/tools-v9.jpg", w: 2880, h: 1800 },
+  model: { src: "/screens/robot-v9.jpg", w: 2187, h: 1640 },
+  demoRobot: { src: "/screens/demo-robot-v9.jpg", w: 2600, h: 1640 },
   fieldPoster: { src: "/screens/field-drive-poster.jpg", w: 1200, h: 846 },
   panels: { src: "/screens/panels-v3.jpg", w: 650, h: 504 },
   gearbox: { src: "/screens/gearbox-v7.jpg", w: 1600, h: 1200 },
