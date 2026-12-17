@@ -51,6 +51,8 @@ const STEPS: string[][] = [
     "alter table public.page_views enable row level security",
     "grant all on public.page_views to service_role",
   ],
+  // 4: project start date the owner can set (defaults to the creation date)
+  ["alter table public.teams add column if not exists started_on date"],
 ];
 
 export const SCHEMA_VERSION = STEPS.length;

@@ -9,7 +9,22 @@ export type Team = {
   logo_url?: string | null;
   /** Secret for the public read-only link; null when sharing is off */
   share_token?: string | null;
+  created_at?: string;
+  /** When the project started (yyyy-mm-dd); falls back to created_at */
+  started_on?: string | null;
 };
+
+/** "Started Dec 1, 2026 · 16 days ago" */
+export function startedText(t: Pick<Team, "started_on" | "created_at">) {
+  const day = t.started_on ?? t.created_at?.slice(0, 10);
+  if (!day) return null;
+  const d = new Date(`${day}T12:00:00`);
+  const date = d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  const days = Math.floor((Date.now() - d.getTime()) / 86_400_000);
+  const ago = days < 1 ? "today" : days < 60 ? `${days} ${days === 1 ? "day" : "days"} ago`
+    : days < 730 ? `${Math.round(days / 30.4)} months ago` : `${Math.floor(days / 365)} years ago`;
+  return { date, ago, day };
+}
 
 export type Role = "owner" | "member" | "viewer";
 

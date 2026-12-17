@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { TeamLogo } from "@/components/TeamLogo";
 import { TopBar } from "@/components/TopBar";
 import { supabase } from "@/lib/supabase/browser";
-import { timeAgo, type Team } from "@/lib/types";
+import { startedText, timeAgo, type Team } from "@/lib/types";
 import { displayNameOf, useSession } from "@/lib/useSession";
 
 export function Projects() {
@@ -116,6 +116,7 @@ function ProjectList({ displayName }: { displayName: string }) {
                   </div>
                   <div className="flex gap-3 pt-1 text-xs text-neutral-400">
                     <span>{p.members} {p.members === 1 ? "member" : "members"}</span>
+                    {startedText(p) && <span title={`Started ${startedText(p)!.date}`}>Started {startedText(p)!.ago}</span>}
                     {p.link?.last_export_at && <span>Updated {timeAgo(p.link.last_export_at)}</span>}
                   </div>
                 </div>

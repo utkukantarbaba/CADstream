@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, supabase } from "@/lib/supabase/browser";
-import { timeAgo, type Assembly, type Note, type OnshapeLink, type Role, type Snapshot, type Team, type Vec3 } from "@/lib/types";
+import { startedText, timeAgo, type Assembly, type Note, type OnshapeLink, type Role, type Snapshot, type Team, type Vec3 } from "@/lib/types";
 import type { ViewerHandle } from "./ModelViewer";
 import { ShareDialog } from "./ShareDialog";
 import { initialsOf } from "@/components/ProfileMenu";
@@ -63,6 +63,7 @@ export function Workspace() {
   const [showShare, setShowShare] = useState(false);
   const [memberMenu, setMemberMenu] = useState<string | null>(null);
   const [memberErr, setMemberErr] = useState<string | null>(null);
+  const [editStart, setEditStart] = useState(false);
   const [zUp, setZUp] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
@@ -91,8 +92,8 @@ export function Workspace() {
 
   // Apply pending database updates (idempotent, once per browser session)
   useEffect(() => {
-    if (sessionStorage.getItem("cadstream-setup-v2")) return;
-    fetch("/api/setup").then((r) => r.json()).then((r) => { if (r.ok) sessionStorage.setItem("cadstream-setup-v2", "1"); }).catch(() => {});
+    if (sessionStorage.getItem("cadstream-setup-v4")) return;
+    fetch("/api/setup").then((r) => r.json()).then((r) => { if (r.ok) sessionStorage.setItem("cadstream-setup-v4", "1"); }).catch(() => {});
   }, []);
 
   // Browser tab shows the project name
@@ -395,6 +396,33 @@ export function Workspace() {
               <div className="min-w-0">
                 <h1 className="text-xl font-semibold leading-tight tracking-tight">{team.name}</h1>
                 {team.team_number && <div className="text-sm text-neutral-400">FRC Team #{team.team_number}</div>}
+                {(() => {
+                  const st = startedText(team);
+                  if (!st) return null;
+                  if (editStart && isOwner) {
+                    return (
+                      <input type="date" autoFocus defaultValue={st.day} max={new Date().toISOString().slice(0, 10)}
+                        className="mt-1 rounded bg-white/10 px-1.5 py-0.5 text-xs text-white [color-scheme:dark]"
+                        onBlur={() => setEditStart(false)}
+                        onKeyDown={(e) => e.key === "Escape" && setEditStart(false)}
+                        onChange={async (e) => {
+                          const v = e.target.value;
+                          if (!v) return;
+                          const { error } = await supabase().from("teams").update({ started_on: v }).eq("id", team.id);
+                          if (!error) setTeam((t) => (t ? { ...t, started_on: v } : t));
+                          setEditStart(false);
+                        }} />
+                    );
+                  }
+                  return (
+                    <div className="mt-0.5 flex items-center gap-1 text-xs text-neutral-400" title={`Started ${st.date}`}>
+                      Started {st.date} · {st.ago}
+                      {isOwner && (
+                        <button className="rounded px-1 text-neutral-500 hover:bg-white/10 hover:text-white" onClick={() => setEditStart(true)} aria-label="Change start date">✎</button>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
             {link?.document_name && (
