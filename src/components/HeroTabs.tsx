@@ -85,6 +85,8 @@ function HeroImage({ active }: { active: number }) {
         <Image key={t.title} src={t.img.src} width={t.img.w} height={t.img.h} priority={i === 0} sizes="100vw" alt=""
           className={`absolute right-0 top-0 h-full w-auto max-w-none translate-x-[14%] transition-opacity duration-700 2xl:translate-x-0 ${i === active ? "opacity-100" : "opacity-0"}`} />
       ))}
+      {/* On narrow screens the text sits over the model: darken it so the copy stays readable */}
+      <div className="absolute inset-0 bg-gradient-to-b from-neutral-900/85 via-neutral-900/75 to-neutral-900/90 lg:hidden" />
     </>
   );
 }

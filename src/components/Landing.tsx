@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { HeroTabs } from "@/components/HeroTabs";
 import { LandingCta } from "@/components/LandingCta";
+import { SiteFooter } from "@/components/SiteFooter";
 import { TopBar } from "@/components/TopBar";
 import { SCREENS } from "@/components/screens";
 
@@ -304,9 +305,7 @@ export function Landing() {
           </div>
         </section>
       </main>
-      <footer className="bg-neutral-950 py-8 text-center text-xs text-neutral-500">
-        CADstream · Built for robotics and engineering teams. Onshape is a trademark of PTC Inc.; CADstream is an independent project.
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

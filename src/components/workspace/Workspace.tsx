@@ -64,6 +64,10 @@ export function Workspace() {
   const [refreshingList, setRefreshingList] = useState(false);
   // Durum metnindeki "x dk" sayaçları için yarım dakikada bir yenilenen saat
   const [now, setNow] = useState(() => Date.now());
+  // Browser tab shows the project name
+  useEffect(() => {
+    if (team) document.title = `${team.name} · CADstream`;
+  }, [team]);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(id);
@@ -283,21 +287,16 @@ export function Workspace() {
     return (
       <div className="min-h-full">
         <TopBar />
-        <div className="mx-auto max-w-xl p-8">
-          <p className="text-red-600">{error}</p>
-          <Link href="/projects" className="mt-2 inline-block underline">Back to projects</Link>
+        <div className="mx-auto max-w-md px-6 py-20 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-xl text-red-600">!</div>
+          <h1 className="mt-4 text-2xl font-semibold tracking-tight">Can&apos;t open this project</h1>
+          <p className="mt-2 text-neutral-600">{error}</p>
+          <Link href="/projects" className="btn-primary mt-6 inline-flex">Back to my projects</Link>
         </div>
       </div>
     );
   }
-  if (!session || !team) {
-    return (
-      <div className="min-h-full">
-        <TopBar />
-        <p className="p-6 text-neutral-500">Loading…</p>
-      </div>
-    );
-  }
+  if (!session || !team) return <WorkspaceSkeleton />;
 
   const isOwner = role === "owner";
   const onlineMembers = members.filter((m) => online.has(m.user_id));
@@ -515,6 +514,43 @@ export function Workspace() {
       </div>
 
       {showSettings && <OnshapeSettings team={team} link={link} onClose={() => setShowSettings(false)} />}
+    </div>
+  );
+}
+
+/** Placeholder with the real layout while the project loads */
+export function WorkspaceSkeleton({ staticBar = false }: { staticBar?: boolean }) {
+  const bar = "animate-pulse rounded bg-neutral-200";
+  return (
+    <div className="flex h-screen flex-col">
+      {staticBar ? <div className="h-14 border-b border-neutral-200 bg-white" /> : <TopBar />}
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 xl:flex-row">
+        <aside className="card hidden w-72 shrink-0 flex-col overflow-hidden xl:flex">
+          <div className="space-y-3 border-b-2 border-[var(--accent)] bg-neutral-900 p-4">
+            <div className="flex gap-3">
+              <div className="h-12 w-12 animate-pulse rounded-lg bg-white/10" />
+              <div className="flex-1 space-y-2 pt-1"><div className="h-4 w-3/4 animate-pulse rounded bg-white/15" /><div className="h-3 w-1/2 animate-pulse rounded bg-white/10" /></div>
+            </div>
+            <div className="h-9 animate-pulse rounded-lg bg-white/10" />
+          </div>
+          <div className="space-y-4 p-4">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex items-center gap-3"><div className="h-8 w-8 animate-pulse rounded-full bg-neutral-200" /><div className="flex-1 space-y-1.5"><div className={`h-3 w-2/3 ${bar}`} /><div className={`h-2.5 w-1/3 ${bar}`} /></div></div>
+            ))}
+          </div>
+        </aside>
+        <section className="card relative flex min-h-[50vh] flex-1 items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_top,#62656b_0%,#3a3c41_50%,#1c1d20_100%)]">
+          <div className="flex items-center gap-2 rounded-full bg-white/95 px-4 py-1.5 text-sm font-medium text-neutral-700 shadow-lg">
+            <span className="h-3 w-3 animate-spin rounded-full border-2 border-neutral-800 border-t-transparent" />
+            Opening project…
+          </div>
+        </section>
+        <aside className="card hidden w-80 shrink-0 flex-col gap-3 p-3 xl:flex">
+          <div className={`h-4 w-1/3 ${bar}`} />
+          <div className="h-20 animate-pulse rounded-lg bg-neutral-100" />
+          {[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-lg bg-neutral-100" />)}
+        </aside>
+      </div>
     </div>
   );
 }

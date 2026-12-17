@@ -1,0 +1,54 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { InfoPage, Section } from "@/components/InfoPage";
+
+export const metadata: Metadata = { title: "Privacy policy", description: "What data CADstream stores and why." };
+
+export default function PrivacyPage() {
+  return (
+    <InfoPage eyebrow="Legal" title="Privacy policy" updated="December 17, 2026"
+      intro="CADstream stores only what it needs to show your team's model and notes. No ads, no tracking, no selling of data.">
+      <Section title="What we store">
+        <ul className="list-disc space-y-2 pl-5">
+          <li><b>Account:</b> your email address, your display name and a securely hashed password.</li>
+          <li><b>Projects:</b> project names, logos, invite codes, members and their roles, and when members last viewed a project.</li>
+          <li><b>Notes:</b> the notes, questions, suggestions and replies you write, and where they are pinned on the model.</li>
+          <li><b>Onshape connection:</b> the document link, the project owner&apos;s Onshape API keys (encrypted), recent Onshape edit history and a few recent 3D snapshots of the assembly.</li>
+        </ul>
+      </Section>
+      <Section title="How we use it">
+        <p>
+          Only to run CADstream: to sign you in, show your team&apos;s model and notes to project members, and fetch
+          updates from Onshape. Project content is visible only to members of that project. API keys are encrypted
+          on the server and never shown to anyone, including project members.
+        </p>
+      </Section>
+      <Section title="Service providers">
+        <p>
+          CADstream runs on <b>Vercel</b> (hosting) and <b>Supabase</b> (database, sign-in and file storage). 3D models
+          are fetched from <b>Onshape</b> using the keys the project owner provides. These providers process data on
+          our behalf only to run the service.
+        </p>
+      </Section>
+      <Section title="Cookies">
+        <p>CADstream uses only what is needed to keep you signed in. There are no advertising or analytics cookies.</p>
+      </Section>
+      <Section title="Retention and deletion">
+        <p>
+          Older 3D snapshots are deleted automatically; each assembly keeps only its latest few. A project owner can
+          disconnect Onshape at any time, which removes the stored keys. To delete your account and the data tied to
+          it, <Link href="/contact" className="font-medium text-[var(--accent-ink)] underline">contact us</Link>.
+        </p>
+      </Section>
+      <Section title="Children and students">
+        <p>
+          Many users are students. We ask only for a name and email, and we never show your email to other users.
+          Teams should follow their school&apos;s or organization&apos;s rules for online tools.
+        </p>
+      </Section>
+      <Section title="Changes">
+        <p>If this policy changes, we will update this page and the date above.</p>
+      </Section>
+    </InfoPage>
+  );
+}
