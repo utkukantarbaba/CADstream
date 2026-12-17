@@ -15,6 +15,7 @@ import { Canvas, type ThreeEvent, useThree } from "@react-three/fiber";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box3, type Group, Plane, Vector3 } from "three";
 import { CadModel, partsUnder, type TreeNode } from "@/lib/cad-model";
+import { FieldScene } from "./FieldScene";
 import { type CamView, KIND_COLOR, type Note, type Vec3 } from "@/lib/types";
 
 /** ?still in the URL keeps the camera fixed after the first fit (used for screenshots) */
@@ -287,6 +288,8 @@ export default function ModelViewer(props: Props) {
   const [measure, setMeasure] = useState<Vector3[]>([]);
   const [ortho, setOrtho] = useState(false);
   const [panel, setPanel] = useState(false);
+  // Show the robot on a competition field
+  const [field, setField] = useState(false);
   const [viewsOpen, setViewsOpen] = useState(false);
 
   // New model: reset everything that refers to its parts
@@ -483,7 +486,8 @@ export default function ModelViewer(props: Props) {
           </Suspense>
         )}
         <SceneSync model={model} hidden={hidden} selected={selected} edges={edges} planes={planes} />
-        <gridHelper args={[10, 50, "#6d7076", "#4a4c51"]} />
+        {!field && <gridHelper args={[10, 50, "#6d7076", "#4a4c51"]} />}
+        {field && <FieldScene robot={worldBox} />}
         <OrbitControls makeDefault />
       </Canvas>
 
@@ -590,6 +594,16 @@ export default function ModelViewer(props: Props) {
             <button className={btn} onClick={fit} title="Fit to view (F)">⤢ Fit</button>
             <button className={`${btn} ${ortho ? btnOn : ""}`} onClick={() => setOrtho(!ortho)} title="Orthographic camera">Ortho</button>
             <button className={`${btn} ${edges ? btnOn : ""}`} onClick={() => void toggleEdges()} disabled={edgeProgress !== null} title="Show part edges (E)">Edges</button>
+            <button className={`${btn} ${field ? btnOn : ""}`} title="Show the robot on a competition field"
+              onClick={() => {
+                const on = !field;
+                setField(on);
+                // Step back so the field is in view; back to the robot when turned off
+                if (model) {
+                  const b = on ? model.box.clone().expandByVector(new Vector3(6, 0, 3)) : null;
+                  setTimeout(() => viewApi.current?.fitBox(b), 30);
+                }
+              }}>🏟 Field</button>
             {hidden.size > 0 && (
               <>
                 <span className="mx-0.5 h-5 w-px bg-white/15" />
