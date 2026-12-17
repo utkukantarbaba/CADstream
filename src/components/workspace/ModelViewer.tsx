@@ -15,6 +15,7 @@ import {
   type Side,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { acceleratedRaycast, computeBoundsTree, type MeshBVH } from "three-mesh-bvh";
 import { KIND_COLOR, type Note, type Vec3 } from "@/lib/types";
 
 /** ?still in the URL keeps the camera fixed after the first fit (used for screenshots) */
@@ -27,6 +28,8 @@ type Props = {
   onSelectNote: (id: string) => void;
   pinMode: boolean;
   onPlacePin: (p: Vec3) => void;
+  /** Placed but not yet posted pin, shown on the model right away */
+  pendingPin?: Vec3 | null;
   zUp: boolean;
   onReady?: () => void;
 };
@@ -91,6 +94,18 @@ function Model({
   useEffect(() => {
     onReady?.();
   }, [cloned, onReady]);
+  // Large assemblies have millions of triangles; a plain raycast freezes the page for
+  // seconds on every click. Build a BVH once, the first time pin mode is turned on.
+  useEffect(() => {
+    if (!pinMode) return;
+    cloned.traverse((o) => {
+      const m = o as Mesh;
+      const g = m.geometry as BufferGeometry & { boundsTree?: MeshBVH };
+      if (!m.isMesh || g.boundsTree) return;
+      g.boundsTree = computeBoundsTree.call(g) as MeshBVH;
+      m.raycast = acceleratedRaycast;
+    });
+  }, [pinMode, cloned]);
   return (
     <primitive
       object={cloned}
@@ -106,9 +121,17 @@ function Model({
   );
 }
 
-function Pins({ pins, selectedNoteId, onSelectNote }: Pick<Props, "pins" | "selectedNoteId" | "onSelectNote">) {
+function Pins({ pins, selectedNoteId, onSelectNote, pendingPin }: Pick<Props, "pins" | "selectedNoteId" | "onSelectNote" | "pendingPin">) {
   return (
     <>
+      {pendingPin && (
+        <Html position={[pendingPin.x, pendingPin.y, pendingPin.z]} center zIndexRange={[25, 0]}>
+          <div className="pointer-events-none relative flex h-7 w-7 items-center justify-center">
+            <span className="absolute inset-0 animate-ping rounded-full bg-[var(--accent)] opacity-60" />
+            <span className="relative flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[var(--accent)] text-xs font-bold text-neutral-950 shadow">+</span>
+          </div>
+        </Html>
+      )}
       {pins.map((n, i) =>
         n.position ? (
           <Html key={n.id} position={[n.position.x, n.position.y, n.position.z]} center zIndexRange={[20, 0]}>
@@ -164,7 +187,7 @@ export default function ModelViewer(props: Props) {
             <Bounds fit clip observe={!STILL} margin={1.2} key={props.url}>
               <group ref={groupRef} rotation={props.zUp ? [-Math.PI / 2, 0, 0] : [0, 0, 0]}>
                 <Model url={props.url} pinMode={props.pinMode} onPlacePin={props.onPlacePin} onReady={props.onReady} />
-                <Pins pins={props.pins} selectedNoteId={props.selectedNoteId} onSelectNote={props.onSelectNote} />
+                <Pins pins={props.pins} selectedNoteId={props.selectedNoteId} onSelectNote={props.onSelectNote} pendingPin={props.pendingPin} />
               </group>
             </Bounds>
           </Suspense>
@@ -175,6 +198,11 @@ export default function ModelViewer(props: Props) {
       {props.pinMode && (
         <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--accent-fg)] shadow-lg">
           Click a point on the model to pin your note
+        </div>
+      )}
+      {!props.pinMode && props.pendingPin && (
+        <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-white/95 px-4 py-1.5 text-sm font-medium text-neutral-800 shadow-lg">
+          📍 Pin placed. Write your note on the right and press Post.
         </div>
       )}
     </div>

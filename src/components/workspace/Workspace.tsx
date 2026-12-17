@@ -460,6 +460,7 @@ export function Workspace() {
               selectedNoteId={selectedNoteId}
               onSelectNote={setSelectedNoteId}
               pinMode={pinMode}
+              pendingPin={pendingPin}
               onPlacePin={(p) => {
                 setPendingPin(p);
                 setPinMode(false);
