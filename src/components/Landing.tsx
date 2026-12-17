@@ -123,7 +123,7 @@ export function Landing() {
               Team feedback on live CAD · Built for robotics teams
             </div>
             <h1 className="max-w-2xl text-4xl font-semibold leading-[1.1] tracking-tight sm:text-6xl">
-              Fix your robot together, not in the group chat
+              No more CAD screenshots in the group chat
             </h1>
             <p className="mt-5 max-w-xl text-base text-neutral-300 sm:text-lg">
               Pin notes, questions and to-dos right on the part in your live Onshape model. Everyone sees what needs
@@ -161,7 +161,7 @@ export function Landing() {
           <div className="mx-auto max-w-6xl px-6 py-20">
             <p className="text-sm font-semibold uppercase tracking-wide text-[var(--accent-ink)]">Why CADstream</p>
             <h2 data-reveal className="mt-2 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl">
-              No more CAD screenshots in the group chat
+              Feedback that lands on the right part
             </h2>
             <p className="mt-3 max-w-xl text-neutral-600">Your team sees the robot live and talks about it right on the part.</p>
 
