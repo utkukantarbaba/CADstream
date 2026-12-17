@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { TeamLogo } from "@/components/TeamLogo";
 import { TopBar } from "@/components/TopBar";
 import { supabase } from "@/lib/supabase/browser";
 import { timeAgo, type Team } from "@/lib/types";
@@ -98,9 +99,9 @@ function ProjectList({ displayName }: { displayName: string }) {
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {projects.map((p) => (
             <li key={p.id}>
-              <Link href={`/t/${p.slug}`} className="card group block overflow-hidden transition hover:-tranneutral-y-0.5 hover:shadow-lg">
+              <Link href={`/t/${p.slug}`} className="card group block overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
                 <div className="relative flex h-28 items-center justify-center bg-[radial-gradient(ellipse_at_top,#5a5d62_0%,#34363a_60%,#1f2023_100%)]">
-                  <CubeIcon />
+                  {p.logo_url ? <TeamLogo name={p.name} url={p.logo_url} size={64} className="shadow-lg ring-1 ring-white/20" /> : <CubeIcon />}
                   {p.team_number && (
                     <span className="chip absolute left-3 top-3">FRC #{p.team_number}</span>
                   )}
@@ -108,7 +109,7 @@ function ProjectList({ displayName }: { displayName: string }) {
                 <div className="space-y-1 p-4">
                   <div className="flex items-center gap-2">
                     <span className="truncate font-semibold">{p.name}</span>
-                    <span className="ml-auto text-neutral-300 transition group-hover:tranneutral-x-0.5 group-hover:text-neutral-900">→</span>
+                    <span className="ml-auto text-neutral-300 transition group-hover:translate-x-0.5 group-hover:text-neutral-900">→</span>
                   </div>
                   <div className="truncate text-sm text-neutral-500">
                     {p.link?.document_name ?? "Onshape not connected"}

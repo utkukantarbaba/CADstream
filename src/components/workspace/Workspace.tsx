@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, supabase } from "@/lib/supabase/browser";
 import { timeAgo, type Assembly, type Note, type OnshapeLink, type Snapshot, type Team, type Vec3 } from "@/lib/types";
 import { initialsOf } from "@/components/ProfileMenu";
+import { LogoEditor, TeamLogo } from "@/components/TeamLogo";
 import { ProjectSwitcher, TopBar } from "@/components/TopBar";
 import { displayNameOf, useSession } from "@/lib/useSession";
 import { NotesPanel } from "./NotesPanel";
@@ -320,15 +321,25 @@ export function Workspace() {
   return (
     <div className="flex h-screen flex-col">
       <TopBar>
-        <ProjectSwitcher current={{ name: team.name, slug: team.slug }} />
+        <ProjectSwitcher current={{ name: team.name, slug: team.slug, logo_url: team.logo_url }} />
       </TopBar>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 xl:flex-row">
         {/* Sol panel: proje bilgisi, üyeler, son düzenlemeler */}
         <aside className="card flex w-full shrink-0 flex-col overflow-hidden xl:w-72">
           <div className="border-b-2 border-[var(--accent)] bg-neutral-900 p-4 text-white">
-            <h1 className="text-xl font-semibold leading-tight tracking-tight">{team.name}</h1>
-            {team.team_number && <div className="text-sm text-neutral-400">FRC Team #{team.team_number}</div>}
+            <div className="flex items-start gap-3">
+              {isOwner ? (
+                <LogoEditor teamId={team.id} name={team.name} url={team.logo_url ?? null}
+                  onChange={(logo_url) => setTeam((t) => (t ? { ...t, logo_url } : t))} />
+              ) : (
+                <TeamLogo name={team.name} url={team.logo_url} size={48} className="ring-1 ring-white/15" />
+              )}
+              <div className="min-w-0">
+                <h1 className="text-xl font-semibold leading-tight tracking-tight">{team.name}</h1>
+                {team.team_number && <div className="text-sm text-neutral-400">FRC Team #{team.team_number}</div>}
+              </div>
+            </div>
             {link?.document_name && (
               <a href={link.document_url} target="_blank" rel="noreferrer"
                 className="mt-2 block truncate text-xs font-medium text-neutral-300 underline-offset-2 hover:text-white hover:underline">

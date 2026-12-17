@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { LogoMark } from "@/components/Logo";
 import { ProfileMenu } from "@/components/ProfileMenu";
+import { TeamLogo } from "@/components/TeamLogo";
 import { supabase } from "@/lib/supabase/browser";
 import { useSession } from "@/lib/useSession";
 
@@ -69,16 +70,18 @@ export function TopBar({ children }: { children?: React.ReactNode }) {
 }
 
 /** Breadcrumb dropdown in the workspace: shows the current project and switches to another */
-export function ProjectSwitcher({ current }: { current: { name: string; slug: string } }) {
+type TeamLite = { name: string; slug: string; logo_url?: string | null };
+
+export function ProjectSwitcher({ current }: { current: TeamLite }) {
   const [open, setOpen] = useState(false);
-  const [teams, setTeams] = useState<{ name: string; slug: string }[] | null>(null);
+  const [teams, setTeams] = useState<TeamLite[] | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     if (teams === null) {
-      supabase().from("teams").select("name, slug").order("created_at", { ascending: false })
-        .then(({ data }) => setTeams((data as { name: string; slug: string }[]) ?? []));
+      supabase().from("teams").select("*").order("created_at", { ascending: false })
+        .then(({ data }) => setTeams((data as TeamLite[]) ?? []));
     }
     const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -95,7 +98,7 @@ export function ProjectSwitcher({ current }: { current: { name: string; slug: st
       <span className="hidden text-neutral-300 sm:inline">/</span>
       <button onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open}
         className="flex max-w-56 items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-semibold text-neutral-800 hover:bg-neutral-100">
-        <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" />
+        <TeamLogo name={current.name} url={current.logo_url} size={22} className="rounded-md" />
         <span className="truncate">{current.name}</span>
         <span className="text-neutral-400">▾</span>
       </button>
@@ -108,7 +111,7 @@ export function ProjectSwitcher({ current }: { current: { name: string; slug: st
             teams.map((t) => (
               <Link key={t.slug} href={`/t/${t.slug}`} onClick={() => setOpen(false)}
                 className={`flex items-center gap-2 px-3 py-2 text-sm hover:bg-neutral-50 ${t.slug === current.slug ? "font-semibold text-neutral-900" : "text-neutral-700"}`}>
-                <span className={`h-2 w-2 rounded-full ${t.slug === current.slug ? "bg-[var(--accent)]" : "bg-neutral-300"}`} />
+                <TeamLogo name={t.name} url={t.slug === current.slug ? current.logo_url : t.logo_url} size={24} className="rounded-md" />
                 <span className="truncate">{t.name}</span>
                 {t.slug === current.slug && <span className="ml-auto text-xs text-neutral-400">current</span>}
               </Link>

@@ -5,6 +5,8 @@ export type Team = {
   slug: string;
   invite_code: string;
   created_by: string;
+  /** Public URL of the project logo (needs the teams.logo_url column) */
+  logo_url?: string | null;
 };
 
 export type RecentEdit = { user: string; at: string; what: string };

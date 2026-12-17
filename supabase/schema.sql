@@ -14,6 +14,9 @@ create table if not exists public.teams (
   created_at timestamptz not null default now()
 );
 
+-- Proje logosu (herkese açık "logos" kovasındaki dosyanın adresi; kovayı sunucu kendisi açar)
+alter table public.teams add column if not exists logo_url text;
+
 create table if not exists public.team_members (
   team_id uuid not null references public.teams(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
