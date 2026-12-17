@@ -51,9 +51,14 @@ export function OnshapeSettings({
         <ol className="list-decimal space-y-1 pl-5 text-sm text-neutral-500">
           <li>In Onshape, open your robot&apos;s <b>assembly</b> tab and copy the link from the address bar.</li>
           <li>
-            In Onshape, create a key under <b>My account → Developer → API keys</b>
-            (Read and Write permissions are enough). The secret key is shown only once, so copy it right away.
+            Open the{" "}
+            <a className="font-medium text-[var(--accent-ink)] underline" href="https://dev-portal.onshape.com/keys" target="_blank" rel="noreferrer">
+              Onshape Developer Portal → API keys
+            </a>{" "}
+            (sign in with your Onshape account), press <b>Create new API key</b> and tick read and write access to your
+            documents. Copy both keys right away: the secret key is shown only once.
           </li>
+          <li>Paste the link and both keys below and press <b>Save and connect</b>. The first 3D export takes about a minute.</li>
         </ol>
         <input className="input" placeholder="https://cad.onshape.com/documents/…/w/…/e/…" value={url}
           onChange={(e) => setUrl(e.target.value)} required />

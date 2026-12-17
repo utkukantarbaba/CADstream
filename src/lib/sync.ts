@@ -252,6 +252,37 @@ export async function adoptOrphanTranslation(teamId: string, snapshotId: string)
   }
 }
 
+/** How many model files to keep per assembly; older files are deleted to stay inside the free storage tier */
+export const MODELS_KEPT = Math.max(1, Number(process.env.MODELS_KEPT ?? 5));
+
+/**
+ * Keeps only the newest MODELS_KEPT model files for each assembly of a team. Older snapshot rows
+ * stay (notes keep their link to the assembly) but lose their file, so they leave the timeline.
+ */
+export async function pruneOldModels(teamId: string, mainElementId: string) {
+  const db = supabaseAdmin();
+  const { data } = await db
+    .from("snapshots")
+    .select("id, element_id, storage_path, created_at")
+    .eq("team_id", teamId)
+    .eq("status", "ready")
+    .not("storage_path", "is", null)
+    .order("created_at", { ascending: false });
+  const seen = new Map<string, number>();
+  const old: { id: string; storage_path: string }[] = [];
+  for (const s of data ?? []) {
+    const el = s.element_id ?? mainElementId;
+    const n = (seen.get(el) ?? 0) + 1;
+    seen.set(el, n);
+    if (n > MODELS_KEPT) old.push(s as { id: string; storage_path: string });
+  }
+  if (old.length === 0) return 0;
+  const { error } = await db.storage.from("models").remove(old.map((s) => s.storage_path));
+  if (error) throw error;
+  await db.from("snapshots").update({ storage_path: null }).in("id", old.map((s) => s.id));
+  return old.length;
+}
+
 type Translation = {
   id: string;
   requestState: "ACTIVE" | "DONE" | "FAILED";
@@ -367,6 +398,7 @@ export async function completeTranslation(
       .from("onshape_links")
       .update({ status: "connected", last_error: null, export_lock_until: null })
       .eq("team_id", snap.team_id);
+    await pruneOldModels(snap.team_id, link.element_id).catch((e) => console.warn("Prune failed", e));
     return "ready";
   } catch (e) {
     return await fail(e instanceof Error ? e.message : String(e));

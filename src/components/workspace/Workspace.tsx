@@ -158,7 +158,8 @@ export function Workspace() {
   const el = pickedEl ?? mainEl;
   const elOf = useCallback((s: Snapshot) => s.element_id ?? mainEl, [mainEl]);
   const elSnaps = useMemo(() => snapshots.filter((s) => elOf(s) === el), [snapshots, elOf, el]);
-  const ready = useMemo(() => elSnaps.filter((s) => s.status === "ready"), [elSnaps]);
+  // Old snapshots whose file was cleaned up have no storage_path and are left out
+  const ready = useMemo(() => elSnaps.filter((s) => s.status === "ready" && s.storage_path), [elSnaps]);
   const assemblies: Assembly[] = useMemo(() => {
     const list = link?.assemblies ?? [];
     if (mainEl && !list.some((a) => a.id === mainEl)) {
@@ -469,7 +470,7 @@ export function Workspace() {
             />
           </div>
           <Timeline
-            snapshots={elSnaps}
+            snapshots={ready}
             selectedId={shownSnapId}
             followLatest={followLatest}
             onSelect={(id) => {
