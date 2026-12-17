@@ -64,6 +64,24 @@ export function Workspace() {
   const [refreshingList, setRefreshingList] = useState(false);
   // Durum metnindeki "x dk" sayaçları için yarım dakikada bir yenilenen saat
   const [now, setNow] = useState(() => Date.now());
+  // Keyboard shortcuts: N new note, P pin to model, Esc cancel pinning
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return setPinMode(false);
+      const t = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || t?.closest("input, textarea, select, [contenteditable=true]")) return;
+      if (e.key === "n" || e.key === "N") {
+        e.preventDefault();
+        document.getElementById("new-note")?.focus();
+      } else if (e.key === "p" || e.key === "P") {
+        e.preventDefault();
+        setPinMode((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   // Browser tab shows the project name
   useEffect(() => {
     if (team) document.title = `${team.name} · CADstream`;

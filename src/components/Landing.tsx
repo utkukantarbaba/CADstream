@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { HeroTabs } from "@/components/HeroTabs";
 import { LandingCta } from "@/components/LandingCta";
+import { RevealOnScroll } from "@/components/RevealOnScroll";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TopBar } from "@/components/TopBar";
 import { SCREENS } from "@/components/screens";
@@ -116,7 +117,7 @@ export function Landing() {
               hunting for a problem and describing it in a group chat.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <LandingCta dark />
+              <LandingCta dark demo />
               <a href="#how" className="px-2 text-sm font-medium text-neutral-300 underline-offset-4 hover:text-white hover:underline">See how it works ↓</a>
             </div>
             <dl className="mt-10 flex max-w-xl flex-wrap gap-x-10 gap-y-4">
@@ -129,11 +130,24 @@ export function Landing() {
             </dl>
         </HeroTabs>
 
+        {/* Real team using it */}
+        <div className="border-b border-neutral-200 bg-white">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-2 px-6 py-5 text-sm text-neutral-500">
+            <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">In use by</span>
+            <span className="flex items-center gap-2 font-semibold text-neutral-900">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-neutral-900 font-display text-[10px] font-bold text-[var(--accent)]">6838</span>
+              FRC Team 6838 · X-SHARC
+            </span>
+            <span className="hidden h-4 w-px bg-neutral-200 sm:block" />
+            <Link href="/demo" className="font-medium text-[var(--accent-ink)] hover:underline">Explore their robot in the live demo →</Link>
+          </div>
+        </div>
+
         {/* Why: before / after */}
         <section id="why" className="border-b border-neutral-200 bg-neutral-50">
           <div className="mx-auto max-w-6xl px-6 py-20">
             <p className="text-sm font-semibold uppercase tracking-wide text-[var(--accent-ink)]">Why CADstream</p>
-            <h2 className="mt-2 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h2 data-reveal className="mt-2 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl">
               One shared place to follow the design and talk about it
             </h2>
             <p className="mt-4 max-w-2xl text-neutral-600">
@@ -141,7 +155,7 @@ export function Landing() {
               latest version of your Onshape model to the whole team, live, and lets anyone leave a note right on the
               part they mean.
             </p>
-            <div className="mt-10 grid gap-5 md:grid-cols-2">
+            <div data-reveal className="mt-10 grid gap-5 md:grid-cols-2">
               <div className="rounded-2xl border border-neutral-200 bg-white p-6">
                 <h3 className="flex items-center gap-2 font-semibold text-neutral-500">
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-neutral-200 text-xs text-neutral-500">✕</span>
@@ -180,7 +194,7 @@ export function Landing() {
 
         {/* White split section */}
         <section id="features" className="mx-auto grid max-w-6xl scroll-mt-16 items-center gap-12 px-6 py-20 lg:grid-cols-2">
-          <div>
+          <div data-reveal>
             <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Your whole team, on the same design</h2>
             <p className="mt-4 text-neutral-600">
               Programmers, builders and mentors rarely open the CAD, but they all need to see it. CADstream puts the
@@ -195,7 +209,7 @@ export function Landing() {
               ))}
             </ul>
           </div>
-          <Frame>
+          <Frame reveal>
             <Image src={SCREENS.panels.src} width={SCREENS.panels.w} height={SCREENS.panels.h}
               alt="Project members, recent Onshape edits and team notes" className="h-auto w-full" />
           </Frame>
@@ -213,7 +227,7 @@ export function Landing() {
               </p>
             </div>
           </div>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div data-reveal className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {GALLERY.map((g) => (
               <figure key={g.label} className="group overflow-hidden rounded-xl border border-neutral-200 bg-neutral-900">
                 <Image src={g.img.src} width={g.img.w} height={g.img.h} alt={g.label} sizes="(min-width: 1024px) 25vw, 50vw"
@@ -243,7 +257,7 @@ export function Landing() {
               The assembly comes straight from Onshape with every part in place. Members and recent edits on the left,
               team notes on the right.
             </p>
-            <Frame dark className="mt-12">
+            <Frame dark className="mt-12" reveal>
               <Image src={SCREENS.workspace.src} width={SCREENS.workspace.w} height={SCREENS.workspace.h}
                 alt="A CADstream project page with a robot in the middle" className="h-auto w-full" />
             </Frame>
@@ -253,7 +267,7 @@ export function Landing() {
         {/* Steps */}
         <section id="how" className="mx-auto max-w-6xl scroll-mt-16 px-6 py-20">
           <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Ready in three steps</h2>
-          <div className="mt-10 grid gap-6 sm:grid-cols-3">
+          <div data-reveal className="mt-10 grid gap-6 sm:grid-cols-3">
             {STEPS.map((s) => (
               <div key={s.n} className="border-t-2 border-neutral-900 pt-5">
                 <div className="font-display text-3xl font-semibold text-[var(--accent-ink)]">{s.n}</div>
@@ -263,7 +277,7 @@ export function Landing() {
             ))}
           </div>
 
-          <div className="mt-16 grid gap-10 lg:grid-cols-[1fr_340px]">
+          <div data-reveal className="mt-16 grid gap-10 lg:grid-cols-[1fr_340px]">
             <div>
               <h3 className="text-xl font-semibold tracking-tight">Step-by-step setup</h3>
               <p className="mt-1 text-sm text-neutral-500">About five minutes, no installs. Only the project owner needs Onshape API keys.</p>
@@ -306,13 +320,14 @@ export function Landing() {
         </section>
       </main>
       <SiteFooter />
+      <RevealOnScroll />
     </div>
   );
 }
 
-function Frame({ children, className = "", dark = false }: { children: React.ReactNode; className?: string; dark?: boolean }) {
+function Frame({ children, className = "", dark = false, reveal = false }: { children: React.ReactNode; className?: string; dark?: boolean; reveal?: boolean }) {
   return (
-    <div className={`overflow-hidden rounded-xl border shadow-2xl ${dark ? "border-white/10 shadow-black/50" : "border-neutral-200 shadow-neutral-900/15"} ${className}`}>
+    <div data-reveal={reveal || undefined} className={`overflow-hidden rounded-xl border shadow-2xl ${dark ? "border-white/10 shadow-black/50" : "border-neutral-200 shadow-neutral-900/15"} ${className}`}>
       {children}
     </div>
   );

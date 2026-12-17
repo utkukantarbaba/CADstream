@@ -11,9 +11,9 @@ import { useSession } from "@/lib/useSession";
 const NAV = [
   { href: "/#why", label: "Why CADstream" },
   { href: "/#features", label: "Features" },
-  { href: "/#gallery", label: "Gallery" },
-  { href: "/#viewer", label: "3D viewer" },
+  { href: "/demo", label: "Live demo" },
   { href: "/#how", label: "How it works" },
+  { href: "/pricing", label: "Pricing" },
 ];
 
 const navCls = (active: boolean) =>
@@ -40,7 +40,7 @@ export function TopBar({ children }: { children?: React.ReactNode }) {
         {!inApp && (
           <div className="ml-6 hidden items-center gap-1 lg:flex">
             {NAV.map((n) => (
-              <Link key={n.href} href={n.href} className={navCls(false)}>{n.label}</Link>
+              <Link key={n.href} href={n.href} className={navCls(path === n.href)}>{n.label}</Link>
             ))}
           </div>
         )}

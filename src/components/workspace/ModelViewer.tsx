@@ -32,6 +32,8 @@ type Props = {
   pendingPin?: Vec3 | null;
   zUp: boolean;
   onReady?: () => void;
+  /** Text shown while there is no model; null shows nothing */
+  emptyText?: string | null;
 };
 
 /**
@@ -160,9 +162,9 @@ export default function ModelViewer(props: Props) {
     <div
       className={`relative h-full w-full bg-[radial-gradient(ellipse_at_top,#62656b_0%,#3a3c41_50%,#1c1d20_100%)] ${props.pinMode ? "cursor-crosshair" : ""}`}
     >
-      {!props.url && (
+      {!props.url && props.emptyText !== null && (
         <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-neutral-300">
-          No model yet. The robot will appear here once the owner connects Onshape.
+          {props.emptyText ?? "No model yet. The robot will appear here once the owner connects Onshape."}
         </div>
       )}
       <Canvas

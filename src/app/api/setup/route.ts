@@ -1,7 +1,9 @@
+import { connection } from "next/server";
 import { ensureSchema, hasLogoColumn, waitForLogoColumn } from "@/lib/migrate";
 
 /** Health check: reports (and if needed applies) the app's own small schema updates. No secrets are returned. */
 export async function GET() {
+  await connection();
   try {
     if (await hasLogoColumn()) return Response.json({ logoColumn: true, migrated: false });
     const ran = await ensureSchema();

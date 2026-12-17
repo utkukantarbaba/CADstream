@@ -58,7 +58,8 @@ function Avatar({ name, size = 6 }: { name: string; size?: 5 | 6 }) {
 }
 
 /** Textarea with @mention suggestions */
-function MentionBox({ value, onChange, names, placeholder, onSubmit, rows = 3, autoFocus = false }: {
+function MentionBox({ value, onChange, names, placeholder, onSubmit, rows = 3, autoFocus = false, id }: {
+  id?: string;
   value: string; onChange: (v: string) => void; names: string[]; placeholder: string;
   onSubmit: () => void; rows?: number; autoFocus?: boolean;
 }) {
@@ -81,7 +82,7 @@ function MentionBox({ value, onChange, names, placeholder, onSubmit, rows = 3, a
   }
   return (
     <div className="relative">
-      <textarea ref={ref} rows={rows} autoFocus={autoFocus} className="input resize-none" placeholder={placeholder} value={value} maxLength={4000}
+      <textarea id={id} ref={ref} rows={rows} autoFocus={autoFocus} className="input resize-none" placeholder={placeholder} value={value} maxLength={4000}
         onChange={(e) => update(e.target.value)}
         onKeyDown={(e) => {
           if (matches.length && (e.key === "Enter" || e.key === "Tab")) { e.preventDefault(); pick(matches[0]); return; }
@@ -182,11 +183,11 @@ export function NotesPanel(p: Props) {
             </button>
           ))}
         </div>
-        <MentionBox value={body} onChange={setBody} names={names.filter((n) => n !== p.userName)} onSubmit={add}
+        <MentionBox id="new-note" value={body} onChange={setBody} names={names.filter((n) => n !== p.userName)} onSubmit={add}
           placeholder={kind === "question" ? "Ask the team… use @ to mention someone" : kind === "suggestion" ? "Suggest a change… use @ to mention someone" : "Write a note… use @ to mention someone"} />
         <div className="flex items-center gap-2">
           <button type="button" className={`btn py-1.5 text-xs ${p.pinMode || p.pendingPin ? "border-[var(--accent-ink)] text-[var(--accent-ink)]" : ""}`}
-            onClick={() => p.setPinMode(!p.pinMode)} title="Click a spot on the model to attach this note to it">
+            onClick={() => p.setPinMode(!p.pinMode)} title="Click a spot on the model to attach this note to it (shortcut: P)">
             {p.pinMode ? "Click the model… (cancel)" : p.pendingPin ? "📍 Pin placed" : "📍 Pin to model"}
           </button>
           {p.pendingPin && !p.pinMode && (

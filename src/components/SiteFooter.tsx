@@ -2,9 +2,9 @@ import Link from "next/link";
 import { LogoMark } from "@/components/Logo";
 
 const COLS: { title: string; links: [string, string][] }[] = [
-  { title: "Product", links: [["Why CADstream", "/#why"], ["Features", "/#features"], ["Gallery", "/#gallery"], ["How it works", "/#how"]] },
-  { title: "Get started", links: [["Create an account", "/login?mode=signup"], ["Sign in", "/login"], ["My projects", "/projects"], ["Setup guide", "/#how"]] },
-  { title: "About", links: [["About CADstream", "/about"], ["Contact", "/contact"], ["Privacy policy", "/privacy"], ["Terms of use", "/terms"]] },
+  { title: "Product", links: [["Why CADstream", "/#why"], ["Features", "/#features"], ["Live demo", "/demo"], ["Pricing", "/pricing"], ["Changelog", "/changelog"]] },
+  { title: "Resources", links: [["Setup guide", "/#how"], ["Help", "/help"], ["Security", "/security"], ["Create an account", "/login?mode=signup"], ["Sign in", "/login"]] },
+  { title: "Company", links: [["About", "/about"], ["Contact", "/contact"], ["Privacy policy", "/privacy"], ["Terms of use", "/terms"]] },
 ];
 
 /** Site-wide footer for public pages */

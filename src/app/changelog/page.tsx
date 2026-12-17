@@ -1,0 +1,50 @@
+import type { Metadata } from "next";
+import { InfoPage } from "@/components/InfoPage";
+
+export const metadata: Metadata = { title: "Changelog", description: "What's new in CADstream." };
+
+const ENTRIES: { date: string; title: string; items: string[] }[] = [
+  {
+    date: "December 17, 2026",
+    title: "Better notes, project logos and a live demo",
+    items: [
+      "Team notes: search, filters (Open, Mine, @Me), sorting, @mentions, threaded replies and editing.",
+      "Pin to model is much faster on large robots, and the pin shows up the moment you place it.",
+      "Project logos on project cards, the project page and the project switcher.",
+      "Live demo: explore a real FRC robot without an account.",
+      "Forgot password, instant sign-up, and a step-by-step setup guide.",
+      "Only the latest five models per assembly are kept, so storage stays small.",
+      "New About, Pricing, Security, Help, Privacy and Terms pages.",
+    ],
+  },
+  {
+    date: "December 16, 2026",
+    title: "First public version",
+    items: [
+      "Live 3D view of an Onshape assembly, updated through webhooks and at most once a day to save API calls.",
+      "View any assembly in the linked document.",
+      "See who is viewing a project now and when members were last seen.",
+      "Recent Onshape edits and a version timeline.",
+      "Notes, questions and suggestions pinned to parts.",
+    ],
+  },
+];
+
+export default function ChangelogPage() {
+  return (
+    <InfoPage eyebrow="Changelog" title="What's new" intro="New features and fixes, newest first.">
+      <ol className="relative space-y-10 border-l border-neutral-200 pl-6">
+        {ENTRIES.map((e) => (
+          <li key={e.date} className="relative">
+            <span className="absolute -left-[31px] top-1.5 h-3 w-3 rounded-full border-2 border-white bg-[var(--accent)] ring-1 ring-neutral-300" />
+            <time className="text-xs font-semibold uppercase tracking-wide text-neutral-400">{e.date}</time>
+            <h2 className="mt-1 text-xl font-semibold tracking-tight text-neutral-900">{e.title}</h2>
+            <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm">
+              {e.items.map((t) => <li key={t}>{t}</li>)}
+            </ul>
+          </li>
+        ))}
+      </ol>
+    </InfoPage>
+  );
+}
