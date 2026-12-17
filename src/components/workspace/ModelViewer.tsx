@@ -15,7 +15,7 @@ import { Canvas, type ThreeEvent, useThree } from "@react-three/fiber";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box3, type Group, Plane, Vector3 } from "three";
 import { CadModel, partsUnder, type TreeNode } from "@/lib/cad-model";
-import { KIND_COLOR, type Note, type Vec3 } from "@/lib/types";
+import { type CamView, KIND_COLOR, type Note, type Vec3 } from "@/lib/types";
 
 /** ?still in the URL keeps the camera fixed after the first fit (used for screenshots) */
 const STILL = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("still");
@@ -26,7 +26,9 @@ type Props = {
   selectedNoteId: string | null;
   onSelectNote: (id: string) => void;
   pinMode: boolean;
-  onPlacePin: (p: Vec3) => void;
+  onPlacePin: (p: Vec3, partName: string | null) => void;
+  /** Filled in by the viewer so the workspace can save and restore views */
+  handleRef?: React.RefObject<ViewerHandle | null>;
   /** Placed but not yet posted pin, shown on the model right away */
   pendingPin?: Vec3 | null;
   zUp: boolean;
@@ -35,7 +37,8 @@ type Props = {
   emptyText?: string | null;
 };
 
-type Mode = "select" | "measure";
+/** "orbit" = clicks only move the camera, nothing gets selected */
+type Mode = "select" | "measure" | "orbit";
 type Axis = "x" | "y" | "z";
 type Section = { axis: Axis; t: number; flip: boolean } | null;
 type ViewName = "iso" | "front" | "back" | "left" | "right" | "top" | "bottom";
@@ -50,7 +53,25 @@ const VIEWS: Record<ViewName, [number, number, number]> = {
   bottom: [0, -1, 0.0001],
 };
 
-type ViewApi = { view: (v: ViewName) => void; fitBox: (box: Box3 | null) => void };
+type ViewApi = {
+  view: (v: ViewName) => void;
+  fitBox: (box: Box3 | null) => void;
+  get: () => CamView;
+  set: (v: CamView) => void;
+  capture: () => string;
+};
+
+/** What the workspace can ask of the viewer */
+export type ViewerHandle = {
+  /** Current camera, to save with a note */
+  getView: () => CamView | null;
+  /** Fly to a saved camera */
+  setView: (v: CamView) => void;
+  /** PNG of the current 3D view (pins and overlays not included) */
+  capture: () => string | null;
+  /** Select and frame the parts with this name; returns how many were found */
+  focusPart: (name: string) => number;
+};
 
 /** Loads the glTF and turns it into a pickable CAD model */
 function Model({ url, onModel, onClickModel }: {
@@ -85,9 +106,15 @@ function Model({ url, onModel, onClickModel }: {
 }
 
 /** Camera helpers that need the Bounds context */
-function ViewController({ apiRef, model, ortho }: { apiRef: React.RefObject<ViewApi | null>; model: CadModel | null; ortho: boolean }) {
+function ViewController({ apiRef, model, ortho, setOrtho }: {
+  apiRef: React.RefObject<ViewApi | null>; model: CadModel | null; ortho: boolean; setOrtho: (v: boolean) => void;
+}) {
   const bounds = useBounds();
   const camera = useThree((s) => s.camera);
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  // A saved view that needs the other camera type: applied once the camera has switched
+  const pendingView = useRef<CamView | null>(null);
   const invalidate = useThree((s) => s.invalidate);
   const controls = useThree((s) => s.controls) as unknown as { target: Vector3 } | null;
   const worldBox = useCallback(
@@ -116,8 +143,36 @@ function ViewController({ apiRef, model, ortho }: { apiRef: React.RefObject<View
         if (ortho) bounds.fit();
         invalidate();
       },
+      get: () => {
+        const t = controls?.target ?? new Vector3();
+        const r = (n: number) => Math.round(n * 1e5) / 1e5;
+        return {
+          p: [r(camera.position.x), r(camera.position.y), r(camera.position.z)],
+          t: [r(t.x), r(t.y), r(t.z)],
+          o: ortho,
+          ...(ortho ? { z: r(camera.zoom) } : {}),
+        };
+      },
+      set: (v) => {
+        if (v.o !== ortho) {
+          pendingView.current = v;
+          setOrtho(v.o);
+          return;
+        }
+        if (model) bounds.refresh(worldBox(model.box)); // resets the animation start to the current camera
+        bounds.moveTo(v.p).lookAt({ target: v.t });
+        if (v.o && v.z) {
+          camera.zoom = v.z;
+          camera.updateProjectionMatrix();
+        }
+        invalidate();
+      },
+      capture: () => {
+        gl.render(scene, camera);
+        return gl.domElement.toDataURL("image/png");
+      },
     };
-  }, [apiRef, bounds, camera, controls, invalidate, model, ortho, worldBox]);
+  }, [apiRef, bounds, camera, controls, gl, invalidate, model, ortho, scene, setOrtho, worldBox]);
   // Switching between perspective and orthographic: frame the model again
   const first = useRef(true);
   useEffect(() => {
@@ -125,7 +180,12 @@ function ViewController({ apiRef, model, ortho }: { apiRef: React.RefObject<View
       first.current = false;
       return;
     }
-    const t = setTimeout(() => apiRef.current?.view("iso"), 30);
+    const t = setTimeout(() => {
+      const v = pendingView.current;
+      pendingView.current = null;
+      if (v) apiRef.current?.set(v);
+      else apiRef.current?.view("iso");
+    }, 30);
     return () => clearTimeout(t);
   }, [ortho, apiRef]);
   return null;
@@ -267,13 +327,15 @@ export default function ModelViewer(props: Props) {
       e.stopPropagation();
       const local = groupRef.current ? groupRef.current.worldToLocal(hit.point.clone()) : hit.point.clone();
       if (props.pinMode) {
-        props.onPlacePin({ x: local.x, y: local.y, z: local.z });
+        const part = m.partAt(hit.object, hit.face.a);
+        props.onPlacePin({ x: local.x, y: local.y, z: local.z }, part === null ? null : m.parts[part].name);
         return;
       }
       if (mode === "measure") {
         setMeasure((pts) => (pts.length >= 2 ? [local] : [...pts, local]));
         return;
       }
+      if (mode === "orbit") return;
       const part = m.partAt(hit.object, hit.face.a)!;
       const multi = e.nativeEvent.shiftKey || e.nativeEvent.metaKey || e.nativeEvent.ctrlKey;
       setSelected((cur) => {
@@ -340,6 +402,23 @@ export default function ModelViewer(props: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [hideSelected, isolate, selected, showAll, fit, toggleEdges]);
 
+  // Expose save/restore view, screenshots and part focus to the workspace
+  const { handleRef } = props;
+  useEffect(() => {
+    if (!handleRef) return;
+    handleRef.current = {
+      getView: () => (model ? viewApi.current?.get() ?? null : null),
+      setView: (v) => viewApi.current?.set(v),
+      capture: () => (model ? viewApi.current?.capture() ?? null : null),
+      focusPart: (name) => {
+        if (!model) return 0;
+        const ids = model.parts.filter((p) => p.name === name).map((p) => p.id);
+        if (ids.length) setSelected(new Set(ids));
+        return ids.length;
+      },
+    };
+  }, [handleRef, model]);
+
   const sel = selected.size === 1 && model ? model.parts[[...selected][0]] : null;
   const selSize = sel ? sel.box.getSize(new Vector3()).multiplyScalar(1000) : null;
   const measureMm = measure.length === 2 ? measure[0].distanceTo(measure[1]) * 1000 : null;
@@ -381,7 +460,7 @@ export default function ModelViewer(props: Props) {
                 <Pins pins={props.pins} selectedNoteId={props.selectedNoteId} onSelectNote={props.onSelectNote} pendingPin={props.pendingPin} />
                 <Measure points={measure} />
               </group>
-              <ViewController apiRef={viewApi} model={model} ortho={ortho} />
+              <ViewController apiRef={viewApi} model={model} ortho={ortho} setOrtho={setOrtho} />
             </Bounds>
           </Suspense>
         )}
@@ -482,7 +561,10 @@ export default function ModelViewer(props: Props) {
           <div className="absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto rounded-xl bg-neutral-950/85 p-1 shadow-xl ring-1 ring-white/10 backdrop-blur">
             <button className={`${btn} ${panel ? btnOn : ""}`} onClick={() => setPanel(!panel)} title="Part list">☰ Parts</button>
             <span className="mx-0.5 h-5 w-px bg-white/15" />
-            <button className={`${btn} ${mode === "select" && !props.pinMode ? btnOn : ""}`} onClick={() => setMode("select")} title="Select parts (Shift for several)">↖ Select</button>
+            <button className={`${btn} ${mode === "select" && !props.pinMode ? btnOn : ""}`} onClick={() => {
+                // Pressing Select again turns it off and clears the selection
+                if (mode === "select") { setMode("orbit"); setSelected(new Set()); } else setMode("select");
+              }} title="Select parts (Shift for several). Press again to turn off.">↖ Select</button>
             <button className={`${btn} ${mode === "measure" ? btnOn : ""}`} onClick={() => { setMode(mode === "measure" ? "select" : "measure"); setMeasure([]); }} title="Measure distance (M)">📏 Measure</button>
             <button className={`${btn} ${section ? btnOn : ""}`} onClick={() => setSection(section ? null : { axis: "x", t: 0.5, flip: false })} title="Section view">◧ Section</button>
             <span className="mx-0.5 h-5 w-px bg-white/15" />

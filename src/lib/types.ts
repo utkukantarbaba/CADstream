@@ -7,7 +7,11 @@ export type Team = {
   created_by: string;
   /** Public URL of the project logo (needs the teams.logo_url column) */
   logo_url?: string | null;
+  /** Secret for the public read-only link; null when sharing is off */
+  share_token?: string | null;
 };
+
+export type Role = "owner" | "member" | "viewer";
 
 export type RecentEdit = { user: string; at: string; what: string };
 
@@ -59,6 +63,28 @@ export type Note = {
   parent_id: string | null;
   resolved: boolean;
   created_at: string;
+  /** Camera saved with the note, restored when the note is opened */
+  camera?: CamView | null;
+  /** Name of the part the pin sits on */
+  part_name?: string | null;
+  assignee_id?: string | null;
+  assignee_name?: string | null;
+  priority?: Priority | null;
+  /** yyyy-mm-dd */
+  due_date?: string | null;
+  /** Marked-up screenshot attached to the note */
+  image_url?: string | null;
+};
+
+/** p = camera position, t = orbit target (model space), o = orthographic, z = ortho zoom */
+export type CamView = { p: [number, number, number]; t: [number, number, number]; o: boolean; z?: number };
+
+export type Priority = "low" | "high" | "critical";
+export const PRIORITY_LABEL: Record<Priority, string> = { low: "Low", high: "High", critical: "Critical" };
+export const PRIORITY_STYLE: Record<Priority, string> = {
+  low: "bg-neutral-100 text-neutral-500",
+  high: "bg-amber-100 text-amber-800",
+  critical: "bg-red-100 text-red-700",
 };
 
 export const KIND_LABEL: Record<NoteKind, string> = {
