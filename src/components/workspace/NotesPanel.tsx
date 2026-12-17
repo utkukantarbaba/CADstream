@@ -214,13 +214,13 @@ export function NotesPanel(p: Props) {
     <div className="flex h-full flex-col">
       {p.readOnly ? (
         <div className="space-y-1 border-b border-neutral-200 bg-neutral-50 p-3">
-          <h2 className="border-l-2 border-[var(--accent)] pl-2 text-sm font-semibold text-neutral-800">Team notes</h2>
+          <h2 className="text-[13px] font-semibold tracking-tight text-neutral-900">Team notes</h2>
           <p className="text-xs text-neutral-500">You have view-only access. Ask the project owner if you need to write notes.</p>
         </div>
       ) : (
       <form onSubmit={(e) => { e.preventDefault(); add(); }} className="space-y-2.5 border-b border-neutral-200 bg-neutral-50 p-3">
         <div className="flex items-baseline justify-between">
-          <h2 className="border-l-2 border-[var(--accent)] pl-2 text-sm font-semibold text-neutral-800">Team notes</h2>
+          <h2 className="text-[13px] font-semibold tracking-tight text-neutral-900">Team notes</h2>
           <span className="text-xs text-neutral-500">{counts.open} open · {counts.all} total</span>
         </div>
         <div className="grid grid-cols-3 gap-1 rounded-lg bg-neutral-200/60 p-1">

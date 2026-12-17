@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f4f4f5;
+  --background: #edeef0;
   --foreground: #18181b;
   --accent: #4aff28;
   --accent-hover: #3ee81e;
@@ -25,6 +25,8 @@ body {
 
 body {
   background: var(--background);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
 }
@@ -38,7 +40,7 @@ h3,
 
 @layer components {
   .card {
-    @apply rounded-xl border border-neutral-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05),0_4px_16px_-6px_rgba(0,0,0,0.10)];
+    @apply rounded-2xl border border-black/[0.06] bg-white shadow-[0_1px_1px_rgba(16,17,20,0.04),0_2px_6px_-1px_rgba(16,17,20,0.05),0_12px_32px_-12px_rgba(16,17,20,0.12)];
   }
   .input {
     @apply w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-neutral-500 focus:ring-4 focus:ring-neutral-900/5;
@@ -77,3 +79,7 @@ h3,
   opacity: 1;
   transform: none;
 }
+
+/* Thin, quiet scrollbars inside panels */
+* { scrollbar-width: thin; scrollbar-color: rgba(0,0,0,0.18) transparent; }
+::selection { background: rgba(74, 255, 40, 0.35); }

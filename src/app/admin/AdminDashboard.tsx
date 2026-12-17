@@ -41,7 +41,7 @@ function TopList({ title, rows, empty }: { title: string; rows: Count[]; empty: 
   const max = Math.max(1, ...rows.map((r) => r.count));
   return (
     <div className="card p-4">
-      <h3 className="mb-3 border-l-2 border-[var(--accent)] pl-2 text-sm font-semibold">{title}</h3>
+      <h3 className="mb-3 text-[13px] font-semibold tracking-tight text-neutral-900">{title}</h3>
       {rows.length === 0 ? <p className="text-xs text-neutral-400">{empty}</p> : (
         <ul className="space-y-1.5 text-sm">
           {rows.map((r) => (
@@ -134,7 +134,7 @@ export function AdminDashboard() {
         </div>
 
         <div className="card p-4">
-          <h3 className="mb-3 border-l-2 border-[var(--accent)] pl-2 text-sm font-semibold">Page views, last 30 days</h3>
+          <h3 className="mb-3 text-[13px] font-semibold tracking-tight text-neutral-900">Page views, last 30 days</h3>
           {!stats.tracking && <p className="text-xs text-neutral-500">Visitor counting starts after this update; numbers will fill in over the next days.</p>}
           <div className="flex h-40 items-end gap-1">
             {stats.days.map((d) => (
@@ -208,7 +208,7 @@ export function AdminDashboard() {
         </section>
 
         <section className="card p-4">
-          <h3 className="mb-3 border-l-2 border-[var(--accent)] pl-2 text-sm font-semibold">Latest activity</h3>
+          <h3 className="mb-3 text-[13px] font-semibold tracking-tight text-neutral-900">Latest activity</h3>
           {stats.activity.length === 0 ? <p className="text-xs text-neutral-400">No notes yet.</p> : (
             <ul className="space-y-1.5 text-sm">
               {stats.activity.map((a, i) => (

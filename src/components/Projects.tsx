@@ -138,7 +138,7 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div>
-          <h2 className="mb-3 border-l-2 border-[var(--accent)] pl-2 text-sm font-semibold uppercase tracking-wide text-neutral-600">Your projects</h2>
+          <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">Your projects</h2>
           {projects === null ? (
             <div className="grid gap-4 sm:grid-cols-2">
               {[0, 1].map((i) => <div key={i} className="card h-40 animate-pulse bg-neutral-50" />)}
@@ -179,7 +179,7 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
             </ul>
           )}
 
-          <h2 className="mb-3 mt-8 border-l-2 border-[var(--accent)] pl-2 text-sm font-semibold uppercase tracking-wide text-neutral-600">Recent activity</h2>
+          <h2 className="mb-3 mt-8 text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">Recent activity</h2>
           <div className="card divide-y divide-neutral-100">
             {feed.notes.length === 0 && feed.snapshots.length === 0 ? (
               <p className="p-5 text-sm text-neutral-400">Nothing yet. Notes and model updates from all your projects show up here.</p>

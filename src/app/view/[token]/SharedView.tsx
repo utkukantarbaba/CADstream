@@ -118,7 +118,7 @@ export function SharedView() {
         </section>
         <aside className="card flex h-[50vh] w-full shrink-0 flex-col overflow-hidden lg:h-auto lg:w-80">
           <div className="flex items-center justify-between border-b border-neutral-200 bg-neutral-50 p-3">
-            <h2 className="border-l-2 border-[var(--accent)] pl-2 text-sm font-semibold text-neutral-800">Team notes</h2>
+            <h2 className="text-[13px] font-semibold tracking-tight text-neutral-900">Team notes</h2>
             <label className="flex items-center gap-1 text-xs text-neutral-500">
               <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} /> Show resolved
             </label>

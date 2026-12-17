@@ -3,6 +3,7 @@ import { Box, ChevronUp, Eye, EyeOff, Folder, Grid2x2, LandPlot, ListTree, MapPi
 import {
   Bounds,
   Environment,
+  Grid,
   Html,
   Lightformer,
   Line,
@@ -566,7 +567,7 @@ export default function ModelViewer(props: Props) {
 
   return (
     <div
-      className={`relative h-full w-full overflow-hidden bg-[radial-gradient(ellipse_at_top,#62656b_0%,#3a3c41_50%,#1c1d20_100%)] ${props.pinMode || mode === "measure" ? "cursor-crosshair" : ""}`}
+      className={`relative h-full w-full overflow-hidden bg-[radial-gradient(120%_90%_at_50%_20%,#6a6e75_0%,#3d4045_45%,#202226_80%,#16171a_100%)] ${props.pinMode || mode === "measure" ? "cursor-crosshair" : ""}`}
     >
       {!props.url && props.emptyText !== null && (
         <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-neutral-300">
@@ -612,7 +613,7 @@ export default function ModelViewer(props: Props) {
           </Suspense>
         )}
         <SceneSync model={model} hidden={hidden} selected={shownSelected} edges={edges} planes={planes} />
-        {!field && <gridHelper args={[10, 50, "#6d7076", "#4a4c51"]} />}
+        {!field && <Grid position={[0, -0.0005, 0]} infiniteGrid cellSize={0.1} cellThickness={0.6} cellColor="#4b4e54" sectionSize={1} sectionThickness={1} sectionColor="#64686f" fadeDistance={14} fadeStrength={1.6} followCamera={false} />}
         {field && <FieldScene robot={worldBox} />}
         <RobotDrive active={field && mode === "move"} box={worldBox} drive={drive} setDrive={setDrive} />
         <OrbitControls makeDefault zoomToCursor={field} />
@@ -727,7 +728,7 @@ export default function ModelViewer(props: Props) {
             </div>
           )}
           {/* Toolbar */}
-          <div className="absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto rounded-xl bg-neutral-950/85 p-1 shadow-xl ring-1 ring-white/10 backdrop-blur">
+          <div className="absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto rounded-xl bg-neutral-950/75 p-1 shadow-[0_10px_30px_-8px_rgba(0,0,0,0.6)] ring-1 ring-white/10 backdrop-blur-md">
             <button className={`${btn} ${panel ? btnOn : ""}`} onClick={() => setPanel(!panel)} title="Part list"><ListTree className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Parts</button>
             <span className="mx-0.5 h-5 w-px bg-white/15" />
             <button className={`${btn} ${mode === "select" && !props.pinMode ? btnOn : ""}`} onClick={() => {

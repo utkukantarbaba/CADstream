@@ -497,7 +497,7 @@ export function Workspace() {
 
           <div className="min-h-0 flex-1 overflow-y-auto">
             <section className="border-b border-neutral-200 p-4">
-              <h2 className="mb-2 flex items-center border-l-2 border-[var(--accent)] pl-2 text-xs font-semibold uppercase tracking-wide text-neutral-600">
+              <h2 className="mb-2 flex items-center text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">
                 Members · {members.length}
                 <span className="ml-auto flex items-center gap-1 font-medium normal-case tracking-normal text-[var(--accent-ink)]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />{onlineMembers.length} viewing now
@@ -541,7 +541,7 @@ export function Workspace() {
               {memberErr && <p className="mt-2 text-xs text-red-600">{memberErr}</p>}
             </section>
             <section className="p-4">
-              <h2 className="mb-2 border-l-2 border-[var(--accent)] pl-2 text-xs font-semibold uppercase tracking-wide text-neutral-600">Recently edited in Onshape</h2>
+              <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">Recently edited in Onshape</h2>
               {recentEdits.length > 0 ? (
                 <ul className="space-y-2.5">
                   {recentEdits.slice(0, 10).map((e, i) => (
