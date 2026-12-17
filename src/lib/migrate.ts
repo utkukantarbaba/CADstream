@@ -2,12 +2,58 @@ import postgres from "postgres";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 /**
- * Small, idempotent schema updates the app applies by itself, so nobody has to paste SQL into
- * Supabase. Uses the Postgres URL that the Supabase→Vercel integration adds to the environment.
+ * Small schema updates the app applies by itself, so nobody has to paste SQL into Supabase.
+ * Uses the Postgres URL that the Supabase→Vercel integration adds to the environment.
+ * Each step runs once, in order; public.app_schema remembers how far the database is.
  */
-const MIGRATIONS = [
-  "alter table public.teams add column if not exists logo_url text",
+const STEPS: string[][] = [
+  // 1: project logos
+  ["alter table public.teams add column if not exists logo_url text"],
+  // 2: richer notes (saved camera view, part, assignee, priority, due date, image), viewer role, share links
+  [
+    "alter table public.notes add column if not exists camera jsonb",
+    "alter table public.notes add column if not exists part_name text",
+    "alter table public.notes add column if not exists assignee_id uuid references auth.users(id) on delete set null",
+    "alter table public.notes add column if not exists assignee_name text",
+    "alter table public.notes add column if not exists priority text check (priority in ('low', 'high', 'critical'))",
+    "alter table public.notes add column if not exists due_date date",
+    "alter table public.notes add column if not exists image_url text",
+    "alter table public.teams add column if not exists share_token text unique",
+    "alter table public.team_members drop constraint if exists team_members_role_check",
+    "alter table public.team_members add constraint team_members_role_check check (role in ('owner', 'member', 'viewer'))",
+    `create or replace function public.can_edit_team(t uuid)
+       returns boolean language sql stable security definer set search_path = public as $$
+       select exists (select 1 from team_members where team_id = t and user_id = auth.uid() and role in ('owner', 'member'));
+     $$`,
+    "grant execute on function public.can_edit_team(uuid) to authenticated",
+    `drop policy if exists "members write notes" on public.notes`,
+    `create policy "members write notes" on public.notes for insert
+       with check (public.can_edit_team(team_id) and author_id = auth.uid())`,
+    `drop policy if exists "author or owner updates notes" on public.notes`,
+    `create policy "author or owner updates notes" on public.notes for update using (public.can_edit_team(team_id))`,
+    `drop policy if exists "owner changes roles" on public.team_members`,
+    `create policy "owner changes roles" on public.team_members for update
+       using (public.is_team_owner(team_id) and role <> 'owner') with check (role in ('member', 'viewer'))`,
+    "grant update (role) on public.team_members to authenticated",
+  ],
+  // 3: anonymous page view counter for the admin page (server writes it; no client access)
+  [
+    `create table if not exists public.page_views (
+       id bigint generated always as identity primary key,
+       at timestamptz not null default now(),
+       path text not null,
+       visitor text not null,
+       user_id uuid references auth.users(id) on delete set null,
+       country text,
+       referrer text
+     )`,
+    "create index if not exists page_views_at_idx on public.page_views(at desc)",
+    "alter table public.page_views enable row level security",
+    "grant all on public.page_views to service_role",
+  ],
 ];
+
+export const SCHEMA_VERSION = STEPS.length;
 
 function dbUrl() {
   return process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_URL || process.env.DATABASE_URL || null;
@@ -18,19 +64,32 @@ export async function hasLogoColumn() {
   return !error;
 }
 
-let running: Promise<boolean> | null = null;
+let running: Promise<number | false> | null = null;
 
-/** Runs the migrations once per server instance; returns false when no database URL is available */
-export function ensureSchema(): Promise<boolean> {
+/**
+ * Brings the schema up to date once per server instance.
+ * Returns the schema version, or false when no database URL is available.
+ */
+export function ensureSchema(): Promise<number | false> {
   running ??= (async () => {
     const url = dbUrl();
     if (!url) return false;
     const sql = postgres(url, { ssl: "require", max: 1, prepare: false, idle_timeout: 5 });
     try {
-      for (const m of MIGRATIONS) await sql.unsafe(m);
+      await sql.unsafe(`create table if not exists public.app_schema (id int primary key default 1 check (id = 1), version int not null default 0)`);
+      await sql.unsafe("alter table public.app_schema enable row level security");
+      await sql.unsafe("insert into public.app_schema (id, version) values (1, 0) on conflict (id) do nothing");
+      const [{ version }] = await sql.unsafe<{ version: number }[]>("select version from public.app_schema where id = 1");
+      if (version >= STEPS.length) return version;
+      for (let v = version; v < STEPS.length; v++) {
+        await sql.begin(async (tx) => {
+          for (const stmt of STEPS[v]) await tx.unsafe(stmt);
+          await tx.unsafe(`update public.app_schema set version = ${v + 1} where id = 1`);
+        });
+      }
       // Let the Supabase REST API see new columns right away
       await sql.unsafe("notify pgrst, 'reload schema'");
-      return true;
+      return STEPS.length;
     } finally {
       await sql.end({ timeout: 5 });
     }

@@ -1,15 +1,14 @@
 import { connection } from "next/server";
-import { ensureSchema, hasLogoColumn, waitForLogoColumn } from "@/lib/migrate";
+import { ensureSchema, SCHEMA_VERSION } from "@/lib/migrate";
 
-/** Health check: reports (and if needed applies) the app's own small schema updates. No secrets are returned. */
+/** Health check: applies the app's own small schema updates if needed and reports the version. No secrets are returned. */
 export async function GET() {
   await connection();
   try {
-    if (await hasLogoColumn()) return Response.json({ logoColumn: true, migrated: false });
-    const ran = await ensureSchema();
-    if (!ran) return Response.json({ logoColumn: false, migrated: false, reason: "no database URL in env" });
-    return Response.json({ logoColumn: await waitForLogoColumn(), migrated: true });
+    const version = await ensureSchema();
+    if (version === false) return Response.json({ ok: false, reason: "no database URL in env" });
+    return Response.json({ ok: version >= SCHEMA_VERSION, version, expected: SCHEMA_VERSION });
   } catch (e) {
-    return Response.json({ logoColumn: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    return Response.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });
   }
 }

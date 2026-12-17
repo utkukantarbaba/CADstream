@@ -59,7 +59,7 @@ export async function POST(req: Request) {
 
     case "onshape.model.lifecycle.createversion":
       after(() =>
-        startExport(teamId, "version", "Onshape versiyonu").catch((e) => console.error(e)),
+        startExport(teamId, "version", "Onshape version").catch((e) => console.error(e)),
       );
       break;
 

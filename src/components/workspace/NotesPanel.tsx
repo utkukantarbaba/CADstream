@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState } from "react";
 import { initialsOf } from "@/components/ProfileMenu";
 import { supabase } from "@/lib/supabase/browser";
-import { KIND_COLOR, KIND_LABEL, timeAgo, type Note, type NoteKind, type Vec3 } from "@/lib/types";
+import { type CamView, KIND_COLOR, KIND_LABEL, PRIORITY_LABEL, PRIORITY_STYLE, timeAgo, type Note, type NoteKind, type Priority, type Vec3 } from "@/lib/types";
 
 type Props = {
   teamId: string;
@@ -11,6 +11,16 @@ type Props = {
   isOwner: boolean;
   notes: Note[];
   memberNames: string[];
+  /** Members who can be assigned a note */
+  people: { id: string; name: string }[];
+  /** View-only members can read but not write */
+  readOnly?: boolean;
+  /** Current camera of the 3D view, saved with a note */
+  getView: () => CamView | null;
+  /** Part under the pending pin */
+  pendingPart: string | null;
+  /** Fly the 3D view to a note's saved camera / part */
+  onOpenView: (n: Note) => void;
   pinIndex: Map<string, number>;
   currentSnapshotId: string | null;
   selectedNoteId: string | null;
@@ -22,8 +32,17 @@ type Props = {
   onDeleted: (id: string) => void;
 };
 
-type Filter = "open" | "all" | "resolved" | "mine" | "mentions";
-type Sort = "newest" | "oldest" | "active";
+type Filter = "open" | "all" | "resolved" | "mine" | "mentions" | "assigned";
+type Sort = "newest" | "oldest" | "active" | "priority" | "due";
+
+const PRIORITY_RANK: Record<string, number> = { critical: 0, high: 1, normal: 2, low: 3 };
+
+/** "Dec 20", red when overdue */
+function dueLabel(d: string) {
+  const date = new Date(`${d}T23:59:59`);
+  const text = date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return { text, overdue: date.getTime() < Date.now() };
+}
 
 /** "@Name" tokens: a name may contain spaces, so match against the known member names */
 function mentionsIn(body: string, names: string[]): string[] {
@@ -114,6 +133,11 @@ export function NotesPanel(p: Props) {
   const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
+  const [details, setDetails] = useState(false);
+  const [assignee, setAssignee] = useState("");
+  const [priority, setPriority] = useState<Priority | "">("");
+  const [due, setDue] = useState("");
+  const [withView, setWithView] = useState(false);
 
   const names = useMemo(() => [...new Set(p.memberNames)], [p.memberNames]);
   const roots = useMemo(() => p.notes.filter((n) => !n.parent_id), [p.notes]);
@@ -133,17 +157,21 @@ export function NotesPanel(p: Props) {
     resolved: roots.filter((n) => n.resolved).length,
     mine: roots.filter((n) => n.author_id === p.userId).length,
     mentions: roots.filter(mentionsMe).length,
+    assigned: roots.filter((n) => n.assignee_id === p.userId && !n.resolved).length,
   };
 
   const q = search.trim().toLowerCase();
   const shown = roots
     .filter((n) =>
       filter === "all" ? true : filter === "open" ? !n.resolved : filter === "resolved" ? n.resolved
-        : filter === "mine" ? n.author_id === p.userId : mentionsMe(n))
+        : filter === "mine" ? n.author_id === p.userId
+          : filter === "assigned" ? n.assignee_id === p.userId && !n.resolved : mentionsMe(n))
     .filter((n) => kindFilter === "any" || n.kind === kindFilter)
     .filter((n) => !q || [n, ...(repliesOf.get(n.id) ?? [])].some((x) => x.body.toLowerCase().includes(q) || x.author_name.toLowerCase().includes(q)))
     .sort((a, b) =>
-      sort === "oldest" ? a.created_at.localeCompare(b.created_at)
+      sort === "priority" ? PRIORITY_RANK[a.priority ?? "normal"] - PRIORITY_RANK[b.priority ?? "normal"] || b.created_at.localeCompare(a.created_at)
+        : sort === "due" ? (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || b.created_at.localeCompare(a.created_at)
+        : sort === "oldest" ? a.created_at.localeCompare(b.created_at)
         : sort === "active" ? lastActivity(b).localeCompare(lastActivity(a))
           : b.created_at.localeCompare(a.created_at));
 
@@ -151,6 +179,15 @@ export function NotesPanel(p: Props) {
     if (!body.trim() || posting) return;
     setError(null);
     setPosting(true);
+    const who = p.people.find((m) => m.id === assignee);
+    const camera = withView ? p.getView() : null;
+    const extra = {
+      ...(camera ? { camera } : {}),
+      ...(p.pendingPin && p.pendingPart ? { part_name: p.pendingPart } : {}),
+      ...(who ? { assignee_id: who.id, assignee_name: who.name } : {}),
+      ...(priority ? { priority } : {}),
+      ...(due ? { due_date: due } : {}),
+    };
     const { error } = await supabase().from("notes").insert({
       team_id: p.teamId,
       author_id: p.userId,
@@ -159,16 +196,27 @@ export function NotesPanel(p: Props) {
       body: body.trim(),
       position: p.pendingPin,
       snapshot_id: p.currentSnapshotId,
+      ...extra,
     });
     setPosting(false);
     if (error) return setError(error.message);
     setBody("");
+    setAssignee("");
+    setPriority("");
+    setDue("");
+    setWithView(false);
     p.clearPendingPin();
     if (filter === "resolved") setFilter("open");
   }
 
   return (
     <div className="flex h-full flex-col">
+      {p.readOnly ? (
+        <div className="space-y-1 border-b border-neutral-200 bg-neutral-50 p-3">
+          <h2 className="border-l-2 border-[var(--accent)] pl-2 text-sm font-semibold text-neutral-800">Team notes</h2>
+          <p className="text-xs text-neutral-500">You have view-only access. Ask the project owner if you need to write notes.</p>
+        </div>
+      ) : (
       <form onSubmit={(e) => { e.preventDefault(); add(); }} className="space-y-2.5 border-b border-neutral-200 bg-neutral-50 p-3">
         <div className="flex items-baseline justify-between">
           <h2 className="border-l-2 border-[var(--accent)] pl-2 text-sm font-semibold text-neutral-800">Team notes</h2>
@@ -197,8 +245,32 @@ export function NotesPanel(p: Props) {
             {posting ? "Posting…" : "Post"}
           </button>
         </div>
+        {details && (
+          <div className="grid grid-cols-2 gap-1.5 text-xs">
+            <select className="input col-span-2 py-1 text-xs" value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="Assign to">
+              <option value="">Not assigned</option>
+              {p.people.map((m) => <option key={m.id} value={m.id}>Assign to {m.name}{m.id === p.userId ? " (me)" : ""}</option>)}
+            </select>
+            <select className="input py-1 text-xs" value={priority} onChange={(e) => setPriority(e.target.value as Priority | "")} aria-label="Priority">
+              <option value="">Normal priority</option>
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="low">Low</option>
+            </select>
+            <input type="date" className="input py-1 text-xs" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Due date" title="Due date" />
+          </div>
+        )}
+        <div className="flex items-center gap-3 text-xs">
+          <button type="button" className="font-medium text-neutral-500 hover:text-neutral-900" onClick={() => setDetails(!details)}>
+            {details ? "− Hide details" : "+ Assign, priority, due date"}
+          </button>
+          <label className="ml-auto flex cursor-pointer items-center gap-1 text-neutral-500" title="Save the current camera angle with the note, so others see exactly what you see">
+            <input type="checkbox" checked={withView} onChange={(e) => setWithView(e.target.checked)} /> 🎥 Save view
+          </label>
+        </div>
         {error && <p className="text-xs text-red-600">{error}</p>}
       </form>
+      )}
 
       <div className="space-y-2 border-b border-neutral-100 px-3 py-2">
         <div className="relative">
@@ -206,11 +278,11 @@ export function NotesPanel(p: Props) {
           <input className="input py-1.5 pl-7 text-xs" placeholder="Search notes and replies" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <div className="flex flex-wrap gap-1 text-xs">
-          {([["open", "Open"], ["all", "All"], ["resolved", "Resolved"], ["mine", "Mine"], ["mentions", "@Me"]] as const).map(([f, label]) => (
+          {([["open", "Open"], ["assigned", "For me"], ["mentions", "@Me"], ["mine", "Mine"], ["resolved", "Resolved"], ["all", "All"]] as const).map(([f, label]) => (
             <button key={f} onClick={() => setFilter(f)}
               className={`flex items-center gap-1 rounded-full px-2.5 py-1 font-medium transition ${filter === f ? "bg-neutral-900 text-white" : "text-neutral-500 hover:bg-neutral-100"}`}>
               {label}
-              <span className={`rounded-full px-1.5 text-[10px] ${filter === f ? "bg-white/20" : "bg-neutral-100"} ${f === "mentions" && counts.mentions > 0 && filter !== f ? "bg-[#4aff28]/40 text-neutral-900" : ""}`}>{counts[f]}</span>
+              <span className={`rounded-full px-1.5 text-[10px] ${filter === f ? "bg-white/20" : "bg-neutral-100"} ${(f === "mentions" || f === "assigned") && counts[f] > 0 && filter !== f ? "bg-[#4aff28]/40 text-neutral-900" : ""}`}>{counts[f]}</span>
             </button>
           ))}
         </div>
@@ -222,6 +294,8 @@ export function NotesPanel(p: Props) {
           <select className="input flex-1 py-1 text-xs" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
             <option value="newest">Newest first</option>
             <option value="active">Recent activity</option>
+            <option value="priority">Priority</option>
+            <option value="due">Due date</option>
             <option value="oldest">Oldest first</option>
           </select>
         </div>
@@ -241,7 +315,7 @@ export function NotesPanel(p: Props) {
         {shown.map((n) => (
           <NoteItem key={n.id} note={n} replies={repliesOf.get(n.id) ?? []} pinNo={p.pinIndex.get(n.id)}
             selected={p.selectedNoteId === n.id} onSelect={() => p.onSelectNote(p.selectedNoteId === n.id ? null : n.id)}
-            canDelete={n.author_id === p.userId || p.isOwner} names={names} {...p} />
+            canDelete={!p.readOnly && (n.author_id === p.userId || p.isOwner)} names={names} {...p} />
         ))}
       </ul>
     </div>
@@ -249,11 +323,13 @@ export function NotesPanel(p: Props) {
 }
 
 function NoteItem({
-  note, replies, pinNo, selected, onSelect, canDelete, teamId, userId, userName, onDeleted, names, isOwner,
+  note, replies, pinNo, selected, onSelect, canDelete, teamId, userId, userName, onDeleted, names, isOwner, people, readOnly, onOpenView,
 }: {
   note: Note; replies: Note[]; pinNo?: number; selected: boolean; onSelect: () => void; names: string[];
   canDelete: boolean; teamId: string; userId: string; userName: string; onDeleted: (id: string) => void; isOwner: boolean;
+  people: { id: string; name: string }[]; readOnly?: boolean; onOpenView: (n: Note) => void;
 }) {
+  const [editDetails, setEditDetails] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [reply, setReply] = useState("");
   const [replying, setReplying] = useState(false);
@@ -279,6 +355,11 @@ function NoteItem({
     const { error } = await sb.from("notes").update({ body: draft.trim() }).eq("id", note.id);
     if (error) return setErr(error.message);
     setEditing(false);
+  }
+  async function setDetail(patch: Partial<Note>) {
+    setErr(null);
+    const { error } = await sb.from("notes").update(patch).eq("id", note.id);
+    if (error) setErr(error.message);
   }
   async function remove(id: string) {
     setErr(null);
@@ -325,10 +406,50 @@ function NoteItem({
               Pinned on model
             </span>
           )}
+          {note.part_name && (
+            <span className="max-w-full truncate rounded-full bg-neutral-100 px-2 py-0.5 font-medium text-neutral-600" title={`Part: ${note.part_name}`}>⚙ {note.part_name}</span>
+          )}
+          {note.priority && <span className={`rounded-full px-2 py-0.5 font-semibold ${PRIORITY_STYLE[note.priority]}`}>{PRIORITY_LABEL[note.priority]}</span>}
+          {note.assignee_name && (
+            <span className={`rounded-full px-2 py-0.5 font-medium ${note.assignee_id === userId ? "bg-[#4aff28]/30 text-neutral-900" : "bg-neutral-100 text-neutral-600"}`}>→ {note.assignee_id === userId ? "You" : note.assignee_name}</span>
+          )}
+          {note.due_date && (() => {
+            const d = dueLabel(note.due_date);
+            return <span className={`rounded-full px-2 py-0.5 font-medium ${d.overdue && !note.resolved ? "bg-red-100 text-red-700" : "bg-neutral-100 text-neutral-600"}`}>Due {d.text}</span>;
+          })()}
+          {(note.camera || note.part_name) && (
+            <button className="rounded-full bg-neutral-900 px-2 py-0.5 font-medium text-white hover:bg-neutral-700"
+              onClick={(e) => { e.stopPropagation(); onOpenView(note); }} title="Show this in the 3D view">
+              🎥 {note.camera ? "Open view" : "Show part"}
+            </button>
+          )}
           {note.resolved && <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">✓ Resolved</span>}
           {replies.length > 0 && <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-600">💬 {replies.length}</span>}
         </div>
 
+        {editDetails && !readOnly && (
+          <div className="mt-2 grid grid-cols-2 gap-1.5 text-xs" onClick={(e) => e.stopPropagation()}>
+            <select className="input col-span-2 py-1 text-xs" value={note.assignee_id ?? ""} aria-label="Assign to"
+              onChange={(e) => {
+                const who = people.find((m) => m.id === e.target.value);
+                setDetail({ assignee_id: who?.id ?? null, assignee_name: who?.name ?? null });
+              }}>
+              <option value="">Not assigned</option>
+              {people.map((m) => <option key={m.id} value={m.id}>Assign to {m.name}{m.id === userId ? " (me)" : ""}</option>)}
+            </select>
+            <select className="input py-1 text-xs" value={note.priority ?? ""} aria-label="Priority"
+              onChange={(e) => setDetail({ priority: (e.target.value || null) as Priority | null })}>
+              <option value="">Normal priority</option>
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="low">Low</option>
+            </select>
+            <input type="date" className="input py-1 text-xs" value={note.due_date ?? ""} aria-label="Due date"
+              onChange={(e) => setDetail({ due_date: e.target.value || null })} />
+          </div>
+        )}
+
+        {!readOnly && (
         <div className="mt-2 flex items-center gap-3 text-xs font-medium text-neutral-500" onClick={(e) => e.stopPropagation()}>
           <button className="hover:text-neutral-900" onClick={() => setReplying(!replying)}>Reply</button>
           <button className={note.resolved ? "hover:text-neutral-900" : "text-emerald-700 hover:text-emerald-800"}
@@ -336,12 +457,14 @@ function NoteItem({
             {note.resolved ? "Reopen" : "✓ Resolve"}
           </button>
           {note.author_id === userId && !editing && <button className="hover:text-neutral-900" onClick={() => setEditing(true)}>Edit</button>}
+          <button className={editDetails ? "text-neutral-900" : "hover:text-neutral-900"} onClick={() => setEditDetails(!editDetails)}>Details</button>
           {canDelete && <button className="ml-auto text-red-600 opacity-70 hover:opacity-100" onClick={() => remove(note.id)}>Delete</button>}
         </div>
+        )}
         {err && <p className="mt-1 text-xs text-red-600">{err}</p>}
       </div>
 
-      {(replies.length > 0 || replying) && (
+      {(replies.length > 0 || (replying && !readOnly)) && (
         <div className="space-y-2 rounded-b-xl border-t border-neutral-100 bg-neutral-50 px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
           {replies.length > visibleReplies.length && (
             <button className="text-xs font-medium text-neutral-500 hover:text-neutral-900" onClick={() => setShowAll(true)}>
@@ -355,7 +478,7 @@ function NoteItem({
                 <div className="flex items-center gap-1.5">
                   <span className="font-semibold text-neutral-800">{r.author_name}</span>
                   <span className="text-neutral-400">{timeAgo(r.created_at)}</span>
-                  {(r.author_id === userId || isOwner) && (
+                  {!readOnly && (r.author_id === userId || isOwner) && (
                     <button className="ml-auto text-neutral-400 hover:text-red-600" onClick={() => remove(r.id)} title="Delete reply">✕</button>
                   )}
                 </div>
@@ -363,7 +486,7 @@ function NoteItem({
               </div>
             </div>
           ))}
-          {replying ? (
+          {readOnly ? null : replying ? (
             <div className="space-y-1.5">
               <MentionBox value={reply} onChange={setReply} names={names.filter((n) => n !== userName)} onSubmit={sendReply} rows={2} autoFocus placeholder="Write a reply… (Ctrl/⌘ + Enter)" />
               <div className="flex justify-end gap-2 text-xs">

@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, supabase } from "@/lib/supabase/browser";
-import { timeAgo, type Assembly, type Note, type OnshapeLink, type Snapshot, type Team, type Vec3 } from "@/lib/types";
+import { timeAgo, type Assembly, type Note, type OnshapeLink, type Role, type Snapshot, type Team, type Vec3 } from "@/lib/types";
+import type { ViewerHandle } from "./ModelViewer";
+import { ShareDialog } from "./ShareDialog";
 import { initialsOf } from "@/components/ProfileMenu";
 import { LogoEditor, TeamLogo } from "@/components/TeamLogo";
 import { ProjectSwitcher, TopBar } from "@/components/TopBar";
@@ -20,7 +22,7 @@ const ModelViewer = dynamic(() => import("./ModelViewer"), {
 
 const AUTO_MIN = Number(process.env.NEXT_PUBLIC_AUTO_SYNC_MIN_MINUTES ?? 1440);
 
-type Member = { user_id: string; display_name: string; role: "owner" | "member"; joined_at: string; last_seen_at?: string | null };
+type Member = { user_id: string; display_name: string; role: Role; joined_at: string; last_seen_at?: string | null };
 
 type Row = { id: string };
 function upsertById<T extends Row>(list: T[], row: T) {
@@ -36,7 +38,7 @@ export function Workspace() {
   const router = useRouter();
   const session = useSession();
   const [team, setTeam] = useState<Team | null>(null);
-  const [role, setRole] = useState<"owner" | "member" | null>(null);
+  const [role, setRole] = useState<Role | null>(null);
   const [link, setLink] = useState<OnshapeLink | null>(null);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
@@ -56,6 +58,11 @@ export function Workspace() {
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
   const [pinMode, setPinMode] = useState(false);
   const [pendingPin, setPendingPin] = useState<Vec3 | null>(null);
+  const [pendingPart, setPendingPart] = useState<string | null>(null);
+  const viewerRef = useRef<ViewerHandle | null>(null);
+  const [showShare, setShowShare] = useState(false);
+  const [memberMenu, setMemberMenu] = useState<string | null>(null);
+  const [memberErr, setMemberErr] = useState<string | null>(null);
   const [zUp, setZUp] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
@@ -80,6 +87,12 @@ export function Workspace() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Apply pending database updates (idempotent, once per browser session)
+  useEffect(() => {
+    if (sessionStorage.getItem("cadstream-setup-v2")) return;
+    fetch("/api/setup").then((r) => r.json()).then((r) => { if (r.ok) sessionStorage.setItem("cadstream-setup-v2", "1"); }).catch(() => {});
   }, []);
 
   // Browser tab shows the project name
@@ -300,6 +313,32 @@ export function Workspace() {
   );
   const pinIndex = useMemo(() => new Map(pinnedRoots.map((n, i) => [n.id, i + 1])), [pinnedRoots]);
 
+  // Opening a note shows what its author saw: the saved camera and the part under the pin
+  const openView = useCallback((n: Note) => {
+    const v = viewerRef.current;
+    if (!v) return;
+    if (n.part_name) v.focusPart(n.part_name);
+    if (n.camera) v.setView(n.camera);
+  }, []);
+  const selectNote = useCallback((id: string | null) => {
+    setSelectedNoteId(id);
+    const n = id ? notes.find((x) => x.id === id) : null;
+    if (n && (n.camera || n.part_name)) openView(n);
+  }, [notes, openView]);
+
+  const changeRole = useCallback(async (userId: string, next: Role | "remove") => {
+    if (!team) return;
+    setMemberErr(null);
+    setMemberMenu(null);
+    const sb = supabase();
+    const q = next === "remove"
+      ? sb.from("team_members").delete({ count: "exact" }).eq("team_id", team.id).eq("user_id", userId)
+      : sb.from("team_members").update({ role: next }, { count: "exact" }).eq("team_id", team.id).eq("user_id", userId);
+    const { error, count } = await q;
+    if (error || !count) return setMemberErr(error?.message ?? "That did not work. Try reloading the page.");
+    setMembers((ms) => next === "remove" ? ms.filter((m) => m.user_id !== userId) : ms.map((m) => (m.user_id === userId ? { ...m, role: next } : m)));
+  }, [team]);
+
 
   if (error) {
     return (
@@ -317,6 +356,7 @@ export function Workspace() {
   if (!session || !team) return <WorkspaceSkeleton />;
 
   const isOwner = role === "owner";
+  const isViewer = role === "viewer";
   const onlineMembers = members.filter((m) => online.has(m.user_id));
   // Viewing now first, then most recently seen
   const sortedMembers = [...members].sort((a, b) =>
@@ -373,7 +413,12 @@ export function Workspace() {
                   <span className="text-neutral-400">Invite code</span>
                   <code className="font-semibold text-white">{team.invite_code}</code>
                 </div>
-                <button className="btn-ghost-dark w-full py-1.5" onClick={() => setShowSettings(true)}>Onshape settings</button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button className="btn-ghost-dark py-1.5" onClick={() => setShowSettings(true)}>Onshape settings</button>
+                  <button className="btn-ghost-dark py-1.5" onClick={() => setShowShare(true)} title="A read-only link for mentors, sponsors or judges">
+                    {team.share_token ? "🔗 Shared" : "🔗 Share link"}
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -402,10 +447,26 @@ export function Workspace() {
                         </span>
                       </span>
                       {m.role === "owner" && <span className="chip ml-auto py-0 text-[10px]">Owner</span>}
+                      {m.role === "viewer" && <span className="chip ml-auto py-0 text-[10px]" title="Can look and read notes, cannot write">View only</span>}
+                      {isOwner && m.role !== "owner" && (
+                        <span className={`relative ${m.role === "viewer" ? "" : "ml-auto"}`}>
+                          <button className="rounded px-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-800" aria-label={`Manage ${m.display_name}`}
+                            onClick={() => setMemberMenu(memberMenu === m.user_id ? null : m.user_id)}>⋯</button>
+                          {memberMenu === m.user_id && (
+                            <span className="absolute right-0 top-6 z-30 flex w-44 flex-col overflow-hidden rounded-lg border border-neutral-200 bg-white py-1 text-left text-xs shadow-xl">
+                              {m.role === "viewer"
+                                ? <button className="px-3 py-1.5 text-left hover:bg-neutral-100" onClick={() => changeRole(m.user_id, "member")}>Allow writing notes</button>
+                                : <button className="px-3 py-1.5 text-left hover:bg-neutral-100" onClick={() => changeRole(m.user_id, "viewer")}>Make view only</button>}
+                              <button className="px-3 py-1.5 text-left text-red-600 hover:bg-red-50" onClick={() => changeRole(m.user_id, "remove")}>Remove from project</button>
+                            </span>
+                          )}
+                        </span>
+                      )}
                     </li>
                   );
                 })}
               </ul>
+              {memberErr && <p className="mt-2 text-xs text-red-600">{memberErr}</p>}
             </section>
             <section className="p-4">
               <h2 className="mb-2 border-l-2 border-[var(--accent)] pl-2 text-xs font-semibold uppercase tracking-wide text-neutral-600">Recently edited in Onshape</h2>
@@ -480,19 +541,21 @@ export function Workspace() {
               <label className="flex items-center gap-1 rounded-full bg-black/40 px-3 py-1.5 text-xs text-white backdrop-blur">
                 <input type="checkbox" checked={zUp} onChange={(e) => setZUp(e.target.checked)} /> Z up
               </label>
-              {link && <button className="btn-primary py-1.5" onClick={manualSync} disabled={!!pending}>Update now</button>}
+              {link && !isViewer && <button className="btn-primary py-1.5" onClick={manualSync} disabled={!!pending}>Update now</button>}
             </div>
             <ModelViewer
               url={shownSnap ? modelUrl : null}
               pins={pinnedRoots}
               selectedNoteId={selectedNoteId}
-              onSelectNote={setSelectedNoteId}
+              onSelectNote={selectNote}
               pinMode={pinMode}
               pendingPin={pendingPin}
-              onPlacePin={(p) => {
+              onPlacePin={(p, part) => {
                 setPendingPin(p);
+                setPendingPart(part);
                 setPinMode(false);
               }}
+              handleRef={viewerRef}
               zUp={zUp}
               onReady={clearModelStatus}
             />
@@ -518,20 +581,29 @@ export function Workspace() {
             isOwner={isOwner}
             notes={notes}
             memberNames={members.map((m) => m.display_name)}
+            people={members.filter((m) => m.role !== "viewer").map((m) => ({ id: m.user_id, name: m.display_name }))}
+            readOnly={isViewer}
+            getView={() => viewerRef.current?.getView() ?? null}
+            pendingPart={pendingPart}
+            onOpenView={openView}
             onDeleted={(id) => setNotes((x) => x.filter((n) => n.id !== id && n.parent_id !== id))}
             pinIndex={pinIndex}
             currentSnapshotId={shownSnapId}
             selectedNoteId={selectedNoteId}
-            onSelectNote={setSelectedNoteId}
+            onSelectNote={selectNote}
             pinMode={pinMode}
             setPinMode={setPinMode}
             pendingPin={pendingPin}
-            clearPendingPin={() => setPendingPin(null)}
+            clearPendingPin={() => { setPendingPin(null); setPendingPart(null); }}
           />
         </aside>
       </div>
 
       {showSettings && <OnshapeSettings team={team} link={link} onClose={() => setShowSettings(false)} />}
+      {showShare && (
+        <ShareDialog teamId={team.id} token={team.share_token ?? null} onClose={() => setShowShare(false)}
+          onChange={(share_token) => setTeam((t) => (t ? { ...t, share_token } : t))} />
+      )}
     </div>
   );
 }

@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Exo_2, Geist, Geist_Mono } from "next/font/google";
+import { Suspense } from "react";
 import { CookieNotice } from "@/components/CookieNotice";
+import { PageTracker } from "@/components/PageTracker";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin", "latin-ext"] });
@@ -33,6 +35,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className={`${geistSans.variable} ${geistMono.variable} ${display.variable} antialiased`}>
         {children}
         <CookieNotice />
+        <Suspense fallback={null}><PageTracker /></Suspense>
       </body>
     </html>
   );

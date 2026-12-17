@@ -369,15 +369,33 @@ export default function ModelViewer(props: Props) {
     viewApi.current?.fitBox(selected.size ? model.boxOf(selected) : null);
   }, [model, selected]);
 
+  // Edge lines are on by default; the Edges button turns them off and on
+  const buildingEdges = useRef(false);
+  const showEdges = useCallback(async (m: CadModel) => {
+    if (!m.edgesReady) {
+      if (buildingEdges.current) return;
+      buildingEdges.current = true;
+      setEdgeProgress(0);
+      try {
+        await m.buildEdges((f) => setEdgeProgress(f));
+      } finally {
+        buildingEdges.current = false;
+        setEdgeProgress(null);
+      }
+    }
+    setEdges(true);
+  }, []);
   const toggleEdges = useCallback(async () => {
     if (!model) return;
-    if (!model.edgesReady) {
-      setEdgeProgress(0);
-      await model.buildEdges((f) => setEdgeProgress(f));
-      setEdgeProgress(null);
-    }
-    setEdges((v) => !v);
-  }, [model]);
+    if (edges) setEdges(false);
+    else await showEdges(model);
+  }, [model, edges, showEdges]);
+  useEffect(() => {
+    if (!model) return;
+    // Give the first frame time to appear before drawing edges
+    const t = setTimeout(() => void showEdges(model), 400);
+    return () => clearTimeout(t);
+  }, [model, showEdges]);
 
   // Keyboard: Esc clears, H hide, I isolate, A show all, F fit, M measure, E edges
   useEffect(() => {

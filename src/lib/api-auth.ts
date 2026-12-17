@@ -26,6 +26,8 @@ export async function requireMember(req: Request, teamId: string, ownerOnly = fa
   if (ownerOnly && member.role !== "owner") {
     throw new HttpError(403, "Only the project owner can do this");
   }
+  // View-only members can look but not trigger anything (most actions spend Onshape API calls)
+  if (member.role === "viewer") throw new HttpError(403, "You have view-only access to this project");
   return { user: userData.user, role: member.role as "owner" | "member" };
 }
 
