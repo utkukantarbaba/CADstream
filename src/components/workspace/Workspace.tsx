@@ -428,13 +428,15 @@ export function Workspace() {
             {link?.document_url && (
               <a href={link.document_url} target="_blank" rel="noreferrer" title={link.document_url}
                 className="group mt-3 flex items-center gap-2.5 rounded-lg bg-white/10 px-2.5 py-2 transition hover:bg-white/15">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-[var(--accent)] text-sm font-bold text-[var(--accent-fg)]">↗</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-semibold text-white">Open in Onshape</span>
                   <span className="block truncate text-[11px] text-neutral-400 group-hover:text-neutral-300">
                     {link.document_name || link.document_url.replace(/^https?:\/\//, "")}
                   </span>
                 </span>
+                <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0 text-neutral-400 group-hover:text-white" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M6 3h7v7M13 3 4 12" />
+                </svg>
               </a>
             )}
             <div className={`mt-3 flex items-start gap-2 rounded-lg px-2.5 py-2 text-xs ${isError ? "bg-red-50 text-red-700" : pending ? "bg-amber-50 text-amber-800" : "bg-white/10 text-neutral-200"}`}>
