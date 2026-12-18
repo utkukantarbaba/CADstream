@@ -567,10 +567,6 @@ export default function ModelViewer(props: Props) {
   }, [model, showEdges]);
 
   // Keyboard: Esc clears, H hide, I isolate, A show all, F fit, M measure, E edges
-  const fieldOn = useRef(field);
-  useEffect(() => {
-    fieldOn.current = field;
-  }, [field]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -585,7 +581,7 @@ export default function ModelViewer(props: Props) {
         setMode("select");
       } else if (k === "h") hideSelected();
       else if (k === "i") isolate(selected);
-      else if (k === "a" && !fieldOn.current) showAll(); // on the field, A turns the robot
+      else if (k === "a") showAll();
       else if (k === "f") fit();
       else if (k === "m") setMode((m) => (m === "measure" ? "select" : "measure"));
       else if (k === "e") void toggleEdges();
@@ -678,17 +674,12 @@ export default function ModelViewer(props: Props) {
         <SceneSync model={model} hidden={hidden} selected={shownSelected} edges={edges} planes={planes} />
         {!field && <Grid position={[0, -0.0005, 0]} infiniteGrid cellSize={0.1} cellThickness={0.6} cellColor="#4b4e54" sectionSize={1} sectionThickness={1} sectionColor="#64686f" fadeDistance={14} fadeStrength={1.6} followCamera={false} />}
         {field && <FieldScene robot={worldBox} />}
-        <RobotDrive active={field && mode === "move"} keysActive={field} box={worldBox} drive={drive} setDrive={setDrive} />
+        <RobotDrive active={field && mode === "move"} keysActive={field && mode === "move"} box={worldBox} drive={drive} setDrive={setDrive} />
         <OrbitControls makeDefault zoomToCursor={field} />
         <FieldCamera active={field} />
       </Canvas>
       </ViewerBoundary>
 
-      {field && model && !STILL && (
-        <div className="pointer-events-none absolute bottom-16 right-3 z-10 flex items-center gap-1.5 rounded-lg bg-neutral-950/70 px-2.5 py-1.5 text-[11px] text-neutral-200 ring-1 ring-white/10 backdrop-blur">
-          Drive {["W", "A", "S", "D"].map((k) => <kbd key={k} className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] text-white">{k}</kbd>)}
-        </div>
-      )}
       {props.pinMode && (
         <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--accent-fg)] shadow-lg">
           Click a point on the model to pin your note
@@ -842,7 +833,7 @@ export default function ModelViewer(props: Props) {
                   <Video className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Angles <ChevronUp className="h-3 w-3" strokeWidth={1.75} aria-hidden />
                 </button>
                 <button className={`${btn} ${mode === "move" ? btnOn : ""}`} onClick={() => setMode(mode === "move" ? "select" : "move")}
-                  title="Drag the robot on the field. Drive it any time with W A S D or the arrow keys"><Move className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Move robot</button>
+                  title="Drag the robot on the field, or nudge it with the arrow keys"><Move className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Move robot</button>
                 {(drive.x !== 0 || drive.z !== 0 || drive.r !== 0) && (
                   <button className={btn} onClick={() => setDrive({ x: 0, z: 0, r: 0 })} title="Put the robot back at its start spot" aria-label="Reset robot position"><RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>
                 )}

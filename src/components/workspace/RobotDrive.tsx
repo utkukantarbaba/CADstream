@@ -11,10 +11,8 @@ import { FIELD_L, FIELD_W, ROBOT_SPOT, fieldPhysics } from "./FieldScene";
  */
 export type Drive = { x: number; z: number; r: number; y?: number; p?: number; q?: number };
 
-/** Keys that drive the robot: W/S or Up/Down forward and back, A/D or Left/Right turn */
-const KEYS: Record<string, string> = {
-  KeyW: "fwd", ArrowUp: "fwd", KeyS: "back", ArrowDown: "back", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right",
-};
+/** Arrow keys nudge the robot in Move robot mode: Up/Down forward and back, Left/Right turn */
+const KEYS: Record<string, string> = { ArrowUp: "fwd", ArrowDown: "back", ArrowLeft: "left", ArrowRight: "right" };
 
 const SPEED = 2.5; // m/s
 const TURN = 2.2; // rad/s
