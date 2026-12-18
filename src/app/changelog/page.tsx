@@ -5,6 +5,15 @@ export const metadata: Metadata = { title: "Changelog", description: "What's new
 
 const ENTRIES: { date: string; title: string; items: string[] }[] = [
   {
+    date: "December 18, 2026",
+    title: "Move the robot's joints",
+    items: [
+      "Parts with a revolute, slider or cylindrical mate in Onshape can be moved in the 3D view with the new Joints panel.",
+      "Joints that ride on other joints move with them; hovering a joint highlights what it moves.",
+      "Only on screen: nothing changes in Onshape. Joints are read with each model update (1 extra API call).",
+    ],
+  },
+  {
     date: "December 17, 2026",
     title: "CAD tools in the 3D viewer",
     items: [

@@ -29,6 +29,8 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/view/[token]">)
     if (main?.storage_path) {
       url = await modelUrl(main.storage_path, 60 * 60).catch(() => null);
     }
+    // Separate query: an older database without the column still opens the link
+    const kin = main ? (await db.from("snapshots").select("kinematics").eq("id", main.id).maybeSingle()).data : null;
     const mainSnapIds = new Set((allSnaps ?? []).filter((s) => !s.element_id || s.element_id === link?.element_id).map((s) => s.id));
     return Response.json({
       team: { name: team.name, number: team.team_number, logo_url: team.logo_url },
@@ -36,6 +38,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/view/[token]">)
       updatedAt: main?.ready_at ?? null,
       url,
       gz: !!main?.storage_path?.endsWith(".gz"),
+      kinematics: kin?.kinematics ?? null,
       // Pins only make sense on the main assembly
       notes: (notes ?? []).map((n) => ({
         ...n,

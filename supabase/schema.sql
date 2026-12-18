@@ -78,6 +78,7 @@ create table if not exists public.snapshots (
   ready_at timestamptz
 );
 alter table public.snapshots add column if not exists meta jsonb; -- teşhis: gelen paketin içeriği
+alter table public.snapshots add column if not exists kinematics jsonb; -- moving joints (revolute/slider mates)
 create index if not exists snapshots_team_idx on public.snapshots(team_id, created_at desc);
 
 -- Notlar / sorular / tavsiyeler --------------------------------------------

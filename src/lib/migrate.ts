@@ -373,6 +373,8 @@ const STEPS: string[][] = [
     "alter table public.teams add column if not exists preview_url text",
     "alter table public.teams add column if not exists preview_snapshot uuid",
   ],
+  // v12: moving joints of the assembly (revolute/slider mates), read with each export
+  ["alter table public.snapshots add column if not exists kinematics jsonb"],
 ];
 
 export const SCHEMA_VERSION = STEPS.length;

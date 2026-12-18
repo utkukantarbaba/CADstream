@@ -1,5 +1,5 @@
 "use client";
-import { Box, Camera, ChevronUp, Eye, EyeOff, Folder, Grid2x2, LandPlot, ListTree, MapPin, Maximize2, MousePointer2, Move, PenLine, RotateCcw, Ruler, SquareSplitHorizontal, Video, X } from "lucide-react";
+import { Box, Camera, Loader2, Rotate3d, ChevronUp, Eye, EyeOff, Folder, Grid2x2, LandPlot, ListTree, MapPin, Maximize2, MousePointer2, Move, PenLine, RotateCcw, Ruler, SquareSplitHorizontal, Video, X } from "lucide-react";
 import {
   Bounds,
   Environment,
@@ -17,6 +17,8 @@ import { Canvas, type ThreeEvent, useThree } from "@react-three/fiber";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box3, type Group, type Object3D, type PerspectiveCamera as PerspectiveCameraT, Plane, Vector3 } from "three";
 import { CadModel, type PartMeasure, partsUnder, samePartName, type TreeNode } from "@/lib/cad-model";
+import { type JointValue, poseMatrices, type ViewJoint, viewJoints } from "@/lib/joint-pose";
+import type { Kinematics } from "@/lib/kinematics";
 import { FIELD_L, FIELD_W, FieldScene, ROBOT_SPOT } from "./FieldScene";
 import { PartPreview } from "./PartPreview";
 import { type Drive, RobotDrive } from "./RobotDrive";
@@ -45,6 +47,10 @@ type Props = {
   onFail?: (message: string) => void;
   /** Shown first in the bottom toolbar (the workspace puts its Comment button here) */
   toolbarStart?: React.ReactNode;
+  /** Moving joints of the assembly this model was exported from */
+  kinematics?: Kinematics | null;
+  /** Reads the joints for an older model (owner only, 1 Onshape call); left out when that isn't possible */
+  onLoadJoints?: () => Promise<void>;
 };
 
 /** "orbit" = clicks only move the camera, nothing gets selected */
@@ -233,10 +239,13 @@ function ViewController({ apiRef, model, ortho, setOrtho }: {
 }
 
 /** Pushes viewer state into the model and redraws (the canvas only renders on demand) */
-function SceneSync({ model, hidden, selected, edges, planes }: {
-  model: CadModel | null; hidden: Set<number>; selected: Set<number>; edges: boolean; planes: Plane[];
+function SceneSync({ model, hidden, selected, edges, planes, pose }: {
+  model: CadModel | null; hidden: Set<number>; selected: Set<number>; edges: boolean; planes: Plane[]; pose: unknown;
 }) {
   const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    invalidate();
+  }, [pose, invalidate]);
   useEffect(() => {
     model?.setHidden(hidden);
     invalidate();
@@ -434,6 +443,14 @@ export default function ModelViewer(props: Props) {
     });
   }, []);
   const [viewsOpen, setViewsOpen] = useState(false);
+  // Moving joints (revolute / slider mates from Onshape)
+  const [jointsOpen, setJointsOpen] = useState(false);
+  const [jointValues, setJointValues] = useState<Record<string, JointValue>>({});
+  const [hoverJoint, setHoverJoint] = useState<ViewJoint | null>(null);
+  const joints = useMemo(() => (model ? viewJoints(model, props.kinematics) : []), [model, props.kinematics]);
+  useEffect(() => {
+    model?.setPose(poseMatrices(joints, jointValues));
+  }, [model, joints, jointValues]);
 
   // New model: reset everything that refers to its parts
   const onModel = useCallback((m: CadModel | null) => {
@@ -444,6 +461,8 @@ export default function ModelViewer(props: Props) {
     setEdges(false);
     setDrive({ x: 0, z: 0, r: 0 });
     setBigPart(null);
+    setJointValues({});
+    setHoverJoint(null);
   }, []);
 
   const worldBox = useMemo(() => {
@@ -644,7 +663,10 @@ export default function ModelViewer(props: Props) {
     [model, measureParts],
   );
   // Parts being measured are highlighted like a selection
-  const shownSelected = useMemo(() => (mode === "measure" && measureKind === "parts" ? new Set(measureParts) : selected), [mode, measureKind, measureParts, selected]);
+  const shownSelected = useMemo(
+    () => (hoverJoint ? new Set(hoverJoint.parts) : mode === "measure" && measureKind === "parts" ? new Set(measureParts) : selected),
+    [hoverJoint, mode, measureKind, measureParts, selected],
+  );
 
   return (
     <div
@@ -699,7 +721,7 @@ export default function ModelViewer(props: Props) {
             </Bounds>
           </Suspense>
         )}
-        <SceneSync model={model} hidden={hidden} selected={shownSelected} edges={edges} planes={planes} />
+        <SceneSync model={model} hidden={hidden} selected={shownSelected} edges={edges} planes={planes} pose={jointValues} />
         {!field && <Grid userData={{ noCapture: true }} position={[0, -0.0005, 0]} infiniteGrid cellSize={0.1} cellThickness={0.6} cellColor="#4b4e54" sectionSize={1} sectionThickness={1} sectionColor="#64686f" fadeDistance={14} fadeStrength={1.6} followCamera={false} />}
         {field && <FieldScene robot={worldBox} />}
         <RobotDrive active={field && mode === "move"} keysActive={field && mode === "move"} box={worldBox} drive={drive} setDrive={setDrive} />
@@ -733,6 +755,14 @@ export default function ModelViewer(props: Props) {
                 return n;
               })}
               onZoom={(ids) => viewApi.current?.fitBox(model.boxOf(ids))} />
+          )}
+
+          {jointsOpen && (
+            <JointsPanel joints={joints} values={jointValues} setValues={setJointValues}
+              onLoad={props.kinematics ? undefined : props.onLoadJoints}
+              noneFound={!!props.kinematics}
+              onHover={setHoverJoint}
+              onClose={() => { setJointsOpen(false); setHoverJoint(null); }} />
           )}
 
           {/* One part, large */}
@@ -826,7 +856,7 @@ export default function ModelViewer(props: Props) {
           {/* Toolbar */}
           <div className="absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto rounded-xl bg-neutral-950/75 p-1 shadow-[0_10px_30px_-8px_rgba(0,0,0,0.6)] ring-1 ring-white/10 backdrop-blur-md">
             {props.toolbarStart && <>{props.toolbarStart}<span className="mx-0.5 h-5 w-px bg-white/15" /></>}
-            <button className={`${btn} ${panel ? btnOn : ""}`} onClick={() => setPanel(!panel)} title="Part list"><ListTree className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Parts</button>
+            <button className={`${btn} ${panel ? btnOn : ""}`} onClick={() => { setPanel(!panel); setJointsOpen(false); setHoverJoint(null); }} title="Part list"><ListTree className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Parts</button>
             <span className="mx-0.5 h-5 w-px bg-white/15" />
             <button className={`${btn} ${mode === "select" && !props.pinMode ? btnOn : ""}`} onClick={() => {
                 // Pressing Select again turns it off and clears the selection
@@ -840,6 +870,10 @@ export default function ModelViewer(props: Props) {
             <button className={`${btn} ${ortho ? btnOn : ""}`} onClick={() => setOrtho(!ortho)} title="Orthographic camera"><Grid2x2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Ortho</button>
             {props.pins.length > 0 && (
               <button className={`${btn} ${showPins ? btnOn : ""}`} onClick={() => setShowPins(!showPins)} title="Show or hide note pins on the model"><MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Pins</button>
+            )}
+            {(joints.length > 0 || props.onLoadJoints || props.kinematics) && (
+              <button className={`${btn} ${jointsOpen ? btnOn : ""}`} onClick={() => { setJointsOpen(!jointsOpen); setPanel(false); setHoverJoint(null); }}
+                title="Move the parts that can move in Onshape (revolute and slider mates)"><Rotate3d className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Joints{joints.length > 0 ? ` (${joints.length})` : ""}</button>
             )}
             <button className={`${btn} ${edges ? btnOn : ""}`} onClick={() => void toggleEdges()} disabled={edgeProgress !== null} title="Show part edges (E)"><PenLine className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Edges</button>
             <button className={`${btn} ${field ? btnOn : ""}`} title="Show the robot on a competition field"
@@ -877,6 +911,90 @@ export default function ModelViewer(props: Props) {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+const DEG = 180 / Math.PI;
+
+/** Sliders for every moving joint; hovering a row highlights what it moves */
+function JointsPanel({ joints, values, setValues, onLoad, noneFound, onHover, onClose }: {
+  joints: ViewJoint[];
+  values: Record<string, JointValue>;
+  setValues: React.Dispatch<React.SetStateAction<Record<string, JointValue>>>;
+  onLoad?: () => Promise<void>;
+  noneFound: boolean;
+  onHover: (j: ViewJoint | null) => void;
+  onClose: () => void;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const set = (id: string, v: Partial<JointValue>) =>
+    setValues((cur) => ({ ...cur, [id]: { ...(cur[id] ?? { a: 0, d: 0 }), ...v } }));
+  const moved = joints.some((j) => values[j.id]?.a || values[j.id]?.d);
+  return (
+    <div className="absolute bottom-16 left-3 top-14 z-10 flex w-80 flex-col overflow-hidden rounded-xl bg-neutral-950/90 text-xs text-neutral-300 shadow-xl ring-1 ring-white/10 backdrop-blur"
+      onMouseLeave={() => onHover(null)}>
+      <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2">
+        <Rotate3d className="h-3.5 w-3.5 text-neutral-400" strokeWidth={1.75} aria-hidden />
+        <span className="font-semibold text-white">Joints</span>
+        {moved && <button className="ml-auto flex items-center gap-1 rounded-md px-1.5 py-0.5 text-neutral-400 hover:bg-white/10 hover:text-white" onClick={() => setValues({})}
+          title="Put every joint back where it is in Onshape"><RotateCcw className="h-3 w-3" strokeWidth={1.75} aria-hidden /> Reset all</button>}
+        <button className={`${moved ? "" : "ml-auto"} px-1 text-neutral-400 hover:text-white`} onClick={onClose} aria-label="Close joints"><X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+        {joints.length === 0 && (
+          onLoad ? (
+            <div className="space-y-2 p-1">
+              <p>This model was saved before CadOn read joints. Read the revolute and slider mates from Onshape for it (1 API call). Later updates bring them along by themselves.</p>
+              <button className="btn-solid flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs disabled:opacity-60" disabled={loading}
+                onClick={async () => {
+                  setLoading(true);
+                  setError(null);
+                  try { await onLoad(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setLoading(false); }
+                }}>{loading && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />} Load joints</button>
+              {error && <p className="text-red-400">{error}</p>}
+            </div>
+          ) : (
+            <p className="p-1 text-neutral-400">
+              {noneFound
+                ? "No moving joints found. Parts move here when they have a revolute, slider or cylindrical mate in the main assembly."
+                : "Joints come with the next Onshape update of this model."}
+            </p>
+          )
+        )}
+        {joints.map((j) => {
+          const v = values[j.id] ?? { a: 0, d: 0 };
+          return (
+            <div key={j.id} className="mb-1 rounded-lg p-2 hover:bg-white/5" onMouseEnter={() => onHover(j)}>
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate font-medium text-neutral-100" title={j.name}>{j.name}</span>
+                <span className="shrink-0 text-[10px] uppercase tracking-wide text-neutral-500">{j.type}</span>
+                {(v.a !== 0 || v.d !== 0) && (
+                  <button className="shrink-0 px-0.5 text-neutral-500 hover:text-white" onClick={() => set(j.id, { a: 0, d: 0 })} title="Back to the Onshape position" aria-label={`Reset ${j.name}`}>
+                    <RotateCcw className="h-3 w-3" strokeWidth={1.75} aria-hidden />
+                  </button>
+                )}
+              </div>
+              {j.type !== "slider" && (
+                <label className="mt-1.5 flex items-center gap-2">
+                  <input type="range" className="min-w-0 flex-1 accent-[#4aff28]" min={j.angle[0] * DEG} max={j.angle[1] * DEG} step={0.5}
+                    value={v.a * DEG} onChange={(e) => set(j.id, { a: Number(e.target.value) / DEG })} aria-label={`${j.name} angle`} />
+                  <span className="w-14 shrink-0 text-right font-mono text-[11px] text-neutral-400">{(v.a * DEG).toFixed(1)}°</span>
+                </label>
+              )}
+              {j.type !== "revolute" && (
+                <label className="mt-1.5 flex items-center gap-2">
+                  <input type="range" className="min-w-0 flex-1 accent-[#4aff28]" min={j.travel[0] * 1000} max={j.travel[1] * 1000} step={0.5}
+                    value={v.d * 1000} onChange={(e) => set(j.id, { d: Number(e.target.value) / 1000 })} aria-label={`${j.name} distance`} />
+                  <span className="w-14 shrink-0 text-right font-mono text-[11px] text-neutral-400">{(v.d * 1000).toFixed(1)} mm</span>
+                </label>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {joints.length > 0 && <p className="border-t border-white/10 px-3 py-1.5 text-[10px] text-neutral-500">Hover a joint to see what it moves · only on this screen, Onshape is not changed</p>}
     </div>
   );
 }
