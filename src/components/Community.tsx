@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { UserAvatar } from "@/components/ProfileMenu";
 import { Dialog, friendly, NewProject } from "@/components/Projects";
+import { ProjectCover } from "@/components/ProjectCover";
 import { LogoEditor, TeamLogo } from "@/components/TeamLogo";
 import { TopBar } from "@/components/TopBar";
 import { ensureSchema } from "@/lib/ensure-schema";
@@ -185,10 +186,7 @@ function CommunityView({ slug, userId, displayName }: { slug: string; userId: st
                 {projects.map((p) => (
                   <li key={p.id}>
                     <button onClick={() => open(p)} disabled={busy === p.id} className="card group block w-full overflow-hidden text-left transition hover:-translate-y-0.5 hover:shadow-lg">
-                      <div className="relative flex h-24 items-center justify-center bg-[radial-gradient(ellipse_at_top,#5a5d62_0%,#34363a_60%,#1f2023_100%)]">
-                        <TeamLogo name={p.name} url={p.logo_url} size={52} className="shadow-lg ring-1 ring-white/20" />
-                        {p.team_number && <span className="chip absolute left-3 top-3">FRC #{p.team_number}</span>}
-                      </div>
+                      <ProjectCover name={p.name} logoUrl={p.logo_url} previewUrl={p.preview_url} teamNumber={p.team_number} />
                       <div className="space-y-1 p-4">
                         <div className="flex items-center gap-2">
                           <span className="truncate font-semibold">{p.name}</span>

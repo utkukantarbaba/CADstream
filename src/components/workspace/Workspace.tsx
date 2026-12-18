@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ensureSchema } from "@/lib/ensure-schema";
+import { makePreview } from "@/lib/preview-image";
 import { apiFetch, supabase } from "@/lib/supabase/browser";
 import { timeAgo, type Assembly, type Note, type OnshapeLink, type Role, type Snapshot, type Team, type Vec3 } from "@/lib/types";
 import type { ViewerHandle } from "./ModelViewer";
@@ -224,6 +225,31 @@ export function Workspace() {
     ? elSnaps[elSnaps.length - 1] : null;
   const shownSnapId = followLatest ? (ready.at(-1)?.id ?? null) : selectedSnapId;
   const shownSnap = ready.find((s) => s.id === shownSnapId) ?? null;
+
+  // The first time someone opens the newest model, save a small picture of it for the project cards.
+  // It is made in the browser from the 3D view, so it costs no Onshape API calls.
+  const previewTried = useRef<string | null>(null);
+  const latestId = ready.at(-1)?.id ?? null;
+  const onViewerReady = useCallback(() => {
+    clearModelStatus();
+    const t = team;
+    const snapId = shownSnap?.id;
+    if (!t || !snapId || snapId !== latestId || role === "viewer") return;
+    if (t.preview_snapshot === snapId || previewTried.current === snapId) return;
+    previewTried.current = snapId;
+    // Let the camera finish framing the model first
+    setTimeout(async () => {
+      try {
+        const png = viewerRef.current?.capturePreview();
+        const image = png ? await makePreview(png) : null;
+        if (!image) return;
+        const r = await apiFetch(`/api/teams/${t.id}/preview`, { method: "POST", body: JSON.stringify({ image, snapshot: snapId }) });
+        if (r?.preview_url) setTeam((cur) => (cur ? { ...cur, preview_url: r.preview_url, preview_snapshot: snapId } : cur));
+      } catch {
+        // Not important: the cards keep the old picture
+      }
+    }, 1800);
+  }, [clearModelStatus, team, shownSnap?.id, latestId, role]);
 
   // Seçili görüntüyü indir. Sıkıştırılmış (.gz) dosyalar tarayıcıda açılıp yerel bir adrese konur.
   useEffect(() => {
@@ -607,7 +633,7 @@ export function Workspace() {
               }}
               handleRef={viewerRef}
               zUp={zUp}
-              onReady={clearModelStatus}
+              onReady={onViewerReady}
               toolbarStart={!isViewer ? (
                 <button onClick={() => setPinMode((v) => !v)} title="Click a spot on the model and write a note about it (P)"
                   className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition ${pinMode ? "bg-white text-neutral-950" : "bg-[var(--accent)] text-neutral-950 hover:bg-[var(--accent-hover)]"}`}>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { initialsOf } from "@/components/ProfileMenu";
+import { ProjectCover } from "@/components/ProjectCover";
 import { TeamLogo, toSquareDataUrl } from "@/components/TeamLogo";
 import { TopBar } from "@/components/TopBar";
 import { ensureSchema } from "@/lib/ensure-schema";
@@ -212,11 +213,8 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
               {projects.map((p) => (
                 <li key={p.id}>
                   <Link href={`/t/${p.slug}`} className="card group block overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
-                    <div className="relative flex h-28 items-center justify-center bg-[radial-gradient(ellipse_at_top,#5a5d62_0%,#34363a_60%,#1f2023_100%)]">
-                      {p.logo_url ? <TeamLogo name={p.name} url={p.logo_url} size={64} className="shadow-lg ring-1 ring-white/20" /> : <CubeIcon />}
-                      {p.team_number && <span className="chip absolute left-3 top-3">FRC #{p.team_number}</span>}
-                      {p.open > 0 && <span className="absolute right-3 top-3 rounded-full bg-[var(--accent)] px-2 py-0.5 text-xs font-semibold text-neutral-950">{p.open} open</span>}
-                    </div>
+                    <ProjectCover name={p.name} logoUrl={p.logo_url} previewUrl={p.preview_url} teamNumber={p.team_number}
+                      badge={p.open > 0 ? <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-xs font-semibold text-neutral-950 shadow-sm">{p.open} open</span> : null} />
                     <div className="space-y-1 p-4">
                       <div className="flex items-center gap-2">
                         <span className="truncate font-semibold">{p.name}</span>
@@ -356,15 +354,6 @@ function GroupIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><circle cx="17" cy="9" r="2.4" /><path d="M16 14.2c2.8.2 5 2.6 5 5.8" />
-    </svg>
-  );
-}
-
-function CubeIcon() {
-  return (
-    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#c9cbcf" strokeWidth="1.2" strokeLinejoin="round">
-      <path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z" />
-      <path d="m3 7 9 5 9-5M12 12v10" />
     </svg>
   );
 }

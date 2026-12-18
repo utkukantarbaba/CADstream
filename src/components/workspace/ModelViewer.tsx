@@ -15,7 +15,7 @@ import {
 } from "@react-three/drei";
 import { Canvas, type ThreeEvent, useThree } from "@react-three/fiber";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Box3, type Group, type PerspectiveCamera as PerspectiveCameraT, Plane, Vector3 } from "three";
+import { Box3, type Group, type Object3D, type PerspectiveCamera as PerspectiveCameraT, Plane, Vector3 } from "three";
 import { CadModel, type PartMeasure, partsUnder, samePartName, type TreeNode } from "@/lib/cad-model";
 import { FIELD_L, FIELD_W, FieldScene, ROBOT_SPOT } from "./FieldScene";
 import { PartPreview } from "./PartPreview";
@@ -78,7 +78,7 @@ type ViewApi = {
   fitBox: (box: Box3 | null) => void;
   get: () => CamView;
   set: (v: CamView) => void;
-  capture: (scale?: number) => string;
+  capture: (scale?: number, clean?: boolean) => string;
 };
 
 /** What the workspace can ask of the viewer */
@@ -89,6 +89,8 @@ export type ViewerHandle = {
   setView: (v: CamView) => void;
   /** PNG of the current 3D view (pins and overlays not included) */
   capture: () => string | null;
+  /** The model alone on a transparent background (no floor grid), for project cards; null in field view */
+  capturePreview: () => string | null;
   /** Select and frame the parts with this name; returns how many were found */
   focusPart: (name: string) => number;
 };
@@ -187,17 +189,26 @@ function ViewController({ apiRef, model, ortho, setOrtho }: {
         }
         invalidate();
       },
-      capture: (scale = 1) => {
+      capture: (scale = 1, clean = false) => {
+        // clean: hide helpers such as the floor grid so only the model is drawn
+        const hiddenNow: Object3D[] = [];
+        if (clean) {
+          scene.traverse((o) => {
+            if (o.userData.noCapture && o.visible) {
+              o.visible = false;
+              hiddenNow.push(o);
+            }
+          });
+        }
         const prev = gl.getPixelRatio();
         const w = gl.domElement.clientWidth;
         const k = Math.max(1, Math.min(scale * prev, 4096 / Math.max(1, w)));
         if (k !== prev) gl.setPixelRatio(k);
         gl.render(scene, camera);
         const url = gl.domElement.toDataURL("image/png");
-        if (k !== prev) {
-          gl.setPixelRatio(prev);
-          invalidate();
-        }
+        for (const o of hiddenNow) o.visible = true;
+        if (k !== prev) gl.setPixelRatio(prev);
+        if (k !== prev || hiddenNow.length) invalidate();
         return url;
       },
     };
@@ -600,6 +611,7 @@ export default function ModelViewer(props: Props) {
       getView: () => (model ? viewApi.current?.get() ?? null : null),
       setView: (v) => viewApi.current?.set(v),
       capture: () => (model ? viewApi.current?.capture() ?? null : null),
+      capturePreview: () => (model && !field ? viewApi.current?.capture(1, true) ?? null : null),
       focusPart: (name) => {
         if (!model) return 0;
         const ids = model.parts.filter((p) => samePartName(p.name, name)).map((p) => p.id);
@@ -607,7 +619,7 @@ export default function ModelViewer(props: Props) {
         return ids.length;
       },
     };
-  }, [handleRef, model]);
+  }, [handleRef, model, field]);
 
   const sel = selected.size === 1 && model ? model.parts[[...selected][0]] : null;
   const selSize = sel ? sel.box.getSize(new Vector3()).multiplyScalar(1000) : null;
@@ -672,7 +684,7 @@ export default function ModelViewer(props: Props) {
           </Suspense>
         )}
         <SceneSync model={model} hidden={hidden} selected={shownSelected} edges={edges} planes={planes} />
-        {!field && <Grid position={[0, -0.0005, 0]} infiniteGrid cellSize={0.1} cellThickness={0.6} cellColor="#4b4e54" sectionSize={1} sectionThickness={1} sectionColor="#64686f" fadeDistance={14} fadeStrength={1.6} followCamera={false} />}
+        {!field && <Grid userData={{ noCapture: true }} position={[0, -0.0005, 0]} infiniteGrid cellSize={0.1} cellThickness={0.6} cellColor="#4b4e54" sectionSize={1} sectionThickness={1} sectionColor="#64686f" fadeDistance={14} fadeStrength={1.6} followCamera={false} />}
         {field && <FieldScene robot={worldBox} />}
         <RobotDrive active={field && mode === "move"} keysActive={field && mode === "move"} box={worldBox} drive={drive} setDrive={setDrive} />
         <OrbitControls makeDefault zoomToCursor={field} />

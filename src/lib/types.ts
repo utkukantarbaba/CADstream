@@ -14,6 +14,10 @@ export type Team = {
   started_on?: string | null;
   /** The community (robotics team, club) the project belongs to, if any */
   community_id?: string | null;
+  /** Small picture of the robot for project cards, saved from the 3D view */
+  preview_url?: string | null;
+  /** The model version the preview shows */
+  preview_snapshot?: string | null;
 };
 
 /** A group such as a robotics team that holds several projects; its members see all of them */

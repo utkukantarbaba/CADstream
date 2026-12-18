@@ -368,6 +368,11 @@ const STEPS: string[][] = [
        from public.community_members m join public.teams t on t.community_id = m.community_id
        on conflict (team_id, user_id) do nothing`,
   ],
+  // v11: a small picture of the robot for project cards (saved from the 3D view, no Onshape calls)
+  [
+    "alter table public.teams add column if not exists preview_url text",
+    "alter table public.teams add column if not exists preview_snapshot uuid",
+  ],
 ];
 
 export const SCHEMA_VERSION = STEPS.length;
