@@ -37,6 +37,17 @@ export type CommunityMember = {
   joined_at: string;
 };
 
+export type CommunityRequest = {
+  id: string;
+  community_id: string;
+  team_id: string;
+  team_name: string;
+  requested_by: string;
+  requester_name: string;
+  status: "pending" | "accepted" | "declined";
+  created_at: string;
+};
+
 /** "Started Dec 1, 2026 · 16 days ago" */
 export function startedText(t: Pick<Team, "started_on" | "created_at">) {
   const day = t.started_on ?? t.created_at?.slice(0, 10);

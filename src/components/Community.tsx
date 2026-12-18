@@ -8,7 +8,7 @@ import { LogoEditor, TeamLogo } from "@/components/TeamLogo";
 import { TopBar } from "@/components/TopBar";
 import { ensureSchema } from "@/lib/ensure-schema";
 import { supabase } from "@/lib/supabase/browser";
-import { type Community, type CommunityMember, startedText, type Team, timeAgo } from "@/lib/types";
+import { type Community, type CommunityMember, type CommunityRequest, startedText, type Team, timeAgo } from "@/lib/types";
 import { displayNameOf, useSession } from "@/lib/useSession";
 
 type Project = Team & { joined: boolean; updated: string | null; doc: string | null };
@@ -35,6 +35,8 @@ function CommunityView({ slug, userId, displayName }: { slug: string; userId: st
   const [members, setMembers] = useState<CommunityMember[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [owned, setOwned] = useState<Team[]>([]);
+  // Pending requests to move a project in: all of them for the owner, your own for everyone else
+  const [requests, setRequests] = useState<CommunityRequest[]>([]);
   const [showNew, setShowNew] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -46,11 +48,13 @@ function CommunityView({ slug, userId, displayName }: { slug: string; userId: st
     const sb = supabase();
     const { data: c } = await sb.from("communities").select("*").eq("slug", slug).maybeSingle();
     if (!c) return setCommunity(null);
-    const [{ data: ms }, { data: ts }, { data: mine }] = await Promise.all([
+    const [{ data: ms }, { data: ts }, { data: mine }, { data: rq }] = await Promise.all([
       sb.from("community_members").select("*").eq("community_id", c.id).order("joined_at"),
       sb.from("teams").select("*").eq("community_id", c.id).order("created_at", { ascending: false }),
       sb.from("team_members").select("team_id, role").eq("user_id", userId),
+      sb.from("community_requests").select("*").eq("community_id", c.id).eq("status", "pending").order("created_at"),
     ]);
+    setRequests((rq as CommunityRequest[]) ?? []);
     const myTeams = new Map((mine ?? []).map((m) => [m.team_id as string, m.role as string]));
     const teams = (ts as Team[]) ?? [];
     const { data: links } = await sb.from("onshape_links").select("team_id, document_name, last_export_at").in("team_id", teams.filter((t) => myTeams.has(t.id)).map((t) => t.id));
@@ -72,6 +76,24 @@ function CommunityView({ slug, userId, displayName }: { slug: string; userId: st
 
   const me = members.find((m) => m.user_id === userId);
   const admin = me?.role === "owner" || me?.role === "admin";
+  const isOwner = me?.role === "owner";
+  const decide = async (r: CommunityRequest, accept: boolean) => {
+    setBusy(r.id);
+    const { error } = await supabase().rpc("decide_community_request", { p_request: r.id, p_accept: accept });
+    setBusy(null);
+    if (error) setMsg(friendlyMove(error.message));
+    load();
+  };
+  const cancelRequest = async (r: CommunityRequest) => {
+    setBusy(r.id);
+    const { error } = await supabase().rpc("cancel_community_request", { p_request: r.id });
+    setBusy(null);
+    if (error) setMsg(friendlyMove(error.message));
+    load();
+  };
+  const ownerName = members.find((m) => m.role === "owner")?.display_name || "the owner";
+  const pendingTeams = new Set(requests.filter((r) => r.requested_by === userId).map((r) => r.team_id));
+  const movable = owned.filter((t) => !pendingTeams.has(t.id));
 
   const open = async (p: Project) => {
     if (p.joined) return router.push(`/t/${p.slug}`);
@@ -126,7 +148,7 @@ function CommunityView({ slug, userId, displayName }: { slug: string; userId: st
               {community.description && <p className="mt-1 max-w-2xl text-sm text-neutral-300">{community.description}</p>}
             </div>
             <div className="ml-auto flex flex-wrap gap-2">
-              {owned.length > 0 && <button className="btn-ghost-dark" onClick={() => setShowAdd(true)}>Add a project you own</button>}
+              {movable.length > 0 && <button className="btn-ghost-dark" onClick={() => setShowAdd(true)}>{isOwner ? "Add a project you own" : "Move a project here"}</button>}
               <button className="btn-primary" onClick={() => setShowNew(true)}>+ New project</button>
             </div>
           </div>
@@ -146,7 +168,7 @@ function CommunityView({ slug, userId, displayName }: { slug: string; userId: st
           <NewProject displayName={displayName} communities={[community]} community={community.id} onClose={() => setShowNew(false)}
             onDone={(s) => { setShowNew(false); if (s) router.push(`/t/${s}`); else load(); }} />
         )}
-        {showAdd && <AddProject community={community} owned={owned} onClose={() => setShowAdd(false)} onDone={() => { setShowAdd(false); load(); }} />}
+        {showAdd && <AddProject community={community} owned={movable} direct={isOwner} ownerName={ownerName} displayName={displayName} onClose={() => setShowAdd(false)} onDone={() => { setShowAdd(false); load(); }} />}
         {msg && <p className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{msg}</p>}
 
         <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
@@ -189,6 +211,39 @@ function CommunityView({ slug, userId, displayName }: { slug: string; userId: st
           </div>
 
           <aside className="space-y-6">
+            {isOwner && requests.length > 0 && (
+              <div className="card border-[var(--accent-ink)]/40 p-4">
+                <h3 className="flex items-center text-sm font-semibold">Requests to add a project <span className="ml-auto rounded-full bg-[var(--accent)] px-2 text-xs font-semibold text-black">{requests.length}</span></h3>
+                <p className="mt-1 text-xs text-neutral-500">Accepted projects become visible to every member.</p>
+                <ul className="mt-3 space-y-3">
+                  {requests.map((r) => (
+                    <li key={r.id} className="rounded-lg bg-neutral-50 p-3 text-sm">
+                      <div className="font-medium">{r.team_name || "A project"}</div>
+                      <div className="text-xs text-neutral-500">from {r.requester_name || "a member"} · {timeAgo(r.created_at)}</div>
+                      <div className="mt-2 flex gap-2">
+                        <button className="btn-solid !px-3 !py-1 text-xs" disabled={busy === r.id} onClick={() => decide(r, true)}>Accept</button>
+                        <button className="btn !px-3 !py-1 text-xs" disabled={busy === r.id} onClick={() => decide(r, false)}>Decline</button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {!isOwner && requests.length > 0 && (
+              <div className="card p-4">
+                <h3 className="text-sm font-semibold">Your requests</h3>
+                <p className="mt-1 text-xs text-neutral-500">Waiting for {ownerName} to accept.</p>
+                <ul className="mt-3 space-y-2">
+                  {requests.map((r) => (
+                    <li key={r.id} className="flex items-center gap-2 text-sm">
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-amber-400" />
+                      <span className="min-w-0 flex-1 truncate">{r.team_name || "Project"}</span>
+                      <button className="text-xs text-neutral-500 hover:text-red-600" disabled={busy === r.id} onClick={() => cancelRequest(r)}>Cancel</button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {admin && (
               <div className="card p-4">
                 <h3 className="text-sm font-semibold">Invite members</h3>
@@ -229,20 +284,36 @@ function confirmLeave() {
   return window.confirm("Leave this community? You keep the projects you already joined.");
 }
 
-function AddProject({ community, owned, onDone, onClose }: { community: Community; owned: Team[]; onDone: () => void; onClose: () => void }) {
+function AddProject({ community, owned, direct, ownerName, displayName, onDone, onClose }: {
+  community: Community; owned: Team[]; direct: boolean; ownerName: string; displayName: string; onDone: () => void; onClose: () => void;
+}) {
   const [pick, setPick] = useState(owned[0]?.id ?? "");
   const [msg, setMsg] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const { error } = await supabase().rpc("set_team_community", { p_team: pick, p_community: community.id });
+    const { data, error } = await supabase().rpc("request_community_project", { p_team: pick, p_community: community.id, p_display_name: displayName });
     setBusy(false);
-    if (error) return setMsg(friendly(error.message));
+    if (error) return setMsg(friendlyMove(error.message));
+    if (data === "requested") return setSent(true);
     onDone();
   }
+  if (sent) {
+    return (
+      <Dialog title="Request sent" sub={`${ownerName} owns ${community.name}. The project moves in as soon as they accept.`} onClose={onDone}>
+        <div className="flex justify-end"><button className="btn-solid" onClick={onDone}>OK</button></div>
+      </Dialog>
+    );
+  }
   return (
-    <Dialog title={`Add a project to ${community.name}`} sub="Every member of the community will be able to see it and join it." onClose={onClose}>
+    <Dialog
+      title={direct ? `Add a project to ${community.name}` : `Move a project to ${community.name}`}
+      sub={direct
+        ? "Every member of the community will be able to see it and join it."
+        : `Only ${ownerName}, the community owner, can add projects. They get a request to accept or decline.`}
+      onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <select className="input" value={pick} onChange={(e) => setPick(e.target.value)}>
           {owned.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -250,9 +321,17 @@ function AddProject({ community, owned, onDone, onClose }: { community: Communit
         {msg && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{msg}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn-solid" disabled={busy || !pick}>{busy ? "Adding…" : "Add project"}</button>
+          <button className="btn-solid" disabled={busy || !pick}>{busy ? (direct ? "Adding…" : "Sending…") : direct ? "Add project" : "Send request"}</button>
         </div>
       </form>
     </Dialog>
   );
+}
+
+function friendlyMove(msg: string) {
+  const m = msg.toLowerCase();
+  if (m.includes("only the community owner")) return "Only the community owner can do this.";
+  if (m.includes("only the project owner")) return "Only the project owner can move it.";
+  if (m.includes("request not found")) return "This request is no longer open.";
+  return friendly(msg);
 }

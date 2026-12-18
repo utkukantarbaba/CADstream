@@ -228,6 +228,97 @@ const STEPS: string[][] = [
     "grant execute on function public.set_team_community(uuid, uuid) to authenticated",
     "grant execute on function public.update_community(uuid, text, text, boolean) to authenticated",
   ],
+  // v9: moving a project into a community needs the community owner: the owner moves directly,
+  // anyone else sends a request that the owner accepts or declines.
+  [
+    `create table if not exists public.community_requests (
+       id uuid primary key default gen_random_uuid(),
+       community_id uuid not null references public.communities(id) on delete cascade,
+       team_id uuid not null references public.teams(id) on delete cascade,
+       team_name text not null default '',
+       requested_by uuid not null references auth.users(id) on delete cascade,
+       requester_name text not null default '',
+       status text not null default 'pending' check (status in ('pending', 'accepted', 'declined')),
+       created_at timestamptz not null default now(),
+       decided_at timestamptz,
+       decided_by uuid
+     )`,
+    "create unique index if not exists community_requests_pending on public.community_requests (community_id, team_id) where status = 'pending'",
+    `create or replace function public.is_community_owner(c uuid)
+       returns boolean language sql stable security definer set search_path = public as $$
+       select exists (select 1 from community_members where community_id = c and user_id = auth.uid() and role = 'owner');
+     $$`,
+    "grant execute on function public.is_community_owner(uuid) to authenticated",
+    "alter table public.community_requests enable row level security",
+    `drop policy if exists "read own or owned community requests" on public.community_requests`,
+    `create policy "read own or owned community requests" on public.community_requests for select
+       using (requested_by = auth.uid() or public.is_community_owner(community_id))`,
+    // Taking a project out stays with the project owner; putting one in now needs the community owner
+    `create or replace function public.set_team_community(p_team uuid, p_community uuid)
+       returns void language plpgsql security definer set search_path = public as $$
+       begin
+         if not public.is_team_owner(p_team) then raise exception 'only the project owner can do this'; end if;
+         if p_community is not null and not public.is_community_owner(p_community) then
+           raise exception 'only the community owner can add projects directly';
+         end if;
+         update teams set community_id = p_community where id = p_team;
+         if p_community is null then
+           update community_requests set status = 'declined', decided_at = now(), decided_by = auth.uid()
+             where team_id = p_team and status = 'pending';
+         end if;
+       end $$`,
+    // Returns 'added' (caller owns the community), 'requested', or 'already'
+    `create or replace function public.request_community_project(p_team uuid, p_community uuid, p_display_name text)
+       returns text language plpgsql security definer set search_path = public as $$
+       declare t public.teams;
+       begin
+         if not public.is_team_owner(p_team) then raise exception 'only the project owner can do this'; end if;
+         if not public.is_community_member(p_community) then raise exception 'not a member of this community'; end if;
+         select * into t from teams where id = p_team;
+         if t.community_id = p_community then return 'already'; end if;
+         if public.is_community_owner(p_community) then
+           update teams set community_id = p_community where id = p_team;
+           update community_requests set status = 'accepted', decided_at = now(), decided_by = auth.uid()
+             where team_id = p_team and status = 'pending';
+           return 'added';
+         end if;
+         insert into community_requests (community_id, team_id, team_name, requested_by, requester_name)
+           values (p_community, p_team, t.name, auth.uid(), coalesce(nullif(trim(p_display_name), ''), 'Member'))
+           on conflict (community_id, team_id) where status = 'pending' do nothing;
+         return 'requested';
+       end $$`,
+    // The community owner accepts or declines; returns the new status
+    `create or replace function public.decide_community_request(p_request uuid, p_accept boolean)
+       returns text language plpgsql security definer set search_path = public as $$
+       declare r public.community_requests;
+       begin
+         select * into r from community_requests where id = p_request and status = 'pending';
+         if r.id is null then raise exception 'request not found'; end if;
+         if not public.is_community_owner(r.community_id) then raise exception 'only the community owner can do this'; end if;
+         if p_accept then
+           -- The requester must still own the project
+           if not exists (select 1 from team_members where team_id = r.team_id and user_id = r.requested_by and role = 'owner') then
+             update community_requests set status = 'declined', decided_at = now(), decided_by = auth.uid() where id = r.id;
+             raise exception 'request not found';
+           end if;
+           update teams set community_id = r.community_id where id = r.team_id;
+         end if;
+         update community_requests set status = case when p_accept then 'accepted' else 'declined' end,
+           decided_at = now(), decided_by = auth.uid() where id = r.id;
+         return case when p_accept then 'accepted' else 'declined' end;
+       end $$`,
+    `create or replace function public.cancel_community_request(p_request uuid)
+       returns void language plpgsql security definer set search_path = public as $$
+       begin
+         delete from community_requests where id = p_request and requested_by = auth.uid() and status = 'pending';
+       end $$`,
+    "revoke execute on function public.request_community_project(uuid, uuid, text) from public, anon",
+    "revoke execute on function public.decide_community_request(uuid, boolean) from public, anon",
+    "revoke execute on function public.cancel_community_request(uuid) from public, anon",
+    "grant execute on function public.request_community_project(uuid, uuid, text) to authenticated",
+    "grant execute on function public.decide_community_request(uuid, boolean) to authenticated",
+    "grant execute on function public.cancel_community_request(uuid) to authenticated",
+  ],
 ];
 
 export const SCHEMA_VERSION = STEPS.length;
