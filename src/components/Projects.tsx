@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { initialsOf } from "@/components/ProfileMenu";
-import { TeamLogo } from "@/components/TeamLogo";
+import { TeamLogo, toSquareDataUrl } from "@/components/TeamLogo";
 import { TopBar } from "@/components/TopBar";
 import { ensureSchema } from "@/lib/ensure-schema";
-import { supabase } from "@/lib/supabase/browser";
+import { apiFetch, supabase } from "@/lib/supabase/browser";
 import { type Community, KIND_COLOR, KIND_LABEL, type Note, PRIORITY_LABEL, PRIORITY_STYLE, type Snapshot, startedText, timeAgo, TRIGGER_LABEL, type Team } from "@/lib/types";
 import { displayNameOf, useSession } from "@/lib/useSession";
 
@@ -500,19 +500,53 @@ function NewCommunity({ displayName, onDone, onClose }: { displayName: string; o
   const [about, setAbout] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  async function pickPhoto(file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return setMsg("Choose an image file");
+    if (file.size > 10 * 1024 * 1024) return setMsg("Image is larger than 10 MB");
+    setMsg(null);
+    setPhoto(await toSquareDataUrl(file).catch(() => null));
+  }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setMsg(null);
     setBusy(true);
     await ensureSchema();
     const { data, error } = await supabase().rpc("create_community", { p_name: name.trim(), p_description: about.trim(), p_display_name: displayName });
+    if (error) {
+      setBusy(false);
+      return setMsg(friendly(error.message));
+    }
+    const created = data as { id?: string; slug?: string } | null;
+    // The photo is optional: if it fails, the community still exists and the photo can be added on its page
+    if (photo && created?.id) {
+      await apiFetch(`/api/communities/${created.id}/logo`, { method: "POST", body: JSON.stringify({ image: photo }) }).catch(() => {});
+    }
     setBusy(false);
-    if (error) return setMsg(friendly(error.message));
-    onDone((data as { slug?: string } | null)?.slug);
+    onDone(created?.slug);
   }
   return (
     <Dialog title="New community" sub="A home for your robotics team or club. Add several projects to it and invite members once." onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={() => photoInput.current?.click()} title="Add a photo or logo"
+            className="group relative block rounded-lg ring-1 ring-neutral-200">
+            <TeamLogo name={name.trim() || "?"} url={photo} size={56} />
+            <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/55 text-[10px] font-semibold text-white opacity-0 transition group-hover:opacity-100">{photo ? "Change" : "+ Photo"}</span>
+          </button>
+          <div className="text-sm">
+            <p className="font-medium text-neutral-700">Photo <span className="font-normal text-neutral-400">(optional)</span></p>
+            <p className="text-xs text-neutral-500">Your team logo or a team photo. PNG, JPG or WebP.</p>
+            <div className="mt-1 flex gap-3 text-xs">
+              <button type="button" className="font-medium text-[var(--accent-ink)] hover:underline" onClick={() => photoInput.current?.click()}>{photo ? "Change" : "Choose image"}</button>
+              {photo && <button type="button" className="text-neutral-500 hover:text-neutral-800" onClick={() => setPhoto(null)}>Remove</button>}
+            </div>
+          </div>
+          <input ref={photoInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden
+            onChange={(e) => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+        </div>
         <label className="block space-y-1 text-sm">
           <span className="font-medium text-neutral-700">Name</span>
           <input className="input" placeholder="e.g. X-SHARC" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={80} autoFocus />

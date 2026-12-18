@@ -4,7 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { UserAvatar } from "@/components/ProfileMenu";
 import { Dialog, friendly, NewProject } from "@/components/Projects";
-import { TeamLogo } from "@/components/TeamLogo";
+import { LogoEditor, TeamLogo } from "@/components/TeamLogo";
 import { TopBar } from "@/components/TopBar";
 import { ensureSchema } from "@/lib/ensure-schema";
 import { supabase } from "@/lib/supabase/browser";
@@ -114,7 +114,12 @@ function CommunityView({ slug, userId, displayName }: { slug: string; userId: st
         <div className="mx-auto max-w-6xl px-4 pb-7 pt-8">
           <Link href="/projects" className="text-xs text-neutral-400 hover:text-white">← My projects</Link>
           <div className="mt-4 flex flex-wrap items-center gap-4">
-            <TeamLogo name={community.name} url={community.logo_url} size={64} className="ring-1 ring-white/20" />
+            {admin ? (
+              <LogoEditor endpoint={`/api/communities/${community.id}/logo`} name={community.name} url={community.logo_url ?? null}
+                size={64} what="community photo" onChange={(logo_url) => setCommunity((c) => (c ? { ...c, logo_url } : c))} />
+            ) : (
+              <TeamLogo name={community.name} url={community.logo_url} size={64} className="ring-1 ring-white/20" />
+            )}
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--accent)]">Community</p>
               <h1 className="text-3xl font-semibold tracking-tight">{community.name}</h1>

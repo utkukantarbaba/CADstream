@@ -10,6 +10,7 @@ import { timeAgo, type Assembly, type Note, type OnshapeLink, type Role, type Sn
 import type { ViewerHandle } from "./ModelViewer";
 import { ShareDialog } from "./ShareDialog";
 import { ActivityTab, TeamTab, type PanelMember } from "./SideTabs";
+import { TeamLogo } from "@/components/TeamLogo";
 import { LogoMark } from "@/components/Logo";
 import { ProfileMenu, UserAvatar } from "@/components/ProfileMenu";
 import { usageOf } from "@/lib/quota-core";
@@ -44,7 +45,7 @@ export function Workspace() {
   const session = useSession();
   const [team, setTeam] = useState<Team | null>(null);
   // The community the project belongs to, shown before the project name
-  const [community, setCommunity] = useState<{ name: string; slug: string } | null>(null);
+  const [community, setCommunity] = useState<{ name: string; slug: string; logo_url: string | null } | null>(null);
   const [role, setRole] = useState<Role | null>(null);
   const [link, setLink] = useState<OnshapeLink | null>(null);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
@@ -102,7 +103,7 @@ export function Workspace() {
   }, []);
   useEffect(() => {
     if (!team?.community_id) return;
-    supabase().from("communities").select("name, slug").eq("id", team.community_id).maybeSingle()
+    supabase().from("communities").select("name, slug, logo_url").eq("id", team.community_id).maybeSingle()
       .then(({ data }) => setCommunity(data ?? null));
   }, [team?.community_id]);
 
@@ -443,7 +444,10 @@ export function Workspace() {
         </Link>
         {community && team.community_id && (
           <>
-            <Link href={`/c/${community.slug}`} title="Open the community" className="hidden max-w-36 shrink-0 truncate text-[13px] font-medium text-neutral-500 hover:text-neutral-900 md:block">{community.name}</Link>
+            <Link href={`/c/${community.slug}`} title="Open the community" className="hidden min-w-0 max-w-40 shrink-0 items-center gap-1.5 text-[13px] font-medium text-neutral-500 hover:text-neutral-900 md:flex">
+              {community.logo_url && <TeamLogo name={community.name} url={community.logo_url} size={20} className="rounded" />}
+              <span className="truncate">{community.name}</span>
+            </Link>
             <span className="hidden text-neutral-300 md:block">/</span>
           </>
         )}
