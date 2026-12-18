@@ -1,3 +1,4 @@
+import type { Kinematics } from "@/lib/kinematics";
 export type Team = {
   id: string;
   name: string;
@@ -100,6 +101,8 @@ export type Snapshot = {
   error: string | null;
   created_at: string;
   ready_at: string | null;
+  /** Moving joints read from Onshape with this model (null = not read yet) */
+  kinematics?: Kinematics | null;
 };
 
 export type Vec3 = { x: number; y: number; z: number };

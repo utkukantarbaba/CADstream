@@ -4,6 +4,30 @@ import { normalizeModelFile, type ModelFile } from "@/lib/model-file";
 import { putModel, removeModels } from "@/lib/model-store";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { assertBudget, QuotaError } from "@/lib/quota";
+import { buildKinematics, type Kinematics } from "@/lib/kinematics";
+
+/** Reading the moving joints costs 1 call per update; JOINTS=off turns it off */
+export const JOINTS_ON = (process.env.ONSHAPE_JOINTS ?? "on") !== "off";
+
+/**
+ * Moving joints (revolute, slider, cylindrical mates) of an assembly: 1 API call to the assembly definition.
+ * Returns null when there are none.
+ */
+export async function fetchKinematics(
+  keys: OnshapeKeys,
+  documentId: string,
+  workspaceId: string,
+  elementId: string,
+  onCall?: () => void,
+): Promise<Kinematics | null> {
+  const def = await onshapeJson<Record<string, unknown>>(
+    keys,
+    "GET",
+    `/assemblies/d/${documentId}/w/${workspaceId}/e/${elementId}?includeMateFeatures=true&includeMateConnectors=false&includeNonSolids=false&excludeSuppressed=true`,
+    { onCall },
+  );
+  return buildKinematics(def);
+}
 
 export type RecentEdit = { user: string; at: string; what: string };
 
@@ -197,6 +221,13 @@ export async function startExport(
       .eq("id", snap.id);
     if (upErr) console.error("snapshot translation_id kaydedilemedi", upErr);
     if (!tid) console.error("Onshape translation response has no id", res);
+    // Moving joints, read at the same moment as the export so they fit this model (errors don't stop the update)
+    if (JOINTS_ON) try {
+      const kin = await fetchKinematics(keys, link.document_id, link.workspace_id, element, counter.onCall);
+      await db.from("snapshots").update({ kinematics: kin ?? { v: 1, instances: [], joints: [] } }).eq("id", snap.id);
+    } catch (e) {
+      console.error("assembly definition", e);
+    }
     // Çizimi en son kimlerin düzenlediği (1 API çağrısı; hata olursa önemsiz)
     let recentEdits: RecentEdit[] | undefined;
     // Sadece ana assembly'de ve en fazla 6 saatte bir: kotadan yemesin

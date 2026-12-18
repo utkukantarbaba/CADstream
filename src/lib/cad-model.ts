@@ -10,6 +10,7 @@ import {
   LineBasicMaterial,
   LineSegments,
   type Material,
+  Matrix3,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
@@ -23,7 +24,9 @@ import { acceleratedRaycast, computeBoundsTree, type MeshBVH } from "three-mesh-
 
 /** A run of one part's triangles inside one merged mesh */
 export type Seg = { part: number; v0: number; v1: number; i0: number; i1: number };
-export type Part = { id: number; name: string; path: string[]; segs: { m: number; seg: number }[]; box: Box3; tris: number };
+export type Part = { id: number; name: string; path: string[]; segs: { m: number; seg: number }[]; box: Box3; tris: number; top: number };
+/** A direct child of the assembly's root node (a top-level part or sub-assembly instance) */
+export type TopNode = { name: string; t: [number, number, number]; r: number[] };
 /** Pairs of points [on A, on B] in model space */
 export type PartMeasure = { center: [Vector3, Vector3]; min: [Vector3, Vector3]; max: [Vector3, Vector3] };
 export type TreeNode = { key: string; name: string; children: TreeNode[]; parts: number[] };
@@ -58,6 +61,14 @@ export class CadModel {
   private edgeAttr: BufferAttribute | null = null;
   private clip: Plane[] = [];
   private bvhReady = false;
+  /** Top-level instances of the assembly; parts point to theirs with `top` */
+  tops: TopNode[] = [];
+  // Moving joints: the untouched vertex data, and the parts that are currently moved
+  private base: { pos: Float32Array; nrm: Float32Array | null }[] | null = null;
+  private baseBoxes: Box3[] = [];
+  private baseEdges: (Float32Array | null)[] = [];
+  private posed = new Map<number, Matrix4>();
+  private bvhStale = new Set<number>();
   private highlight = new MeshStandardMaterial({
     color: "#4aff28",
     emissive: "#1d9a0a",
@@ -75,6 +86,26 @@ export class CadModel {
     const rootInv = new Matrix4().copy(scene.matrixWorld).invert();
     const partOf = new Map<Object3D, number>();
     const groups = new Map<string, { material: Material; items: { g: BufferGeometry; part: number }[] }>();
+    // The assembly root: follow single wrapper nodes down from the scene
+    let asmRoot: Object3D = scene;
+    while (asmRoot.children.length === 1 && !(asmRoot.children[0] as Mesh).isMesh) asmRoot = asmRoot.children[0];
+    const topOf = new Map<Object3D, number>();
+    const topIndex = (o: Object3D): number => {
+      let n: Object3D = o;
+      while (n.parent && n.parent !== asmRoot) n = n.parent;
+      if (n.parent !== asmRoot) return -1;
+      let i = topOf.get(n);
+      if (i === undefined) {
+        i = this.tops.length;
+        topOf.set(n, i);
+        const mw = new Matrix4().multiplyMatrices(rootInv, n.matrixWorld);
+        const t = new Vector3().setFromMatrixPosition(mw);
+        const e = mw.elements;
+        const r = [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => e[j * 4 + i]));
+        this.tops.push({ name: fixUtf8(rawName(n)), t: [t.x, t.y, t.z], r });
+      }
+      return i;
+    };
 
     scene.traverse((o) => {
       const mesh = o as Mesh;
@@ -84,7 +115,7 @@ export class CadModel {
       if (part === undefined) {
         part = this.parts.length;
         partOf.set(partObj, part);
-        this.parts.push({ id: part, name: cleanName(rawName(partObj) || rawName(mesh)) || `Part ${part + 1}`, path: pathOf(partObj, scene), segs: [], box: new Box3(), tris: 0 });
+        this.parts.push({ id: part, name: cleanName(rawName(partObj) || rawName(mesh)) || `Part ${part + 1}`, path: pathOf(partObj, scene), segs: [], box: new Box3(), tris: 0, top: topIndex(partObj) });
       }
       const g = mesh.geometry.clone();
       for (const name of Object.keys(g.attributes)) if (name !== "position" && name !== "normal") g.deleteAttribute(name);
@@ -360,7 +391,9 @@ export class CadModel {
       for (const { m, seg } of part.segs) {
         const mm = this.meshes[m];
         const s = mm.segs[seg];
-        tmp.setAttribute("position", mm.pick.geometry.attributes.position);
+        // Edges are worked out on the exported pose; moved parts get theirs transformed afterwards
+        const b = this.base?.[m];
+        tmp.setAttribute("position", b ? new BufferAttribute(b.pos, 3) : mm.pick.geometry.attributes.position);
         tmp.setIndex(new BufferAttribute(mm.full.subarray(s.i0, s.i1), 1));
         const eg = new EdgesGeometry(tmp, 30);
         chunks.push(eg.attributes.position.array as Float32Array);
@@ -381,7 +414,11 @@ export class CadModel {
         lastYield = performance.now();
       }
     }
-    this.edgeArrays = arrays;
+    this.baseEdges = arrays;
+    this.edgeArrays = arrays.map((a, id) => {
+      const M = this.posed.get(id);
+      return a && M ? transformed(a, M) : a;
+    });
     const total = arrays.reduce((a, c) => a + (c?.length ?? 0), 0);
     this.edgeAttr = new BufferAttribute(new Float32Array(total), 3);
     const geo = new BufferGeometry();
@@ -412,6 +449,88 @@ export class CadModel {
     this.edgeAttr.needsUpdate = true;
   }
 
+  /**
+   * Moves parts as rigid bodies (moving joints). Each entry is a part's transform from its exported place,
+   * in model space; parts left out go back to where they were exported.
+   */
+  setPose(mats: Map<number, Matrix4>) {
+    if (!this.base) {
+      if (mats.size === 0) return;
+      this.base = this.meshes.map((mm) => {
+        const g = mm.render.geometry;
+        const n = g.attributes.normal as BufferAttribute | undefined;
+        return { pos: (g.attributes.position.array as Float32Array).slice(), nrm: n ? (n.array as Float32Array).slice() : null };
+      });
+      this.baseBoxes = this.parts.map((p) => p.box.clone());
+    }
+    const base = this.base;
+    const touched = new Set<number>([...this.posed.keys(), ...mats.keys()]);
+    const dirty = new Set<number>();
+    const nm = new Matrix3();
+    for (const id of touched) {
+      const part = this.parts[id];
+      if (!part) continue;
+      const M = mats.get(id) ?? IDENTITY;
+      const e = M.elements;
+      nm.getNormalMatrix(M);
+      const n = nm.elements;
+      for (const { m, seg } of part.segs) {
+        const mm = this.meshes[m];
+        const s = mm.segs[seg];
+        const g = mm.render.geometry;
+        const pos = g.attributes.position.array as Float32Array;
+        const bp = base[m].pos;
+        for (let k = s.v0 * 3; k < s.v1 * 3; k += 3) {
+          const x = bp[k], y = bp[k + 1], z = bp[k + 2];
+          pos[k] = e[0] * x + e[4] * y + e[8] * z + e[12];
+          pos[k + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+          pos[k + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+        }
+        const bn = base[m].nrm;
+        const nrm = g.attributes.normal?.array as Float32Array | undefined;
+        if (bn && nrm) {
+          for (let k = s.v0 * 3; k < s.v1 * 3; k += 3) {
+            const x = bn[k], y = bn[k + 1], z = bn[k + 2];
+            nrm[k] = n[0] * x + n[3] * y + n[6] * z;
+            nrm[k + 1] = n[1] * x + n[4] * y + n[7] * z;
+            nrm[k + 2] = n[2] * x + n[5] * y + n[8] * z;
+          }
+        }
+        dirty.add(m);
+      }
+      part.box = this.baseBoxes[id].clone().applyMatrix4(M);
+      const be = this.baseEdges[id];
+      if (be) this.edgeArrays[id] = mats.has(id) ? transformed(be, M) : be;
+    }
+    for (const m of dirty) {
+      const mm = this.meshes[m];
+      const g = mm.render.geometry;
+      g.attributes.position.needsUpdate = true;
+      if (g.attributes.normal) g.attributes.normal.needsUpdate = true;
+      // The merged mesh's bounding sphere is from the exported pose: don't let moved parts get culled
+      mm.render.frustumCulled = false;
+      mm.overlay.frustumCulled = false;
+      this.bvhStale.add(m);
+    }
+    this.posed = new Map(mats);
+    this.refreshEdges();
+    // Clicking needs the raycast structure to follow; refit once the motion settles
+    clearTimeout(this.refitTimer);
+    this.refitTimer = setTimeout(() => this.refitBvh(), 250);
+  }
+
+  private refitTimer: ReturnType<typeof setTimeout> | undefined;
+
+  private refitBvh() {
+    for (const m of this.bvhStale) {
+      const g = this.meshes[m].pick.geometry as BufferGeometry & { boundsTree?: MeshBVH };
+      g.boundsTree?.refit();
+      g.computeBoundingSphere();
+      g.computeBoundingBox();
+    }
+    this.bvhStale.clear();
+  }
+
   /** Section view: the same clipping planes on faces, highlight and edges */
   setClipping(planes: Plane[]) {
     this.clip = planes;
@@ -419,6 +538,20 @@ export class CadModel {
     this.highlight.clippingPlanes = planes;
     if (this.edges) (this.edges.material as Material).clippingPlanes = planes;
   }
+}
+
+const IDENTITY = new Matrix4();
+
+function transformed(a: Float32Array, M: Matrix4): Float32Array {
+  const out = new Float32Array(a.length);
+  const e = M.elements;
+  for (let k = 0; k < a.length; k += 3) {
+    const x = a[k], y = a[k + 1], z = a[k + 2];
+    out[k] = e[0] * x + e[4] * y + e[8] * z + e[12];
+    out[k + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+    out[k + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+  }
+  return out;
 }
 
 /** Multi-primitive glTF meshes are split into sibling meshes under one node: treat that node as the part */

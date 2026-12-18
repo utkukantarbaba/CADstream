@@ -1,5 +1,6 @@
 "use client";
 import { ArrowUpRight, Check, Lock, MessageSquarePlus } from "lucide-react";
+import type { Kinematics } from "@/lib/kinematics";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -10,7 +11,7 @@ import { useSession } from "@/lib/useSession";
 
 const ModelViewer = dynamic(() => import("@/components/workspace/ModelViewer"), { ssr: false });
 
-type Demo = { team: { name: string; number: number | null }; document: string | null; updatedAt: string | null; url: string; gz: boolean };
+type Demo = { team: { name: string; number: number | null }; document: string | null; updatedAt: string | null; url: string; gz: boolean; kinematics?: Kinematics | null };
 type Tab = "try" | "notes" | "team";
 
 const CONTROLS: [string, string][] = [
@@ -177,7 +178,7 @@ export default function DemoPage() {
               </div>
             )}
             <ModelViewer url={url} pins={[]} selectedNoteId={null} onSelectNote={() => {}} pinMode={false}
-              onPlacePin={() => {}} zUp={false} onReady={onReady} emptyText={null}
+              onPlacePin={() => {}} zUp={false} onReady={onReady} emptyText={null} kinematics={demo?.kinematics}
               onFail={() => { setFailed(true); setStatus(null); }}
               toolbarStart={
                 <button onClick={() => { setHint((v) => !v); setTab("notes"); }} title="Pin a note to a part (in your own project)"

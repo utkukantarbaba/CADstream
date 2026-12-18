@@ -5,8 +5,8 @@
  * manual updates may use the rest, and nothing is called once the budget is spent.
  */
 export const YEARLY_BUDGET = Math.max(100, Number(process.env.NEXT_PUBLIC_ONSHAPE_YEARLY_BUDGET ?? 2000));
-/** Calls one model update costs at most: start export, check result, download, edit history */
-export const EXPORT_COST = 4;
+/** Calls one model update costs at most: start export, moving joints, check result, download, edit history */
+export const EXPORT_COST = 5;
 /** Manual "Update now" presses per project per day */
 export const MANUAL_PER_DAY = Math.max(1, Number(process.env.MANUAL_SYNC_PER_DAY ?? 6));
 /** Head start so a new project can load its first models before the pace allows more */

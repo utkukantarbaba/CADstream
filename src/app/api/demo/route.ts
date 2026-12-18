@@ -28,6 +28,8 @@ export async function GET() {
     const main = (snaps ?? []).find((s) => !s.element_id || s.element_id === link?.element_id) ?? snaps?.[0];
     if (!main?.storage_path) return Response.json({ error: "Demo model is not ready yet" }, { status: 404 });
     const url = await modelUrl(main.storage_path, 60 * 60);
+    // Separate query: an older database without the column still shows the demo
+    const { data: kin } = await db.from("snapshots").select("kinematics").eq("id", main.id).maybeSingle();
     return Response.json(
       {
         team: { name: team.name, number: team.team_number },
@@ -35,6 +37,7 @@ export async function GET() {
         updatedAt: main.ready_at,
         url,
         gz: main.storage_path.endsWith(".gz"),
+        kinematics: kin?.kinematics ?? null,
       },
       { headers: { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=1800" } },
     );

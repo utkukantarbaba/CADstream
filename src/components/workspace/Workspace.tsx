@@ -635,6 +635,12 @@ export function Workspace() {
               handleRef={viewerRef}
               zUp={zUp}
               onReady={onViewerReady}
+              kinematics={shownSnap?.kinematics ?? null}
+              onLoadJoints={isOwner && link && shownSnap && !shownSnap.kinematics && shownSnap.label !== "Uploaded file" ? async () => {
+                const snapId = shownSnap.id;
+                const r = await apiFetch(`/api/teams/${team.id}/joints`, { method: "POST", body: JSON.stringify({ snap: snapId }) });
+                if (r?.kinematics) setSnapshots((x) => x.map((s) => (s.id === snapId ? { ...s, kinematics: r.kinematics } : s)));
+              } : undefined}
               toolbarStart={!isViewer ? (
                 <button onClick={() => setPinMode((v) => !v)} title="Click a spot on the model and write a note about it (P)"
                   className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition ${pinMode ? "bg-white text-neutral-950" : "bg-[var(--accent)] text-neutral-950 hover:bg-[var(--accent-hover)]"}`}>
