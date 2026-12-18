@@ -444,7 +444,7 @@ export function NewProject({ displayName, communities, community: fixed, onDone,
   );
 }
 
-function JoinProject({ displayName, onDone, onClose }: { displayName: string; onDone: (href?: string) => void; onClose: () => void }) {
+export function JoinProject({ displayName, onDone, onClose }: { displayName: string; onDone: (href?: string) => void; onClose: () => void }) {
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -484,7 +484,7 @@ function JoinProject({ displayName, onDone, onClose }: { displayName: string; on
   );
 }
 
-function NewCommunity({ displayName, onDone, onClose }: { displayName: string; onDone: (slug?: string) => void; onClose: () => void }) {
+export function NewCommunity({ displayName, onDone, onClose }: { displayName: string; onDone: (slug?: string) => void; onClose: () => void }) {
   const [name, setName] = useState("");
   const [about, setAbout] = useState("");
   const [msg, setMsg] = useState<string | null>(null);

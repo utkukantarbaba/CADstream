@@ -25,7 +25,7 @@ const navCls = (active: boolean) =>
 export function TopBar({ children }: { children?: React.ReactNode }) {
   const session = useSession();
   const path = usePathname();
-  const inApp = path.startsWith("/t/") || path.startsWith("/projects") || path.startsWith("/profile");
+  const inApp = path.startsWith("/t/") || path.startsWith("/projects") || path.startsWith("/profile") || path.startsWith("/communities") || path.startsWith("/c/");
   return (
     <nav className="sticky top-0 z-40 border-b border-neutral-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-4">
@@ -50,6 +50,9 @@ export function TopBar({ children }: { children?: React.ReactNode }) {
             <>
               <Link href="/projects" className={`hidden md:inline-flex ${navCls(path.startsWith("/projects"))}`}>
                 My projects
+              </Link>
+              <Link href="/communities" className={`hidden md:inline-flex ${navCls(path.startsWith("/communities") || path.startsWith("/c/"))}`}>
+                Communities
               </Link>
               {!path.startsWith("/projects") && <Link href="/projects?new=1" className="btn hidden py-1.5 text-sm sm:inline-flex" title="Create a new project">
                 + New project

@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
       // Private team pages, share links and the API stay out of search results.
-      disallow: ["/api/", "/t/", "/c/", "/view/", "/admin", "/profile", "/projects", "/reset-password"],
+      disallow: ["/api/", "/t/", "/c/", "/view/", "/admin", "/profile", "/projects", "/communities", "/reset-password"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
     host: SITE_URL,
