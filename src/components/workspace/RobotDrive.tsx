@@ -28,8 +28,12 @@ const ACCEL = 7; // how fast speed follows the keys (1/s)
  * Move the robot around the field: drag it with the mouse, or drive it like a swerve robot with the keys.
  * With `chase` on, the camera follows behind the robot (third person).
  */
-export function RobotDrive({ active, keysActive, chase, box, drive, setDrive }: {
+export function RobotDrive({ active, keysActive, chase, fitsTrench, box, drive, setDrive, apply }: {
   active: boolean; keysActive: boolean; chase: boolean; box: Box3 | null; drive: Drive; setDrive: (d: Drive) => void;
+  /** Treat the robot as short enough to drive under the TRENCH (22.25 in) */
+  fitsTrench: boolean;
+  /** Move the robot on screen right away, without a React render */
+  apply: (d: Drive) => void;
 }) {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
@@ -39,6 +43,7 @@ export function RobotDrive({ active, keysActive, chase, box, drive, setDrive }: 
   const vel = useRef({ x: 0, z: 0, w: 0 });
   const chaseRef = useRef(chase);
   const chaseDist = useRef(1);
+  const wasMoving = useRef(false);
   const live = useRef(drive);
   useEffect(() => {
     live.current = drive;
@@ -59,12 +64,13 @@ export function RobotDrive({ active, keysActive, chase, box, drive, setDrive }: 
   const place = (from: Drive, to: Drive): Drive => {
     const map = fieldPhysics.map;
     if (!box || !map) return clamp(to);
-    const body = { sx: box.max.x - box.min.x, sz: box.max.z - box.min.z, h: box.max.y - box.min.y };
+    const tall = box.max.y - box.min.y;
+    const body = { sx: box.max.x - box.min.x, sz: box.max.z - box.min.z, h: fitsTrench ? Math.min(tall, 0.55) : tall };
     const f = { x: from.x + ROBOT_SPOT[0], z: from.z + ROBOT_SPOT[1], r: from.r };
     const t = { x: to.x + ROBOT_SPOT[0], z: to.z + ROBOT_SPOT[1], r: to.r };
     const got = moveTo(map, body, f, t);
     const g = groundAt(map, body, got);
-    fieldPhysics.robot = { x: got.x, z: got.z, r: got.r, hx: body.sx / 2, hz: body.sz / 2, vx: got.x - f.x, vz: got.z - f.z, at: performance.now() };
+    fieldPhysics.robot = { x: got.x, z: got.z, r: got.r, hx: body.sx / 2, hz: body.sz / 2, from: { x: f.x, z: f.z, r: f.r }, at: performance.now() };
     return { x: got.x - ROBOT_SPOT[0], z: got.z - ROBOT_SPOT[1], r: got.r, y: g?.y ?? 0, p: g?.pitch ?? 0, q: g?.roll ?? 0 };
   };
 
@@ -103,12 +109,13 @@ export function RobotDrive({ active, keysActive, chase, box, drive, setDrive }: 
       if (!p) return;
       const next = place(live.current, { x: p.x - grab.x - center.x, z: p.z - grab.z - center.z, r: live.current.r });
       live.current = next;
-      setDrive(next);
+      apply(next);
       invalidate();
     };
     const up = () => {
       if (!grab) return;
       grab = null;
+      setDrive(live.current);
       if (controls && !chaseRef.current) controls.enabled = true;
     };
     el.addEventListener("pointerdown", down, { capture: true });
@@ -221,10 +228,15 @@ export function RobotDrive({ active, keysActive, chase, box, drive, setDrive }: 
       v.x = (next.x - cur.x) / step;
       v.z = (next.z - cur.z) / step;
       live.current = next;
-      setDrive(next);
+      apply(next);
+      wasMoving.current = true;
       busy = true;
     } else {
       v.x = v.z = v.w = 0;
+      if (wasMoving.current) {
+        wasMoving.current = false;
+        setDrive(live.current); // let the rest of the page know where the robot stopped
+      }
     }
 
     // Follow camera, behind the robot and a bit above

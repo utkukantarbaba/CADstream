@@ -404,7 +404,9 @@ export default function ModelViewer(props: Props) {
   const [showPins, setShowPins] = useState(true);
   // Show the robot on a competition field
   const [field, setField] = useState(false);
-  const [chase, setChase] = useState(false);
+  // Play: drive the robot on the field like a game (separate from just looking at the field)
+  const [play, setPlay] = useState(false);
+  const [chase, setChase] = useState(true);
   // Robot position on the field (Move mode)
   const [drive, setDrive] = useState<Drive>({ x: 0, z: 0, r: 0 });
   const [shotsOpen, setShotsOpen] = useState(false);
@@ -442,6 +444,28 @@ export default function ModelViewer(props: Props) {
   }, [model, props.zUp]);
 
   const driveCenter = useMemo(() => worldBox?.getCenter(new Vector3()) ?? null, [worldBox]);
+  // While driving, the robot is moved directly (no React render per frame); state catches up when it stops
+  const driveGroup = useRef<Group>(null);
+  const tiltGroup = useRef<Group>(null);
+  const applyPose = useCallback((d: Drive) => {
+    const g = driveGroup.current;
+    const t = tiltGroup.current;
+    if (!g || !t || !driveCenter) return;
+    g.position.set(driveCenter.x + d.x, d.y ?? 0, driveCenter.z + d.z);
+    g.rotation.set(0, d.r, 0);
+    t.rotation.set(d.p ?? 0, 0, d.q ?? 0);
+  }, [driveCenter]);
+  // Play mode draws fewer parts: small hardware (bolts, nuts, spacers) is left out
+  const playHidden = useMemo(() => {
+    const out = new Set(hidden);
+    if (!model) return out;
+    const size = new Vector3();
+    for (const part of model.parts) {
+      part.box.getSize(size);
+      if (Math.max(size.x, size.y, size.z) < 0.04) out.add(part.id);
+    }
+    return out;
+  }, [model, hidden]);
   // Camera angles on the field, relative to the robot (r) or the field centre (f); field long axis is x
   const fieldShot = (id: FieldShotId) => {
     if (!worldBox || !driveCenter) return;
@@ -568,15 +592,20 @@ export default function ModelViewer(props: Props) {
   }, [model, showEdges]);
 
   // Keyboard: Esc clears, H hide, I isolate, A show all, F fit, M measure, E edges
-  const fieldOn = useRef(field);
+  const fieldOn = useRef(play);
   useEffect(() => {
-    fieldOn.current = field;
-  }, [field]);
+    fieldOn.current = play;
+  }, [play]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (e.metaKey || e.ctrlKey || e.altKey || t?.closest("input, textarea, select, [contenteditable=true]")) return;
       const k = e.key.toLowerCase();
+      if (k === "escape" && fieldOn.current) {
+        setPlay(false); // Esc leaves play mode first
+        e.preventDefault();
+        return;
+      }
       if (k === "escape") setMeasureParts([]);
       if (k === "escape" && bigOpen.current) {
         setBigPart(null); // Esc first closes the large part view only
@@ -590,7 +619,7 @@ export default function ModelViewer(props: Props) {
       else if (k === "f") fit();
       else if (k === "m") setMode((m) => (m === "measure" ? "select" : "measure"));
       else if (k === "e") void toggleEdges();
-      else if (k === "c" && fieldOn.current) setChase((v) => !v); // third person camera on the field
+      else if (k === "c" && fieldOn.current) setChase((v) => !v); // follow camera while playing
       else return;
       e.preventDefault();
     };
@@ -636,7 +665,7 @@ export default function ModelViewer(props: Props) {
       <ViewerBoundary resetKey={props.url}
         onError={(e) => (props.onFail ? props.onFail(e.message) : props.onReady?.())}
         onRetry={() => { if (props.url) useGLTF.clear(props.url); }}>
-      <Canvas dpr={[1, 2]} frameloop="demand" gl={{ alpha: true, antialias: true }}
+      <Canvas dpr={play ? 1 : [1, 2]} frameloop="demand" gl={{ alpha: true, antialias: true }}
         onCreated={({ gl }) => { gl.localClippingEnabled = true; }}
         onPointerMissed={(e) => {
           if (e.type === "click" && mode === "select" && !props.pinMode) setSelected(new Set());
@@ -659,9 +688,9 @@ export default function ModelViewer(props: Props) {
           <Suspense fallback={null}>
             <Bounds fit clip={!field} observe={!STILL} margin={1.2} key={props.url}>
               {/* Outer groups move and turn the robot around its own centre on the field */}
-              <group position={[(driveCenter?.x ?? 0) + drive.x, drive.y ?? 0, (driveCenter?.z ?? 0) + drive.z]} rotation-y={drive.r}>
+              <group ref={driveGroup} position={[(driveCenter?.x ?? 0) + drive.x, drive.y ?? 0, (driveCenter?.z ?? 0) + drive.z]} rotation-y={drive.r}>
                 {/* Tilt on a bump, around the robot's own bottom centre */}
-                <group position-y={worldBox?.min.y ?? 0} rotation={[drive.p ?? 0, 0, drive.q ?? 0]}>
+                <group ref={tiltGroup} position-y={worldBox?.min.y ?? 0} rotation={[drive.p ?? 0, 0, drive.q ?? 0]}>
                 <group position={[-(driveCenter?.x ?? 0), -(worldBox?.min.y ?? 0), -(driveCenter?.z ?? 0)]}>
                   <group ref={groupRef} rotation={props.zUp ? [-Math.PI / 2, 0, 0] : [0, 0, 0]}>
                     <Model url={props.url} onModel={onModel} onClickModel={onClickModel} />
@@ -677,18 +706,18 @@ export default function ModelViewer(props: Props) {
             </Bounds>
           </Suspense>
         )}
-        <SceneSync model={model} hidden={hidden} selected={shownSelected} edges={edges} planes={planes} />
+        <SceneSync model={model} hidden={play ? playHidden : hidden} selected={shownSelected} edges={edges && !play} planes={planes} />
         {!field && <Grid position={[0, -0.0005, 0]} infiniteGrid cellSize={0.1} cellThickness={0.6} cellColor="#4b4e54" sectionSize={1} sectionThickness={1} sectionColor="#64686f" fadeDistance={14} fadeStrength={1.6} followCamera={false} />}
-        {field && <FieldScene robot={worldBox} />}
-        <RobotDrive active={field && mode === "move"} keysActive={field} chase={field && chase} box={worldBox} drive={drive} setDrive={setDrive} />
+        {field && <FieldScene robot={worldBox} lite={play} />}
+        <RobotDrive active={field && mode === "move"} keysActive={play} chase={play && chase} fitsTrench={play} box={worldBox} drive={drive} setDrive={setDrive} apply={applyPose} />
         <OrbitControls makeDefault zoomToCursor={field} />
         <FieldCamera active={field} />
       </Canvas>
       </ViewerBoundary>
 
-      {field && model && !STILL && (
+      {play && model && !STILL && (
         <div className="pointer-events-none absolute bottom-16 right-3 z-10 flex items-center gap-3 rounded-lg bg-neutral-950/70 px-2.5 py-1.5 text-[11px] text-neutral-200 ring-1 ring-white/10 backdrop-blur">
-          {([["W A S D", "move"], ["J L", "turn"], ["Shift", "slow"], ["C", "camera"]] as const).map(([k, what]) => (
+          {([["W A S D", "move"], ["J L", "turn"], ["Shift", "slow"], ["C", "camera"], ["Esc", "exit"]] as const).map(([k, what]) => (
             <span key={k} className="flex items-center gap-1"><kbd className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] text-white">{k}</kbd>{what}</span>
           ))}
         </div>
@@ -833,7 +862,7 @@ export default function ModelViewer(props: Props) {
                 setField(on);
                 if (!on) {
                   setDrive({ x: 0, z: 0, r: 0 });
-                  setChase(false);
+                  setPlay(false);
                   if (mode === "move") setMode("select");
                 }
                 // Start close behind the robot with the field around it; back to the robot when turned off
@@ -847,9 +876,16 @@ export default function ModelViewer(props: Props) {
                   <Video className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Angles <ChevronUp className="h-3 w-3" strokeWidth={1.75} aria-hidden />
                 </button>
                 <button className={`${btn} ${mode === "move" ? btnOn : ""}`} onClick={() => setMode(mode === "move" ? "select" : "move")}
-                  title="Drag the robot on the field. Drive it any time with W A S D, turn with J L"><Move className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Move robot</button>
-                <button className={`${btn} ${chase ? btnOn : ""}`} onClick={() => setChase(!chase)}
-                  title="Third person camera that follows the robot (C). Mouse wheel sets the distance"><Gamepad2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Drive cam</button>
+                  title="Drag the robot on the field"><Move className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Move robot</button>
+                <button className={`${btn} ${play ? btnOn : ""}`}
+                  onClick={() => {
+                    const on = !play;
+                    setPlay(on);
+                    setChase(true);
+                    setShotsOpen(false);
+                    if (on && mode !== "select") setMode("select");
+                  }}
+                  title="Drive the robot like a game: W A S D, J L to turn, camera follows (C). Lighter detail so it runs smoothly"><Gamepad2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> {play ? "Exit play" : "Play"}</button>
                 {(drive.x !== 0 || drive.z !== 0 || drive.r !== 0) && (
                   <button className={btn} onClick={() => { setDrive({ x: 0, z: 0, r: 0 }); fieldPhysics.resetBalls?.(); }} title="Put the robot and the FUEL back where they started" aria-label="Reset robot position"><RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>
                 )}

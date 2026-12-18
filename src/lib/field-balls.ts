@@ -4,6 +4,7 @@ import { type FieldMap, MAX_CLIMB } from "./field-physics";
 /** FUEL is a 5.91 in (0.15 m) foam ball */
 const R = 0.075;
 const FRICTION = 1.6; // how fast a rolling ball slows down (1/s)
+const MAX_SPEED = 4; // m/s
 
 type Ref = { mesh: InstancedMesh; i: number; base: Matrix4; inv: Matrix3 };
 export type Ball = { x: number; z: number; y: number; x0: number; z0: number; y0: number; vx: number; vz: number; awake: boolean; refs: Ref[]; drawn: [number, number, number] };
@@ -61,61 +62,77 @@ const solid = (map: FieldMap, x: number, z: number) => {
   return k < 0 || map.low[k] > MAX_CLIMB || map.high[k] < 2 * R;
 };
 
+/** Move each ball touching the robot out of it by the shortest way, and give it the robot's speed */
+function push(balls: Ball[], map: FieldMap, robot: RobotBody, dt: number) {
+  const cos = Math.cos(robot.r);
+  const sin = Math.sin(robot.r);
+  const ex = robot.hx + R;
+  const ez = robot.hz + R;
+  const reach = Math.hypot(ex, ez);
+  for (const b of balls) {
+    const dx = b.x - robot.x;
+    const dz = b.z - robot.z;
+    if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
+    // Into the robot's own frame (inverse of three's rotation about y)
+    const lx = dx * cos - dz * sin;
+    const lz = dx * sin + dz * cos;
+    if (Math.abs(lx) >= ex || Math.abs(lz) >= ez) continue;
+    let nx = lx;
+    let nz = lz;
+    if (ex - Math.abs(lx) < ez - Math.abs(lz)) nx = Math.sign(lx || 1) * ex;
+    else nz = Math.sign(lz || 1) * ez;
+    const wx = robot.x + nx * cos + nz * sin;
+    const wz = robot.z - nx * sin + nz * cos;
+    if (dt > 0) {
+      b.vx = ((wx - b.x) / dt) * 0.9;
+      b.vz = ((wz - b.z) / dt) * 0.9;
+    }
+    if (!solid(map, wx, wz)) {
+      b.x = wx;
+      b.z = wz;
+    }
+    b.awake = true;
+  }
+}
+
 /**
  * One step of the ball simulation: the robot pushes balls out of its way, balls roll, slow down,
- * bounce off walls and push each other. Returns true while anything is still moving.
+ * bounce off walls and push each other. `robot.from` is where the robot was at the last step, so a fast
+ * robot sweeps through in small moves and no ball ends up inside it or behind it.
+ * Returns true while anything is still moving.
  */
-export function stepBalls(balls: Ball[], map: FieldMap, robot: RobotBody | null, dt: number): boolean {
+export function stepBalls(balls: Ball[], map: FieldMap, robot: (RobotBody & { from?: { x: number; z: number; r: number } }) | null, dt: number): boolean {
   let any = false;
-  // Robot pushes: move each ball out of the robot's rectangle by the shortest way
-  if (robot) {
-    const cos = Math.cos(robot.r);
-    const sin = Math.sin(robot.r);
-    const ex = robot.hx + R;
-    const ez = robot.hz + R;
-    const reach = Math.hypot(ex, ez);
+  const from = robot?.from ?? robot;
+  // Small steps: the robot moves at most 2 cm and a ball at most 3 cm per step, so nothing tunnels
+  let fastest = 0;
+  for (const b of balls) if (b.awake) fastest = Math.max(fastest, Math.hypot(b.vx, b.vz));
+  const robotMove = robot && from ? Math.max(Math.hypot(robot.x - from.x, robot.z - from.z) / 0.02, Math.abs(robot.r - from.r) / 0.03) : 0;
+  const n = Math.min(24, Math.max(1, Math.ceil(robotMove), Math.ceil((fastest * dt) / 0.03)));
+  const h = dt / n;
+  const keep = Math.exp(-FRICTION * h);
+  for (let s = 1; s <= n; s++) {
+    if (robot && from) {
+      const t = s / n;
+      push(balls, map, { x: from.x + (robot.x - from.x) * t, z: from.z + (robot.z - from.z) * t, r: from.r + (robot.r - from.r) * t, hx: robot.hx, hz: robot.hz }, h);
+    }
+    // Roll, slow down, bounce off walls
     for (const b of balls) {
-      const dx = b.x - robot.x;
-      const dz = b.z - robot.z;
-      if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
-      // Into the robot's own frame (inverse of three's rotation about y)
-      const lx = dx * cos - dz * sin;
-      const lz = dx * sin + dz * cos;
-      if (Math.abs(lx) >= ex || Math.abs(lz) >= ez) continue;
-      let nx = lx;
-      let nz = lz;
-      if (ex - Math.abs(lx) < ez - Math.abs(lz)) nx = Math.sign(lx || 1) * ex;
-      else nz = Math.sign(lz || 1) * ez;
-      const wx = robot.x + nx * cos + nz * sin;
-      const wz = robot.z - nx * sin + nz * cos;
-      if (dt > 0) {
-        b.vx = ((wx - b.x) / dt) * 0.9;
-        b.vz = ((wz - b.z) / dt) * 0.9;
+      if (!b.awake) continue;
+      const sp = Math.hypot(b.vx, b.vz);
+      if (sp > MAX_SPEED) {
+        b.vx *= MAX_SPEED / sp;
+        b.vz *= MAX_SPEED / sp;
       }
-      if (!solid(map, wx, wz)) {
-        b.x = wx;
-        b.z = wz;
-      }
-      b.awake = true;
+      const nx = b.x + b.vx * h;
+      const nz = b.z + b.vz * h;
+      if (solid(map, nx, b.z)) b.vx *= -0.4;
+      else b.x = nx;
+      if (solid(map, b.x, nz)) b.vz *= -0.4;
+      else b.z = nz;
+      b.vx *= keep;
+      b.vz *= keep;
     }
-  }
-  // Roll, slow down, bounce off walls
-  const keep = Math.exp(-FRICTION * dt);
-  for (const b of balls) {
-    if (!b.awake) continue;
-    const sp = Math.hypot(b.vx, b.vz);
-    if (sp > 6) {
-      b.vx *= 6 / sp;
-      b.vz *= 6 / sp;
-    }
-    const nx = b.x + b.vx * dt;
-    const nz = b.z + b.vz * dt;
-    if (solid(map, nx, b.z)) b.vx *= -0.4;
-    else b.x = nx;
-    if (solid(map, b.x, nz)) b.vz *= -0.4;
-    else b.z = nz;
-    b.vx *= keep;
-    b.vz *= keep;
   }
   // Balls push each other apart (grid so each ball only checks its neighbours)
   const size = 2 * R;

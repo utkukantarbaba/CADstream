@@ -2,7 +2,7 @@
 import { Grid, Line, useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef } from "react";
-import { BackSide, type Box3, CanvasTexture, Color, Fog, type Material, Matrix4, type Mesh, MeshStandardMaterial, type Object3D, ShaderMaterial, SRGBColorSpace, Vector3 } from "three";
+import { BackSide, type Box3, CanvasTexture, InstancedMesh, Color, Fog, type Material, Matrix4, type Mesh, MeshStandardMaterial, type Object3D, ShaderMaterial, SRGBColorSpace, Vector3 } from "three";
 import { type Ball, drawBalls, findBalls, resetBalls, type RobotBody, stepBalls } from "@/lib/field-balls";
 import { buildFieldMap, type FieldMap } from "@/lib/field-physics";
 
@@ -12,7 +12,7 @@ import { buildFieldMap, type FieldMap } from "@/lib/field-physics";
  */
 export const fieldPhysics: {
   map: FieldMap | null;
-  robot: (RobotBody & { vx: number; vz: number; at: number }) | null;
+  robot: (RobotBody & { from: { x: number; z: number; r: number }; at: number }) | null;
   resetBalls: (() => void) | null;
 } = { map: null, robot: null, resetBalls: null };
 
@@ -23,7 +23,7 @@ const FIELD_URL = "/field/rebuilt-2026-hd.glb";
 /** Where the robot is placed on the field, x along the field and z across it (meters, from the centre) */
 export const ROBOT_SPOT: [number, number] = [0, 2.6];
 
-function RealField() {
+function RealField({ lite }: { lite: boolean }) {
   const { scene } = useGLTF(FIELD_URL);
   const invalidate = useThree((s) => s.invalidate);
   const balls = useRef<Ball[]>([]);
@@ -101,6 +101,18 @@ function RealField() {
     };
   }, [field, invalidate]);
 
+  // Play mode leaves out the field's small repeated hardware (tens of thousands of bolts)
+  useEffect(() => {
+    const size = new Vector3();
+    field.traverse((o) => {
+      if (!(o instanceof InstancedMesh) || (o.material as Material).userData?.fuel) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      o.geometry.boundingBox!.getSize(size);
+      if (Math.max(size.x, size.y, size.z) < 0.15) o.visible = !lite;
+    });
+    invalidate();
+  }, [field, lite, invalidate]);
+
   // The robot pushes FUEL; balls roll on, bounce and push each other
   const seen = useRef(0);
   useFrame((_, dt) => {
@@ -111,7 +123,7 @@ function RealField() {
     const moved = robot && robot.at !== seen.current;
     if (robot) seen.current = robot.at;
     if (!moved && !list.some((b) => b.awake)) return;
-    const busy = stepBalls(list, map, moved ? robot : null, Math.min(dt, 0.05));
+    const busy = stepBalls(list, map, moved ? robot : null, Math.min(dt, 0.1));
     drawBalls(list);
     if (busy) invalidate();
   });
@@ -199,7 +211,7 @@ function Tape({ points }: { points: [number, number, number][] }) {
 }
 
 /** The real field; the simple field shows while it downloads */
-export function FieldScene({ robot }: { robot: Box3 | null }) {
+export function FieldScene({ robot, lite = false }: { robot: Box3 | null; lite?: boolean }) {
   const floor = useMemo(() => fadeFloor(), []);
   useEffect(() => () => { floor.map?.dispose(); floor.dispose(); }, [floor]);
   if (!robot) return null;
@@ -209,7 +221,7 @@ export function FieldScene({ robot }: { robot: Box3 | null }) {
     <Suspense fallback={<SimpleField robot={robot} />}>
       {/* The robot stands on open carpet next to the centre, not inside the game pieces */}
       <group position={[cx - ROBOT_SPOT[0], robot.min.y, cz - ROBOT_SPOT[1]]}>
-        <RealField />
+        <RealField lite={lite} />
         {/* Carpet under the field model, so no gaps show through its simplified edges */}
         <mesh rotation-x={-Math.PI / 2} position-y={-0.03}>
           <planeGeometry args={[L + 0.1, W + 0.1]} />
