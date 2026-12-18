@@ -17,7 +17,8 @@ import { Canvas, type ThreeEvent, useThree } from "@react-three/fiber";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box3, type Group, type Object3D, type PerspectiveCamera as PerspectiveCameraT, Plane, Vector3 } from "three";
 import { CadModel, type PartMeasure, partsUnder, samePartName, type TreeNode } from "@/lib/cad-model";
-import { type JointValue, poseMatrices, type ViewJoint, viewJoints } from "@/lib/joint-pose";
+import { buildKindTree, defaultNameShare } from "@/lib/part-groups";
+import { type JointSetting, type JointSettings, type JointValue, poseMatrices, type ViewJoint, viewJoints } from "@/lib/joint-pose";
 import type { Kinematics } from "@/lib/kinematics";
 import { FIELD_L, FIELD_W, FieldScene, ROBOT_SPOT } from "./FieldScene";
 import { PartPreview } from "./PartPreview";
@@ -51,6 +52,10 @@ type Props = {
   kinematics?: Kinematics | null;
   /** Reads the joints for an older model (owner only, 1 Onshape call); left out when that isn't possible */
   onLoadJoints?: () => Promise<void>;
+  /** The team's own joint names and limits */
+  jointSettings?: JointSettings | null;
+  /** Saves a joint's name and limits (owner only); null puts it back to the Onshape default */
+  onSaveJointSetting?: (id: string, setting: JointSetting | null) => Promise<void>;
 };
 
 /** "orbit" = clicks only move the camera, nothing gets selected */
@@ -422,6 +427,16 @@ export default function ModelViewer(props: Props) {
   const [measureParts, setMeasureParts] = useState<number[]>([]);
   const [ortho, setOrtho] = useState(false);
   const [panel, setPanel] = useState(false);
+  // Laptop-sized views: side panels get slimmer so the robot keeps room in the middle
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => setNarrow(e.contentRect.width < 1100));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [showPins, setShowPins] = useState(true);
   // Show the robot on a competition field
   const [field, setField] = useState(false);
@@ -447,7 +462,7 @@ export default function ModelViewer(props: Props) {
   const [jointsOpen, setJointsOpen] = useState(false);
   const [jointValues, setJointValues] = useState<Record<string, JointValue>>({});
   const [hoverJoint, setHoverJoint] = useState<ViewJoint | null>(null);
-  const joints = useMemo(() => (model ? viewJoints(model, props.kinematics) : []), [model, props.kinematics]);
+  const joints = useMemo(() => (model ? viewJoints(model, props.kinematics, props.jointSettings) : []), [model, props.kinematics, props.jointSettings]);
   useEffect(() => {
     model?.setPose(poseMatrices(joints, jointValues));
   }, [model, joints, jointValues]);
@@ -669,7 +684,7 @@ export default function ModelViewer(props: Props) {
   );
 
   return (
-    <div
+    <div ref={boxRef}
       className={`relative h-full w-full overflow-hidden bg-[radial-gradient(120%_90%_at_50%_20%,#6a6e75_0%,#3d4045_45%,#202226_80%,#16171a_100%)] ${props.pinMode || mode === "measure" ? "cursor-crosshair" : ""}`}
     >
       {!props.url && props.emptyText !== null && (
@@ -737,14 +752,14 @@ export default function ModelViewer(props: Props) {
       )}
       {!props.pinMode && props.pendingPin && (
         <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-white/95 px-4 py-1.5 text-sm font-medium text-neutral-800 shadow-lg">
-          <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Pin placed. Write your note on the right and press Post.
+          <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Pin placed. Write your note in the Notes panel and press Post.
         </div>
       )}
 
       {model && (
         <>
           {panel && (
-            <PartsPanel model={model} selected={selected} hidden={hidden} onClose={() => setPanel(false)}
+            <PartsPanel model={model} selected={selected} hidden={hidden} narrow={narrow} onClose={() => setPanel(false)}
               onSelect={(ids, add) => setSelected((cur) => new Set(add ? [...cur, ...ids] : ids))}
               onToggleHidden={(ids, hide) => setHidden((h) => {
                 const n = new Set(h);
@@ -758,7 +773,7 @@ export default function ModelViewer(props: Props) {
           )}
 
           {jointsOpen && (
-            <JointsPanel joints={joints} values={jointValues} setValues={setJointValues}
+            <JointsPanel joints={joints} values={jointValues} setValues={setJointValues} settings={props.jointSettings ?? null} onSave={props.onSaveJointSetting} narrow={narrow}
               onLoad={props.kinematics ? undefined : props.onLoadJoints}
               noneFound={!!props.kinematics}
               onHover={setHoverJoint}
@@ -781,7 +796,7 @@ export default function ModelViewer(props: Props) {
 
           {/* Selected part */}
           {selected.size > 0 && (
-            <div className="absolute right-3 top-14 z-10 w-72 rounded-xl bg-neutral-950/85 p-3 text-xs text-neutral-300 shadow-xl ring-1 ring-white/10 backdrop-blur">
+            <div className={`absolute right-3 top-14 z-10 ${narrow ? "w-60" : "w-72"} rounded-xl bg-neutral-950/85 p-3 text-xs text-neutral-300 shadow-xl ring-1 ring-white/10 backdrop-blur`}>
               {sel ? (
                 <>
                   <div className="flex items-start gap-2">
@@ -790,7 +805,7 @@ export default function ModelViewer(props: Props) {
                       title={preview ? "Hide the part preview" : "Show the part on its own"}>{preview ? "Hide 3D" : "Show 3D"}</button>
                     <button className="shrink-0 rounded-md px-1.5 py-0.5 text-neutral-400 hover:bg-white/10 hover:text-white" onClick={() => setSelected(new Set())} aria-label="Close"><X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>
                   </div>
-                  {preview && bigPart === null && <div className="mt-2"><PartPreview model={model} part={sel.id} onOpen={() => setBigPart(sel.id)} /></div>}
+                  {preview && bigPart === null && !(narrow && (panel || jointsOpen)) && <div className="mt-2"><PartPreview model={model} part={sel.id} onOpen={() => setBigPart(sel.id)} /></div>}
                   {sel.path.length > 0 && <div className="mt-0.5 truncate text-neutral-400" title={sel.path.join(" › ")}>{sel.path.join(" › ")}</div>}
                   {selSize && (
                     <div className="mt-2 font-mono text-[11px] text-neutral-400">
@@ -918,8 +933,11 @@ export default function ModelViewer(props: Props) {
 const DEG = 180 / Math.PI;
 
 /** Sliders for every moving joint; hovering a row highlights what it moves */
-function JointsPanel({ joints, values, setValues, onLoad, noneFound, onHover, onClose }: {
+function JointsPanel({ joints, values, setValues, settings, onSave, onLoad, noneFound, narrow, onHover, onClose }: {
   joints: ViewJoint[];
+  narrow: boolean;
+  settings: JointSettings | null;
+  onSave?: (id: string, setting: JointSetting | null) => Promise<void>;
   values: Record<string, JointValue>;
   setValues: React.Dispatch<React.SetStateAction<Record<string, JointValue>>>;
   onLoad?: () => Promise<void>;
@@ -929,11 +947,12 @@ function JointsPanel({ joints, values, setValues, onLoad, noneFound, onHover, on
 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const set = (id: string, v: Partial<JointValue>) =>
     setValues((cur) => ({ ...cur, [id]: { ...(cur[id] ?? { a: 0, d: 0 }), ...v } }));
   const moved = joints.some((j) => values[j.id]?.a || values[j.id]?.d);
   return (
-    <div className="absolute bottom-16 left-3 top-14 z-10 flex w-80 flex-col overflow-hidden rounded-xl bg-neutral-950/90 text-xs text-neutral-300 shadow-xl ring-1 ring-white/10 backdrop-blur"
+    <div className={`absolute bottom-16 left-3 top-14 z-10 flex ${narrow ? "w-64" : "w-80"} flex-col overflow-hidden rounded-xl bg-neutral-950/90 text-xs text-neutral-300 shadow-xl ring-1 ring-white/10 backdrop-blur`}
       onMouseLeave={() => onHover(null)}>
       <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2">
         <Rotate3d className="h-3.5 w-3.5 text-neutral-400" strokeWidth={1.75} aria-hidden />
@@ -964,12 +983,20 @@ function JointsPanel({ joints, values, setValues, onLoad, noneFound, onHover, on
           )
         )}
         {joints.map((j) => {
-          const v = values[j.id] ?? { a: 0, d: 0 };
+          const raw = values[j.id] ?? { a: 0, d: 0 };
+          // Keep the sliders inside the range, also right after the limits were narrowed
+          const v = { a: Math.min(j.angle[1], Math.max(j.angle[0], raw.a)), d: Math.min(j.travel[1], Math.max(j.travel[0], raw.d)) };
           return (
-            <div key={j.id} className="mb-1 rounded-lg p-2 hover:bg-white/5" onMouseEnter={() => onHover(j)}>
+            <div key={j.id} className={`mb-1 rounded-lg p-2 ${editing === j.id ? "bg-white/5 ring-1 ring-white/10" : "hover:bg-white/5"}`} onMouseEnter={() => onHover(j)}>
               <div className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate font-medium text-neutral-100" title={j.name}>{j.name}</span>
-                <span className="shrink-0 text-[10px] uppercase tracking-wide text-neutral-500">{j.type}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium text-neutral-100" title={j.label}>{j.label}</span>
+                  <span className="block truncate text-[10px] text-neutral-500">{j.name} · {j.type}{j.custom ? " · limits set" : ""}</span>
+                </span>
+                {onSave && editing !== j.id && (
+                  <button className="shrink-0 rounded px-1 text-[10.5px] text-neutral-500 hover:bg-white/10 hover:text-white" onClick={() => setEditing(j.id)}
+                    title="Name this joint and set how far it can move">Edit</button>
+                )}
                 {(v.a !== 0 || v.d !== 0) && (
                   <button className="shrink-0 px-0.5 text-neutral-500 hover:text-white" onClick={() => set(j.id, { a: 0, d: 0 })} title="Back to the Onshape position" aria-label={`Reset ${j.name}`}>
                     <RotateCcw className="h-3 w-3" strokeWidth={1.75} aria-hidden />
@@ -990,11 +1017,87 @@ function JointsPanel({ joints, values, setValues, onLoad, noneFound, onHover, on
                   <span className="w-14 shrink-0 text-right font-mono text-[11px] text-neutral-400">{(v.d * 1000).toFixed(1)} mm</span>
                 </label>
               )}
+              {onSave && editing === j.id && (
+                <JointEditor joint={j} value={v} setting={settings?.[j.id] ?? null} onSave={onSave} onDone={() => setEditing(null)} />
+              )}
             </div>
           );
         })}
       </div>
-      {joints.length > 0 && <p className="border-t border-white/10 px-3 py-1.5 text-[10px] text-neutral-500">Hover a joint to see what it moves · only on this screen, Onshape is not changed</p>}
+      {joints.length > 0 && <p className="border-t border-white/10 px-3 py-1.5 text-[10px] text-neutral-500">Hover a joint to see what it moves · only on this screen, Onshape is not changed{onSave ? " · Edit to name it and stop it where it hits the robot" : ""}</p>}
+    </div>
+  );
+}
+
+/** Owner tools for one joint: a readable name, and limits taken from where the slider is now */
+function JointEditor({ joint: j, value, setting, onSave, onDone }: {
+  joint: ViewJoint;
+  value: JointValue;
+  setting: JointSetting | null;
+  onSave: (id: string, setting: JointSetting | null) => Promise<void>;
+  onDone: () => void;
+}) {
+  const [label, setLabel] = useState(setting?.label ?? "");
+  const [a, setA] = useState<[number, number] | undefined>(setting?.a);
+  const [d, setD] = useState<[number, number] | undefined>(setting?.d);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const turns = j.type !== "slider";
+  const slides = j.type !== "revolute";
+  const curA = a ?? j.angle;
+  const curD = d ?? j.travel;
+  const fmtA = (r: [number, number]) => `${(r[0] * DEG).toFixed(0)}° to ${(r[1] * DEG).toFixed(0)}°`;
+  const fmtD = (r: [number, number]) => `${(r[0] * 1000).toFixed(0)} to ${(r[1] * 1000).toFixed(0)} mm`;
+  const small = "rounded-md bg-white/10 px-2 py-1 text-[11px] text-neutral-200 hover:bg-white/20 disabled:opacity-40";
+  async function save(next: JointSetting | null) {
+    setBusy(true);
+    setErr(null);
+    try {
+      await onSave(j.id, next);
+      onDone();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="mt-2 space-y-2 border-t border-white/10 pt-2">
+      <label className="block">
+        <span className="text-[10px] uppercase tracking-wide text-neutral-500">Name</span>
+        <input className="mt-0.5 w-full rounded-md bg-white/10 px-2 py-1 text-xs text-white outline-none placeholder:text-neutral-500 focus:ring-1 focus:ring-[var(--accent)]"
+          maxLength={60} placeholder={j.label} value={label} onChange={(e) => setLabel(e.target.value)} />
+      </label>
+      {turns && (
+        <div>
+          <div className="text-[10px] uppercase tracking-wide text-neutral-500">Turns {fmtA(curA)}</div>
+          <div className="mt-1 flex flex-wrap gap-1">
+            <button className={small} disabled={value.a > 0} onClick={() => setA([Math.min(value.a, 0), curA[1]])} title="Move the slider to where the part should stop, then press">Stop here (low)</button>
+            <button className={small} disabled={value.a < 0} onClick={() => setA([curA[0], Math.max(value.a, 0)])} title="Move the slider to where the part should stop, then press">Stop here (high)</button>
+            {a && <button className={small} onClick={() => setA(undefined)}>Full turn</button>}
+          </div>
+        </div>
+      )}
+      {slides && (
+        <div>
+          <div className="text-[10px] uppercase tracking-wide text-neutral-500">Slides {fmtD(curD)}</div>
+          <div className="mt-1 flex flex-wrap gap-1">
+            <button className={small} disabled={value.d > 0} onClick={() => setD([Math.min(value.d, 0), curD[1]])}>Stop here (low)</button>
+            <button className={small} disabled={value.d < 0} onClick={() => setD([curD[0], Math.max(value.d, 0)])}>Stop here (high)</button>
+            {d && <button className={small} onClick={() => setD(undefined)}>Default range</button>}
+          </div>
+        </div>
+      )}
+      <p className="text-[10px] leading-snug text-neutral-500">Drag the slider to where the part touches the robot, then press Stop here. Everyone on the project sees the same limits.</p>
+      {err && <p className="text-red-400">{err}</p>}
+      <div className="flex gap-1.5">
+        <button className="btn-solid rounded-md px-2.5 py-1 text-[11px] disabled:opacity-60" disabled={busy}
+          onClick={() => save(label.trim() || a || d ? { ...(label.trim() ? { label: label.trim() } : {}), ...(a ? { a } : {}), ...(d ? { d } : {}) } : null)}>
+          {busy ? "Saving…" : "Save"}
+        </button>
+        <button className={small} onClick={onDone} disabled={busy}>Cancel</button>
+        {setting && <button className="ml-auto rounded-md px-2 py-1 text-[11px] text-neutral-400 hover:text-white" disabled={busy} onClick={() => save(null)} title="Back to the Onshape name and full range">Reset</button>}
+      </div>
     </div>
   );
 }
@@ -1007,8 +1110,9 @@ function ModelReady({ model, onReady }: { model: CadModel | null; onReady?: () =
 }
 
 /** Searchable tree of subassemblies and parts */
-function PartsPanel({ model, selected, hidden, onClose, onSelect, onToggleHidden, onZoom }: {
+function PartsPanel({ model, selected, hidden, narrow, onClose, onSelect, onToggleHidden, onZoom }: {
   model: CadModel;
+  narrow: boolean;
   selected: Set<number>;
   hidden: Set<number>;
   onClose: () => void;
@@ -1017,18 +1121,37 @@ function PartsPanel({ model, selected, hidden, onClose, onSelect, onToggleHidden
   onZoom: (ids: number[]) => void;
 }) {
   const [q, setQ] = useState("");
+  // Flat assemblies (every part at the top level) read better sorted by kind: wheels, fasteners, motors…
+  // (a top-level instance that holds parts with different names is a sub-assembly)
+  const flat = useMemo(() => {
+    const names = new Map<number, Set<string>>();
+    for (const p of model.parts) names.set(p.top, (names.get(p.top) ?? new Set()).add(p.name));
+    return [...names.values()].filter((n) => n.size > 1).length < Math.max(1, names.size * 0.05);
+  }, [model]);
+  const [byKind, setByKind] = useState(flat);
+  const kindTree = useMemo(() => buildKindTree(model.parts), [model]);
+  const unnamed = useMemo(() => defaultNameShare(model.parts), [model]);
   const matches = useMemo(() => {
     const s = q.trim().toLowerCase();
     if (!s) return null;
     return model.parts.filter((p) => p.name.toLowerCase().includes(s) || p.path.some((x) => x.toLowerCase().includes(s))).slice(0, 300);
   }, [q, model]);
   return (
-    <div className="absolute bottom-16 left-3 top-14 z-10 flex w-72 flex-col overflow-hidden rounded-xl bg-neutral-950/90 text-xs text-neutral-300 shadow-xl ring-1 ring-white/10 backdrop-blur">
+    <div className={`absolute bottom-16 left-3 top-14 z-10 flex ${narrow ? "w-60" : "w-72"} flex-col overflow-hidden rounded-xl bg-neutral-950/90 text-xs text-neutral-300 shadow-xl ring-1 ring-white/10 backdrop-blur`}>
       <div className="flex items-center gap-2 border-b border-white/10 p-2">
         <input className="min-w-0 flex-1 rounded-md bg-white/10 px-2 py-1.5 text-xs text-white outline-none placeholder:text-neutral-500 focus:ring-1 focus:ring-[var(--accent)]"
           placeholder={`Search ${model.parts.length} parts…`} value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="px-1 text-neutral-400 hover:text-white" onClick={onClose} aria-label="Close part list"><X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>
       </div>
+      {!matches && (
+        <div className="flex items-center gap-1 border-b border-white/10 px-2 py-1.5">
+          <span className="mr-1 text-[10px] uppercase tracking-wide text-neutral-500">Group</span>
+          {([[true, "By kind"], [false, "As in Onshape"]] as const).map(([v, label]) => (
+            <button key={label} onClick={() => setByKind(v)}
+              className={`rounded-md px-2 py-0.5 text-[11px] ${byKind === v ? "bg-white/15 text-white" : "text-neutral-400 hover:bg-white/10 hover:text-white"}`}>{label}</button>
+          ))}
+        </div>
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto p-1">
         {matches ? (
           matches.length === 0 ? <p className="p-3 text-neutral-500">No parts match.</p> : matches.map((p) => (
@@ -1036,10 +1159,16 @@ function PartsPanel({ model, selected, hidden, onClose, onSelect, onToggleHidden
               onSelect={onSelect} onToggleHidden={onToggleHidden} onZoom={onZoom} depth={0} />
           ))
         ) : (
-          <TreeBranch node={model.tree} depth={0} model={model} selected={selected} hidden={hidden}
+          <TreeBranch key={byKind ? "kind" : "tree"} node={byKind ? kindTree : model.tree} depth={0} model={model} selected={selected} hidden={hidden}
             onSelect={onSelect} onToggleHidden={onToggleHidden} onZoom={onZoom} open />
         )}
       </div>
+      {unnamed >= 0.15 && !matches && (
+        <p className="border-t border-white/10 px-2 py-1.5 text-[10.5px] leading-snug text-neutral-400">
+          {Math.round(unnamed * 100)}% of parts still have default names like &ldquo;Part 1&rdquo;. Rename them in Onshape
+          (for example &ldquo;Intake side plate&rdquo;) and the names show up here after the next update.
+        </p>
+      )}
       <p className="border-t border-white/10 px-2 py-1.5 text-[10px] text-neutral-500">Click to select · Shift+click to add · double-click to zoom</p>
     </div>
   );

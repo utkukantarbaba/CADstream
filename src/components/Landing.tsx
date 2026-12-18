@@ -72,7 +72,7 @@ const GUIDE: { title: string; items: React.ReactNode[] }[] = [
     title: "Create your Onshape API keys",
     items: [
       <>Sign in to Onshape and open the <a className="font-medium text-[var(--accent-ink)] underline" href="https://dev-portal.onshape.com/keys" target="_blank" rel="noreferrer">Onshape Developer Portal → API keys</a>.</>,
-      <>Press <b>Create new API key</b> and tick the permissions to <b>read</b> and <b>write</b> your documents.</>,
+      <>Press <b>Create new API key</b> and tick <b>read</b> and <b>write</b> for your documents. CadOn uses write only to start 3D exports and set up change alerts. It never edits your CAD.</>,
       <>Copy the <b>access key</b> and the <b>secret key</b> right away. Onshape shows the secret only once.</>,
     ],
   },
@@ -87,7 +87,7 @@ const GUIDE: { title: string; items: React.ReactNode[] }[] = [
   {
     title: "Invite your team",
     items: [
-      <>Share the <b>invite code</b> from the left panel of your project.</>,
+      <>Open the <b>Team</b> tab on the right of your project and send the <b>invite code</b>.</>,
       <>Teammates sign up, go to <b>My projects → Join with invite code</b> and land on the same live model.</>,
     ],
   },
@@ -96,7 +96,7 @@ const GUIDE: { title: string; items: React.ReactNode[] }[] = [
 const FAQ = [
   {
     q: "Does it use up my Onshape API quota?",
-    a: "Free and education Onshape accounts get 2,500 API calls a year. CadOn updates automatically at most once a day and an update costs about 3 calls, so a season fits easily. Creating a version in Onshape or pressing Update now refreshes right away.",
+    a: "Free and education Onshape accounts get 2,500 API calls a year. CadOn updates automatically at most once a day and an update costs about 5 calls, so a season fits easily. Creating a version in Onshape or pressing Update now refreshes right away.",
   },
   {
     q: "Will we run out of Onshape API calls?",
@@ -104,7 +104,7 @@ const FAQ = [
   },
   {
     q: "Who can see my keys?",
-    a: "Nobody. Keys are encrypted on the server, never shown to members and only used to read your own document.",
+    a: "Nobody. Keys are encrypted on the server, never shown to members and only used to export and watch your own document. CadOn never edits your CAD.",
   },
   {
     q: "Is my CAD stored forever?",
@@ -138,7 +138,7 @@ export function Landing() {
               <a href="#how" className="px-2 text-sm font-medium text-neutral-300 underline-offset-4 hover:text-white hover:underline">See how it works ↓</a>
             </div>
             <dl className="mt-10 flex max-w-xl flex-wrap gap-x-10 gap-y-4">
-              {[["1,300+", "parts in one live view"], ["Free", "with a free Onshape plan"]].map(([v, l]) => (
+              {[["640+", "parts in one live view"], ["Free", "with a free Onshape plan"]].map(([v, l]) => (
                 <div key={l}>
                   <dt className="font-display text-2xl font-semibold text-white">{v}</dt>
                   <dd className="text-xs text-neutral-400">{l}</dd>

@@ -1,3 +1,4 @@
+import type { JointSettings } from "@/lib/joint-pose";
 import type { Kinematics } from "@/lib/kinematics";
 export type Team = {
   id: string;
@@ -19,6 +20,8 @@ export type Team = {
   preview_url?: string | null;
   /** The model version the preview shows */
   preview_snapshot?: string | null;
+  /** The team's own names and limits for moving joints, by Onshape mate id */
+  joint_settings?: JointSettings | null;
 };
 
 /** A group such as a robotics team that holds several projects; its members see all of them */

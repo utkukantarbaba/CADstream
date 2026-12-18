@@ -1,4 +1,5 @@
-import { connection } from "next/server";
+import { after, connection } from "next/server";
+import { isAutoSyncDue, loadLink, startExport } from "@/lib/sync";
 import { modelUrl } from "@/lib/model-store";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -15,7 +16,15 @@ export async function GET() {
     const db = supabaseAdmin();
     const { data: team } = await db.from("teams").select("id, name, team_number").eq("slug", DEMO_SLUG).maybeSingle();
     if (!team) return Response.json({ error: "Demo is not available right now" }, { status: 404 });
-    const { data: link } = await db.from("onshape_links").select("element_id, document_name").eq("team_id", team.id).maybeSingle();
+    const { data: link } = await db.from("onshape_links").select("element_id, document_name, has_pending_changes").eq("team_id", team.id).maybeSingle();
+    // Keep the demo fresh: when Onshape reported changes and the daily auto-update is due, start it now
+    // (same pacing as auto-updates in the project, so the team's yearly API budget is respected)
+    if (link?.has_pending_changes) {
+      after(async () => {
+        const full = await loadLink(team.id);
+        if (full && isAutoSyncDue(full)) await startExport(team.id, "change").catch((e) => console.error(e));
+      });
+    }
     const q = db
       .from("snapshots")
       .select("id, storage_path, ready_at, element_id")
@@ -30,6 +39,7 @@ export async function GET() {
     const url = await modelUrl(main.storage_path, 60 * 60);
     // Separate query: an older database without the column still shows the demo
     const { data: kin } = await db.from("snapshots").select("kinematics").eq("id", main.id).maybeSingle();
+    const { data: js } = await db.from("teams").select("joint_settings").eq("id", team.id).maybeSingle();
     return Response.json(
       {
         team: { name: team.name, number: team.team_number },
@@ -38,6 +48,8 @@ export async function GET() {
         url,
         gz: main.storage_path.endsWith(".gz"),
         kinematics: kin?.kinematics ?? null,
+        jointSettings: js?.joint_settings ?? null,
+        pendingChanges: !!link?.has_pending_changes,
       },
       { headers: { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=1800" } },
     );

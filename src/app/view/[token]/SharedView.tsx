@@ -1,5 +1,6 @@
 "use client";
 import { Cog, MapPin, MessageSquare } from "lucide-react";
+import type { JointSettings } from "@/lib/joint-pose";
 import type { Kinematics } from "@/lib/kinematics";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -15,6 +16,7 @@ const ModelViewer = dynamic(() => import("@/components/workspace/ModelViewer"), 
 type Shared = {
   team: { name: string; number: number | null; logo_url: string | null };
   kinematics?: Kinematics | null;
+  jointSettings?: JointSettings | null;
   document: string | null;
   updatedAt: string | null;
   url: string | null;
@@ -110,7 +112,7 @@ export function SharedView() {
             </div>
           )}
           <ModelViewer url={url} pins={pins} selectedNoteId={selected} onSelectNote={select} pinMode={false}
-            onPlacePin={() => {}} zUp={false} onReady={onReady} handleRef={viewer} kinematics={data?.kinematics}
+            onPlacePin={() => {}} zUp={false} onReady={onReady} handleRef={viewer} kinematics={data?.kinematics} jointSettings={data?.jointSettings}
             emptyText={data && !data.url ? "This project has no 3D model yet." : null} />
           {data?.updatedAt && (
             <div className="absolute left-3 top-3 z-10 rounded-full bg-black/50 px-3 py-1 text-xs text-white backdrop-blur">
