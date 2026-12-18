@@ -78,7 +78,7 @@ type ViewApi = {
   fitBox: (box: Box3 | null) => void;
   get: () => CamView;
   set: (v: CamView) => void;
-  capture: (scale?: number, clean?: boolean) => string;
+  capture: (scale?: number, clean?: boolean, width?: number) => string;
 };
 
 /** What the workspace can ask of the viewer */
@@ -189,7 +189,7 @@ function ViewController({ apiRef, model, ortho, setOrtho }: {
         }
         invalidate();
       },
-      capture: (scale = 1, clean = false) => {
+      capture: (scale = 1, clean = false, width?: number) => {
         // clean: hide helpers such as the floor grid so only the model is drawn
         const hiddenNow: Object3D[] = [];
         if (clean) {
@@ -202,7 +202,8 @@ function ViewController({ apiRef, model, ortho, setOrtho }: {
         }
         const prev = gl.getPixelRatio();
         const w = gl.domElement.clientWidth;
-        const k = Math.max(1, Math.min(scale * prev, 4096 / Math.max(1, w)));
+        // width: an exact picture width in pixels, whatever the screen's pixel density
+        const k = width ? Math.max(0.5, Math.min(width, 4096) / Math.max(1, w)) : Math.max(1, Math.min(scale * prev, 4096 / Math.max(1, w)));
         if (k !== prev) gl.setPixelRatio(k);
         gl.render(scene, camera);
         const url = gl.domElement.toDataURL("image/png");
@@ -619,11 +620,11 @@ export default function ModelViewer(props: Props) {
       capture: () => (model ? viewApi.current?.capture() ?? null : null),
       capturePreview: async () => {
         if (!model || field) return null;
-        // Edge lines are built in the background after the model appears; wait for them
-        for (let i = 0; i < 120 && !model.edgesReady; i++) await new Promise((r) => setTimeout(r, 500));
+        // Edge lines are built in the background after the model appears (can take a minute on big robots); wait for them
+        for (let i = 0; i < 1200 && !model.edgesReady; i++) await new Promise((r) => setTimeout(r, 500));
         if (!model.edgesReady) return null;
         model.setEdgesVisible(true);
-        const url = viewApi.current?.capture(2, true) ?? null;
+        const url = viewApi.current?.capture(1, true, 1600) ?? null;
         model.setEdgesVisible(edgesOn.current);
         return url;
       },

@@ -45,19 +45,24 @@ export async function makePreview(pngDataUrl: string): Promise<string | null> {
   const x0 = edge(cols, false), x1 = edge(cols, true), y0 = edge(rows, false), y1 = edge(rows, true);
   const bw = x1 - x0 + 2, bh = y1 - y0 + 2;
   const pad = 0.08;
-  const k = Math.min((W * (1 - 2 * pad)) / bw, (H * (1 - 2 * pad)) / bh);
-  const out = document.createElement("canvas");
-  out.width = W;
-  out.height = H;
-  const og = out.getContext("2d");
-  if (!og) return null;
-  og.imageSmoothingQuality = "high";
-  og.drawImage(src, x0, y0, bw, bh, (W - bw * k) / 2, (H - bh * k) / 2, bw * k, bh * k);
-  for (const q of [0.88, 0.75, 0.6]) {
-    const url = out.toDataURL("image/webp", q);
-    if (!url.startsWith("data:image/webp")) break;
-    if (url.length * 0.75 < MAX_BYTES) return url;
+  // Safari cannot encode WebP and falls back to PNG, which is larger: shrink until it fits
+  for (const scale of [1, 0.8, 0.62, 0.5]) {
+    const w = Math.round(W * scale), h = Math.round(H * scale);
+    const out = document.createElement("canvas");
+    out.width = w;
+    out.height = h;
+    const og = out.getContext("2d");
+    if (!og) return null;
+    og.imageSmoothingQuality = "high";
+    const k = Math.min((w * (1 - 2 * pad)) / bw, (h * (1 - 2 * pad)) / bh);
+    og.drawImage(src, x0, y0, bw, bh, (w - bw * k) / 2, (h - bh * k) / 2, bw * k, bh * k);
+    for (const q of [0.88, 0.75, 0.6]) {
+      const url = out.toDataURL("image/webp", q);
+      if (!url.startsWith("data:image/webp")) break;
+      if (url.length * 0.75 < MAX_BYTES) return url;
+    }
+    const png = out.toDataURL("image/png");
+    if (png.length * 0.75 < MAX_BYTES) return png;
   }
-  const png = out.toDataURL("image/png");
-  return png.length * 0.75 < MAX_BYTES ? png : null;
+  return null;
 }
