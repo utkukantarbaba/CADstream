@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { modelUrl } from "@/lib/model-store";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 /**
@@ -26,8 +27,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/view/[token]">)
     const main = (snaps ?? []).find((s) => !s.element_id || s.element_id === link?.element_id);
     let url: string | null = null;
     if (main?.storage_path) {
-      const { data: signed } = await db.storage.from("models").createSignedUrl(main.storage_path, 60 * 60);
-      url = signed?.signedUrl ?? null;
+      url = await modelUrl(main.storage_path, 60 * 60).catch(() => null);
     }
     const mainSnapIds = new Set((allSnaps ?? []).filter((s) => !s.element_id || s.element_id === link?.element_id).map((s) => s.id));
     return Response.json({

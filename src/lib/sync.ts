@@ -1,6 +1,7 @@
 import { decrypt } from "@/lib/crypto";
 import { onshapeFetch, onshapeJson, type OnshapeKeys } from "@/lib/onshape/client";
 import { normalizeModelFile, type ModelFile } from "@/lib/model-file";
+import { putModel, removeModels } from "@/lib/model-store";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { assertBudget, QuotaError } from "@/lib/quota";
 
@@ -298,8 +299,7 @@ export async function pruneOldModels(teamId: string, mainElementId: string) {
     if (n > MODELS_KEPT) old.push(s as { id: string; storage_path: string });
   }
   if (old.length === 0) return 0;
-  const { error } = await db.storage.from("models").remove(old.map((s) => s.storage_path));
-  if (error) throw error;
+  await removeModels(old.map((s) => s.storage_path));
   await db.from("snapshots").update({ storage_path: null }).in("id", old.map((s) => s.id));
   return old.length;
 }
@@ -390,11 +390,12 @@ export async function completeTranslation(
     }
     const bytes = fmt.bytes;
 
-    const path = `${snap.team_id}/${snap.id}.${fmt.ext}`;
-    const up = await db.storage
-      .from("models")
-      .upload(path, bytes, { contentType: fmt.mime, upsert: true });
-    if (up.error) return await fail(`Storage error: ${up.error.message}`);
+    let path: string;
+    try {
+      path = await putModel(`${snap.team_id}/${snap.id}.${fmt.ext}`, bytes, fmt.mime);
+    } catch (e) {
+      return await fail(e instanceof Error ? e.message : String(e));
+    }
 
     await db
       .from("snapshots")

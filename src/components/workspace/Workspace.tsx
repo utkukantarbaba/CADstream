@@ -228,10 +228,11 @@ export function Workspace() {
     let cancelled = false;
     const path = shownSnap.storage_path;
     const id = shownSnap.id;
+    const snapTeam = shownSnap.team_id;
     (async () => {
-      const { data, error } = await supabase().storage.from("models").createSignedUrl(path, 60 * 60 * 6);
-      if (error || !data) throw new Error(error?.message ?? "could not get a signed URL");
-      let url = data.signedUrl;
+      // The server signs the link (the file may be on Cloudflare R2 or in Supabase Storage)
+      const signed = await apiFetch(`/api/teams/${snapTeam}/model?snap=${encodeURIComponent(id)}`);
+      let url: string = signed.url;
       if (path.endsWith(".gz")) {
         setModelStatus("Downloading model…");
         const res = await fetch(url);
@@ -250,7 +251,7 @@ export function Workspace() {
     return () => {
       cancelled = true;
     };
-  }, [shownSnap?.id, shownSnap?.storage_path]);
+  }, [shownSnap?.id, shownSnap?.storage_path, shownSnap?.team_id]);
 
   // Bekleyen değişiklikleri otomatik çek + webhook kaçarsa bekleyen çekimi kontrol et
   // Only the owner's page spends Onshape API calls (the owner decided this)
@@ -318,8 +319,14 @@ export function Workspace() {
     setSyncMsg(null);
     try {
       const start = await apiFetch(`/api/teams/${team.id}/upload`, { method: "POST", body: JSON.stringify({ step: "start", size: file.size }) });
-      const { error } = await supabase().storage.from("models").uploadToSignedUrl(start.path, start.token, file, { contentType: "model/gltf-binary" });
-      if (error) throw error;
+      if (start.url) {
+        // Straight to Cloudflare R2
+        const put = await fetch(start.url, { method: "PUT", body: file, headers: { "Content-Type": "model/gltf-binary" } });
+        if (!put.ok) throw new Error(`Upload failed (${put.status})`);
+      } else {
+        const { error } = await supabase().storage.from("models").uploadToSignedUrl(start.path, start.token, file, { contentType: "model/gltf-binary" });
+        if (error) throw error;
+      }
       await apiFetch(`/api/teams/${team.id}/upload`, { method: "POST", body: JSON.stringify({ step: "finish", path: start.path, elementId: el }) });
       setFollowLatest(true);
       setSyncMsg("Model uploaded. No Onshape API calls used.");

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { errorResponse, HttpError, requireMember } from "@/lib/api-auth";
+import { headOf, R2_PREFIX, removeModels, uploadTarget } from "@/lib/model-store";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { pruneOldModels } from "@/lib/sync";
 
@@ -20,20 +21,18 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[teamId]/
 
     if (body.step === "start") {
       if (!body.size || body.size > MAX_BYTES) throw new HttpError(400, "The file must be smaller than 49 MB.");
-      const path = `${teamId}/upload-${randomUUID()}.glb`;
-      const { data, error } = await db.storage.from("models").createSignedUploadUrl(path);
-      if (error || !data) throw new HttpError(500, error?.message ?? "Could not prepare the upload");
-      return Response.json({ path, token: data.token });
+      // An upload URL for R2, or a Supabase upload token when R2 is not set up
+      return Response.json(await uploadTarget(`${teamId}/upload-${randomUUID()}.glb`));
     }
 
     if (body.step === "finish") {
       const path = body.path ?? "";
-      if (!path.startsWith(`${teamId}/upload-`) || !path.endsWith(".glb")) throw new HttpError(400, "Bad upload path");
-      const { data: file, error } = await db.storage.from("models").download(path);
-      if (error || !file) throw new HttpError(400, "The upload did not arrive. Try again.");
-      const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
-      if (String.fromCharCode(...head) !== "glTF" || file.size > MAX_BYTES) {
-        await db.storage.from("models").remove([path]);
+      const plain = path.startsWith(R2_PREFIX) ? path.slice(R2_PREFIX.length) : path;
+      if (!plain.startsWith(`${teamId}/upload-`) || !plain.endsWith(".glb")) throw new HttpError(400, "Bad upload path");
+      const file = await headOf(path);
+      if (!file) throw new HttpError(400, "The upload did not arrive. Try again.");
+      if (String.fromCharCode(...file.head) !== "glTF" || file.size > MAX_BYTES) {
+        await removeModels([path]);
         throw new HttpError(400, "This is not a .glb file. In Onshape use Export, format GLTF, and pick .glb.");
       }
       const { data: link } = await db.from("onshape_links").select("element_id").eq("team_id", teamId).maybeSingle();

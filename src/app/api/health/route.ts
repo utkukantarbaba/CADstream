@@ -10,5 +10,7 @@ export async function GET() {
     supabaseServiceKey: has("SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY"),
     postgres: has("POSTGRES_URL", "POSTGRES_URL_NON_POOLING"),
     builtWithKey: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    // Model files go to Cloudflare R2 when all four are set
+    r2: ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"].every((n) => !!process.env[n]),
   }, { headers: { "Cache-Control": "no-store" } });
 }

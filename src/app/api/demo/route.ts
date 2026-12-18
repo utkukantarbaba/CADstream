@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { modelUrl } from "@/lib/model-store";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 /** Project shown on the public demo page (its Onshape document is public). Change with DEMO_TEAM_SLUG. */
@@ -26,14 +27,13 @@ export async function GET() {
     const { data: snaps } = await q;
     const main = (snaps ?? []).find((s) => !s.element_id || s.element_id === link?.element_id) ?? snaps?.[0];
     if (!main?.storage_path) return Response.json({ error: "Demo model is not ready yet" }, { status: 404 });
-    const { data: signed, error } = await db.storage.from("models").createSignedUrl(main.storage_path, 60 * 60);
-    if (error || !signed) throw error ?? new Error("Could not sign the model URL");
+    const url = await modelUrl(main.storage_path, 60 * 60);
     return Response.json(
       {
         team: { name: team.name, number: team.team_number },
         document: link?.document_name ?? null,
         updatedAt: main.ready_at,
-        url: signed.signedUrl,
+        url,
         gz: main.storage_path.endsWith(".gz"),
       },
       { headers: { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=1800" } },

@@ -19,7 +19,7 @@ export async function requireUser(req: Request) {
 }
 
 /** Authorization: Bearer <supabase access token> başlığından kullanıcıyı ve takım rolünü bulur. */
-export async function requireMember(req: Request, teamId: string, ownerOnly = false) {
+export async function requireMember(req: Request, teamId: string, ownerOnly = false, allowViewer = false) {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) throw new HttpError(401, "You need to sign in");
   const db = supabaseAdmin();
@@ -36,8 +36,8 @@ export async function requireMember(req: Request, teamId: string, ownerOnly = fa
     throw new HttpError(403, "Only the project owner can do this");
   }
   // View-only members can look but not trigger anything (most actions spend Onshape API calls)
-  if (member.role === "viewer") throw new HttpError(403, "You have view-only access to this project");
-  return { user: userData.user, role: member.role as "owner" | "member" };
+  if (member.role === "viewer" && !allowViewer) throw new HttpError(403, "You have view-only access to this project");
+  return { user: userData.user, role: member.role as "owner" | "member" | "viewer" };
 }
 
 export function errorResponse(e: unknown) {
