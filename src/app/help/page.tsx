@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { InfoPage, Section } from "@/components/InfoPage";
 
-export const metadata: Metadata = { title: "Help", description: "Answers and troubleshooting for CADstream." };
+export const metadata: Metadata = { title: "Help", description: "Answers and troubleshooting for CadOn." };
 
 const L = "font-medium text-[var(--accent-ink)] underline";
 

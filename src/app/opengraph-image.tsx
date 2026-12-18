@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
-export const alt = "CADstream: the live 3D view of your team's Onshape design";
+export const alt = "CadOn: the live 3D view of your team's Onshape design";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -26,7 +26,7 @@ export default async function OgImage() {
             { }
             <img src={iconSrc} width={64} height={64} alt="" />
             <div style={{ display: "flex", fontSize: 40, fontWeight: 700, letterSpacing: -1 }}>
-              CAD<span style={{ color: "#4aff28" }}>stream</span>
+              Cad<span style={{ color: "#4aff28" }}>On</span>
             </div>
           </div>
           <div style={{ display: "flex", fontSize: 62, fontWeight: 700, lineHeight: 1.08, marginTop: 40, letterSpacing: -2 }}>

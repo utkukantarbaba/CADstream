@@ -129,7 +129,7 @@ export default function TeamDemo() {
               select(null);
               setTimeout(() => box.current?.focus(), 30);
             }}>
-            <Image src={SCREENS.demoRobot.src} width={SCREENS.demoRobot.w} height={SCREENS.demoRobot.h} alt="A competition robot in the CADstream viewer"
+            <Image src={SCREENS.demoRobot.src} width={SCREENS.demoRobot.w} height={SCREENS.demoRobot.h} alt="A competition robot in the CadOn viewer"
               sizes="(min-width: 1200px) 800px, (min-width: 1024px) 68vw, 100vw" quality={90} className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover" draggable={false} />
             {showPins && notes.filter((n) => n.pin).map((n) => {
               const no = notes.filter((x) => x.pin).indexOf(n) + 1;

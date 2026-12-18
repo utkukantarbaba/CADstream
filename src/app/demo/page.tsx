@@ -105,7 +105,7 @@ export default function DemoPage() {
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-neutral-200 bg-white px-3 sm:px-4">
         <Link href="/" className="flex shrink-0 items-center gap-2" title="Home">
           <LogoMark size={28} />
-          <span className="hidden font-display text-base font-semibold tracking-tight text-neutral-900 sm:inline">CAD<span className="text-[var(--accent-ink)]">stream</span></span>
+          <span className="hidden font-display text-base font-semibold tracking-tight text-neutral-900 sm:inline">Cad<span className="text-[var(--accent-ink)]">On</span></span>
         </Link>
         <span className="h-7 w-px shrink-0 bg-neutral-200" />
         <button className="flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-neutral-100" onClick={() => setTab("team")} title="About this project">

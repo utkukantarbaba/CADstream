@@ -1,6 +1,6 @@
 import { useId } from "react";
 
-/** CADstream mark: an isometric block with one corner machined out and a green face */
+/** CadOn mark: an isometric block with one corner machined out and a green face */
 export function LogoMark({ size = 32, className = "" }: { size?: number; className?: string }) {
   const u = useId().replace(/:/g, "");
   return (

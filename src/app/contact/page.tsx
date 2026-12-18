@@ -5,7 +5,7 @@ import { InfoPage } from "@/components/InfoPage";
 
 export const metadata: Metadata = { title: "Contact", description: "Report a bug, ask a question or suggest a feature." };
 
-const REPO = "https://github.com/utkukantarbaba/CADstream";
+const REPO = "https://github.com/utkukantarbaba/CadOn";
 const EMAIL = "utkukantar7474@gmail.com";
 
 const CARDS = [
@@ -18,7 +18,7 @@ export default function ContactPage() {
   return (
     <InfoPage eyebrow="Contact" title="Get in touch"
       intro="Questions, feedback or help with setup? Email us, or use GitHub to report a bug.">
-      <a href={`mailto:${EMAIL}?subject=CADstream`}
+      <a href={`mailto:${EMAIL}?subject=CadOn`}
         className="group flex flex-col gap-4 rounded-2xl border-2 border-[var(--accent)] bg-neutral-50 p-6 transition hover:shadow-lg sm:flex-row sm:items-center">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-neutral-900 text-xl text-[var(--accent)]"><Mail className="h-5 w-5" strokeWidth={1.75} aria-hidden /></span>
         <span className="flex-1">

@@ -80,7 +80,7 @@ const GUIDE: { title: string; items: React.ReactNode[] }[] = [
     title: "Connect your assembly",
     items: [
       <>In Onshape, open your robot&apos;s <b>assembly tab</b> and copy the link from the address bar.</>,
-      <>In your CADstream project press <b>Onshape settings</b>, paste the link and both keys, then <b>Save and connect</b>.</>,
+      <>In your CadOn project press <b>Onshape settings</b>, paste the link and both keys, then <b>Save and connect</b>.</>,
       <>The first 3D export takes about a minute. Every assembly in the document then shows up in the <b>Assembly</b> menu.</>,
     ],
   },
@@ -96,11 +96,11 @@ const GUIDE: { title: string; items: React.ReactNode[] }[] = [
 const FAQ = [
   {
     q: "Does it use up my Onshape API quota?",
-    a: "Free and education Onshape accounts get 2,500 API calls a year. CADstream updates automatically at most once a day and an update costs about 3 calls, so a season fits easily. Creating a version in Onshape or pressing Update now refreshes right away.",
+    a: "Free and education Onshape accounts get 2,500 API calls a year. CadOn updates automatically at most once a day and an update costs about 3 calls, so a season fits easily. Creating a version in Onshape or pressing Update now refreshes right away.",
   },
   {
     q: "Will we run out of Onshape API calls?",
-    a: "No. Each project uses its own Onshape keys, and CADstream plans at most 2,000 of the 2,500 yearly calls, spread over the year. Auto-updates pause if a project gets ahead of pace, and you can always upload a .glb by hand with no API calls at all.",
+    a: "No. Each project uses its own Onshape keys, and CadOn plans at most 2,000 of the 2,500 yearly calls, spread over the year. Auto-updates pause if a project gets ahead of pace, and you can always upload a .glb by hand with no API calls at all.",
   },
   {
     q: "Who can see my keys?",
@@ -108,7 +108,7 @@ const FAQ = [
   },
   {
     q: "Is my CAD stored forever?",
-    a: "No. CADstream keeps the latest few 3D snapshots of each assembly and deletes older files automatically.",
+    a: "No. CadOn keeps the latest few 3D snapshots of each assembly and deletes older files automatically.",
   },
 ];
 
@@ -163,7 +163,7 @@ export function Landing() {
         {/* Why: short visual flow */}
         <section id="why" className="border-b border-neutral-200 bg-neutral-50">
           <div className="mx-auto max-w-6xl px-6 py-20">
-            <p className="text-sm font-semibold uppercase tracking-wide text-[var(--accent-ink)]">Why CADstream</p>
+            <p className="text-sm font-semibold uppercase tracking-wide text-[var(--accent-ink)]">Why CadOn</p>
             <h2 data-reveal className="mt-2 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl">
               Feedback that lands on the right part
             </h2>
@@ -267,7 +267,7 @@ export function Landing() {
             <Frame dark className="mt-12" reveal>
               <Image src={SCREENS.tools.src} width={SCREENS.tools.w} height={SCREENS.tools.h} quality={90}
                 sizes="(min-width: 1200px) 1100px, 100vw"
-                alt="The CADstream viewer with the parts tree open and a selected pulley shown on its own in 3D" className="h-auto w-full" />
+                alt="The CadOn viewer with the parts tree open and a selected pulley shown on its own in 3D" className="h-auto w-full" />
             </Frame>
           </div>
         </section>

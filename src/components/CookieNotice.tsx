@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 const KEY = "cadstream-cookie-notice-v1";
 
 /**
- * First-visit notice. CADstream only stores what is needed to keep people signed in
+ * First-visit notice. CadOn only stores what is needed to keep people signed in
  * (no analytics or advertising), so this informs and records the choice instead of
  * offering optional categories that don't exist.
  */
@@ -37,7 +37,7 @@ export function CookieNotice() {
           Cookies and storage
         </div>
         <p className="mt-2 leading-relaxed">
-          CADstream uses browser storage to keep you signed in, remember settings like this one and count page
+          CadOn uses browser storage to keep you signed in, remember settings like this one and count page
           visits for our own statistics (no IP addresses). No advertising or third-party tracking.
         </p>
         <div className="mt-4 flex items-center gap-3">

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { InfoPage } from "@/components/InfoPage";
 
-export const metadata: Metadata = { title: "Changelog", description: "What's new in CADstream." };
+export const metadata: Metadata = { title: "Changelog", description: "What's new in CadOn." };
 
 const ENTRIES: { date: string; title: string; items: string[] }[] = [
   {

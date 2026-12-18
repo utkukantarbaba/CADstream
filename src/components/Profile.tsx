@@ -269,7 +269,7 @@ function ActivityCard({ time, counts }: { time: { day: string; seconds: number }
     <section className="card mt-6 p-5">
       <div className="flex items-baseline gap-2">
         <h2 className="font-semibold">Your activity</h2>
-        <span className="text-xs text-neutral-500">Time counts while you are signed in and using CADstream</span>
+        <span className="text-xs text-neutral-500">Time counts while you are signed in and using CadOn</span>
       </div>
       <div className="mt-4 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">

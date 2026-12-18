@@ -19,7 +19,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
         <div className="mt-6 flex items-center justify-center gap-2">
           <button className="btn-solid" onClick={() => reset()}><RotateCcw className="h-4 w-4" strokeWidth={1.75} aria-hidden /> Try again</button>
           <Link href="/" className="btn">Home</Link>
-          <a className="btn" href={`mailto:utkukantar7474@gmail.com?subject=${encodeURIComponent("CADstream error")}&body=${encodeURIComponent(details)}`}>Report it</a>
+          <a className="btn" href={`mailto:utkukantar7474@gmail.com?subject=${encodeURIComponent("CadOn error")}&body=${encodeURIComponent(details)}`}>Report it</a>
         </div>
       </div>
     </main>

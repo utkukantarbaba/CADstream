@@ -14,17 +14,17 @@ const DESCRIPTION =
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://cadstream-omega.vercel.app"),
-  title: { default: "CADstream · Live 3D view of your team's CAD", template: "%s · CADstream" },
+  title: { default: "CadOn · Live 3D view of your team's CAD", template: "%s · CadOn" },
   description: DESCRIPTION,
-  applicationName: "CADstream",
+  applicationName: "CadOn",
   keywords: ["Onshape", "CAD", "3D viewer", "robotics", "FRC", "FTC", "design review", "team collaboration"],
   openGraph: {
     type: "website",
-    siteName: "CADstream",
-    title: "CADstream · Live 3D view of your team's CAD",
+    siteName: "CadOn",
+    title: "CadOn · Live 3D view of your team's CAD",
     description: DESCRIPTION,
   },
-  twitter: { card: "summary_large_image", title: "CADstream · Live 3D view of your team's CAD", description: DESCRIPTION },
+  twitter: { card: "summary_large_image", title: "CadOn · Live 3D view of your team's CAD", description: DESCRIPTION },
 };
 
 export const viewport: Viewport = { themeColor: "#18191b" };

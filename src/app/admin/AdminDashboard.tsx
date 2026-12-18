@@ -118,7 +118,7 @@ export function AdminDashboard() {
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-[var(--accent-ink)]">Admin</p>
-            <h1 className="text-3xl font-semibold tracking-tight">Who uses CADstream</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">Who uses CadOn</h1>
           </div>
           <input className="input ml-auto w-64" placeholder="Search people, projects, teams" value={q} onChange={(e) => setQ(e.target.value)} />
           <button className="btn" onClick={load} disabled={loading}>{loading ? "Refreshing…" : "Refresh"}</button>

@@ -11,7 +11,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
       <body style={{ margin: 0, fontFamily: "system-ui, sans-serif", background: "#edeef0", color: "#18181b" }}>
         <main style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
           <div style={{ maxWidth: 480, textAlign: "center" }}>
-            <h1 style={{ fontSize: 24, margin: 0 }}>CADstream could not load this page</h1>
+            <h1 style={{ fontSize: 24, margin: 0 }}>CadOn could not load this page</h1>
             <p style={{ color: "#52525b" }}>Reload to try again. If it keeps happening, send us the details below.</p>
             <p style={{ fontFamily: "monospace", fontSize: 12, background: "#fff", padding: "8px 12px", borderRadius: 8, wordBreak: "break-word" }}>
               {error.message || "Unknown error"}{error.digest ? ` · digest ${error.digest}` : ""}

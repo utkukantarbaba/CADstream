@@ -2,7 +2,7 @@ import Link from "next/link";
 import { LogoMark } from "@/components/Logo";
 
 const COLS: { title: string; links: [string, string][] }[] = [
-  { title: "Product", links: [["Why CADstream", "/#why"], ["Features", "/#features"], ["Live demo", "/demo"], ["Pricing", "/pricing"], ["Changelog", "/changelog"]] },
+  { title: "Product", links: [["Why CadOn", "/#why"], ["Features", "/#features"], ["Live demo", "/demo"], ["Pricing", "/pricing"], ["Changelog", "/changelog"]] },
   { title: "Resources", links: [["Setup guide", "/#how"], ["Help", "/help"], ["Security", "/security"], ["Create an account", "/login?mode=signup"], ["Sign in", "/login"]] },
   { title: "Company", links: [["About", "/about"], ["Contact", "/contact"], ["Privacy policy", "/privacy"], ["Terms of use", "/terms"]] },
 ];
@@ -16,7 +16,7 @@ export function SiteFooter() {
           <Link href="/" className="flex items-center gap-2">
             <LogoMark />
             <span className="font-display text-lg font-semibold tracking-tight text-white">
-              CAD<span className="text-[var(--accent)]">stream</span>
+              Cad<span className="text-[var(--accent)]">On</span>
             </span>
           </Link>
           <p className="mt-4 max-w-xs text-sm leading-relaxed">
@@ -37,8 +37,8 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-6 py-5 text-xs text-neutral-500 sm:flex-row sm:items-center sm:justify-between">
-          <span>© {2026} CADstream. All rights reserved.</span>
-          <span>Onshape is a trademark of PTC Inc. CADstream is an independent project and is not affiliated with PTC.</span>
+          <span>© {2026} CadOn. All rights reserved.</span>
+          <span>Onshape is a trademark of PTC Inc. CadOn is an independent project and is not affiliated with PTC.</span>
         </div>
       </div>
     </footer>

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { InfoPage } from "@/components/InfoPage";
 
-export const metadata: Metadata = { title: "Pricing", description: "CADstream is free for robotics and engineering teams." };
+export const metadata: Metadata = { title: "Pricing", description: "CadOn is free for robotics and engineering teams." };
 
 const INCLUDED = [
   "Unlimited projects and team members",
@@ -16,14 +16,14 @@ const INCLUDED = [
 ];
 
 const FAQ = [
-  ["Is it really free?", "Yes. CADstream runs on free hosting tiers and is built by a student robotics team for other teams. There is no paid plan today."],
-  ["What does Onshape cost?", "Nothing extra. CADstream uses your own Onshape API keys. Free and education accounts get 2,500 API calls a year, and CADstream is built to use only a few per update."],
+  ["Is it really free?", "Yes. CadOn runs on free hosting tiers and is built by a student robotics team for other teams. There is no paid plan today."],
+  ["What does Onshape cost?", "Nothing extra. CadOn uses your own Onshape API keys. Free and education accounts get 2,500 API calls a year, and CadOn is built to use only a few per update."],
   ["Will it stay free?", "That is the plan for teams. If that ever changes, existing teams will be told well in advance and nothing will be removed without notice."],
 ];
 
 export default function PricingPage() {
   return (
-    <InfoPage eyebrow="Pricing" title="Free for teams" intro="Everything CADstream does, for every member of your team, at no cost.">
+    <InfoPage eyebrow="Pricing" title="Free for teams" intro="Everything CadOn does, for every member of your team, at no cost.">
       <div className="overflow-hidden rounded-2xl border-2 border-[var(--accent)] shadow-sm">
         <div className="flex flex-wrap items-end justify-between gap-4 bg-neutral-900 p-6 text-white">
           <div>

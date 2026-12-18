@@ -11,7 +11,7 @@ const ARRAYS = [
  * Her dosyanın tüm sahnelerindeki kök düğümler ortak sahneye eklenir; dizinler kaydırılır.
  */
 export function mergeGltfs(list: Gltf[]): Gltf {
-  const out: Gltf = { asset: { version: "2.0", generator: "CADstream merge" }, scenes: [{ nodes: [] }], scene: 0 };
+  const out: Gltf = { asset: { version: "2.0", generator: "CadOn merge" }, scenes: [{ nodes: [] }], scene: 0 };
   for (const k of ARRAYS) out[k] = [];
   const used = new Set<string>();
 

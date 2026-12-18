@@ -38,7 +38,7 @@ export function SharedView() {
       const d = await res.json();
       if (!res.ok) throw new Error(d.error ?? "This link does not work");
       setData(d);
-      if (d.team?.name) document.title = `${d.team.name} · CADstream`;
+      if (d.team?.name) document.title = `${d.team.name} · CadOn`;
       if (!d.url) return setStatus(null);
       let u: string = d.url;
       if (d.gz) {
@@ -83,7 +83,7 @@ export function SharedView() {
         <div className="mx-auto max-w-md px-6 py-20 text-center">
           <h1 className="text-2xl font-semibold tracking-tight">Can&apos;t open this link</h1>
           <p className="mt-2 text-neutral-600">{error}</p>
-          <Link href="/" className="btn-primary mt-6 inline-flex">Go to CADstream</Link>
+          <Link href="/" className="btn-primary mt-6 inline-flex">Go to CadOn</Link>
         </div>
       </div>
     );
@@ -156,7 +156,7 @@ export function SharedView() {
             })}
           </ul>
           <div className="border-t border-neutral-200 p-3 text-center text-xs text-neutral-500">
-            Made with <Link href="/" className="font-semibold text-neutral-800 hover:underline">CADstream</Link>
+            Made with <Link href="/" className="font-semibold text-neutral-800 hover:underline">CadOn</Link>
           </div>
         </aside>
       </div>

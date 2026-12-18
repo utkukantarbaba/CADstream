@@ -464,7 +464,7 @@ export default function ModelViewer(props: Props) {
     if (!url) return;
     const a = document.createElement("a");
     a.href = url;
-    a.download = `cadstream-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.png`;
+    a.download = `cadon-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.png`;
     a.click();
   };
 

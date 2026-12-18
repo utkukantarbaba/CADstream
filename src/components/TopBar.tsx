@@ -9,7 +9,7 @@ import { supabase } from "@/lib/supabase/browser";
 import { useSession } from "@/lib/useSession";
 
 const NAV = [
-  { href: "/#why", label: "Why CADstream" },
+  { href: "/#why", label: "Why CadOn" },
   { href: "/#features", label: "Features" },
   { href: "/demo", label: "Live demo" },
   { href: "/#how", label: "How it works" },
@@ -32,7 +32,7 @@ export function TopBar({ children }: { children?: React.ReactNode }) {
         <Link href="/" className="flex shrink-0 items-center gap-2" title="Home">
           <LogoMark />
           <span className="font-display text-lg font-semibold tracking-tight text-neutral-900">
-            CAD<span className="text-[var(--accent-ink)]">stream</span>
+            Cad<span className="text-[var(--accent-ink)]">On</span>
           </span>
         </Link>
         {children && <div className="ml-1 flex min-w-0 items-center gap-2">{children}</div>}

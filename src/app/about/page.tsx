@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { InfoPage, Section } from "@/components/InfoPage";
 
-export const metadata: Metadata = { title: "About", description: "Why CADstream exists and who it is for." };
+export const metadata: Metadata = { title: "About", description: "Why CadOn exists and who it is for." };
 
 export default function AboutPage() {
   return (
     <InfoPage eyebrow="About" title="Built by a robotics team, for teams"
-      intro="CADstream started inside an FRC team that was tired of sharing CAD through screenshots in a group chat.">
+      intro="CadOn started inside an FRC team that was tired of sharing CAD through screenshots in a group chat.">
       <Section title="The problem">
         <p>
           On most teams only a few people design in Onshape, while programmers, builders, mentors and sponsors
@@ -15,7 +15,7 @@ export default function AboutPage() {
           it is hard to tell which part a message is about, and nobody knows if an issue was fixed.
         </p>
       </Section>
-      <Section title="What CADstream does">
+      <Section title="What CadOn does">
         <ul className="list-disc space-y-2 pl-5">
           <li>Shows the latest version of your Onshape assembly as a live 3D model anyone on the team can open in a browser.</li>
           <li>Lets everyone pin notes, questions and suggestions to the exact part, reply, mention teammates and mark them resolved.</li>
@@ -31,7 +31,7 @@ export default function AboutPage() {
       </Section>
       <Section title="Independent project">
         <p>
-          CADstream is an independent project. It uses the public Onshape API and is not affiliated with or endorsed
+          CadOn is an independent project. It uses the public Onshape API and is not affiliated with or endorsed
           by PTC or Onshape.
         </p>
         <p>

@@ -101,7 +101,7 @@ export function Workspace() {
 
   // Browser tab shows the project name
   useEffect(() => {
-    if (team) document.title = `${team.name} · CADstream`;
+    if (team) document.title = `${team.name} · CadOn`;
   }, [team]);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000);
@@ -425,7 +425,7 @@ export function Workspace() {
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-neutral-200 bg-white px-3 sm:px-4">
         <Link href="/" className="flex shrink-0 items-center gap-2" title="Home">
           <LogoMark size={28} />
-          <span className="hidden font-display text-base font-semibold tracking-tight text-neutral-900 2xl:inline">CAD<span className="text-[var(--accent-ink)]">stream</span></span>
+          <span className="hidden font-display text-base font-semibold tracking-tight text-neutral-900 2xl:inline">Cad<span className="text-[var(--accent-ink)]">On</span></span>
         </Link>
         <ProjectSwitcher current={{ name: team.name, slug: team.slug, logo_url: team.logo_url }} />
         <span className="hidden h-7 w-px shrink-0 bg-neutral-200 lg:block" />
