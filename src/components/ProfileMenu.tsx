@@ -15,6 +15,25 @@ export function initialsOf(name: string) {
     .join("");
 }
 
+/** Round profile photo, or the person's initials when they have none */
+export function UserAvatar({ name, url, size = 28, className = "" }: { name: string; url?: string | null; size?: number; className?: string }) {
+  const style = { width: size, height: size, fontSize: Math.max(9, size * 0.36) };
+  if (url) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={url} alt="" width={size} height={size} style={style} className={`shrink-0 rounded-full bg-neutral-200 object-cover ${className}`} />;
+  }
+  return (
+    <span style={style} className={`flex shrink-0 items-center justify-center rounded-full bg-neutral-800 font-bold text-white ${className}`}>
+      {initialsOf(name) || "?"}
+    </span>
+  );
+}
+
+export function avatarOf(session: Session): string | null {
+  const u = session.user.user_metadata?.avatar_url;
+  return typeof u === "string" && u ? u : null;
+}
+
 /** Profile button and dropdown at the top right */
 export function ProfileMenu({ session }: { session: Session }) {
   const [open, setOpen] = useState(false);
@@ -49,9 +68,7 @@ export function ProfileMenu({ session }: { session: Session }) {
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-neutral-800 text-xs font-bold text-white">
-          {initialsOf(name) || "?"}
-        </span>
+        <UserAvatar name={name} url={avatarOf(session)} size={28} />
         <span className="hidden max-w-32 truncate sm:inline">{name}</span>
         <span className="text-neutral-400">▾</span>
       </button>
@@ -60,9 +77,12 @@ export function ProfileMenu({ session }: { session: Session }) {
           role="menu"
           className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-xl border border-neutral-200 bg-white py-1 text-sm text-neutral-900 shadow-xl"
         >
-          <div className="border-b border-neutral-100 px-4 py-3">
-            <div className="truncate font-semibold text-neutral-900">{name}</div>
-            <div className="truncate text-xs text-neutral-500">{session.user.email}</div>
+          <div className="flex items-center gap-3 border-b border-neutral-100 px-4 py-3">
+            <UserAvatar name={name} url={avatarOf(session)} size={36} />
+            <div className="min-w-0">
+              <div className="truncate font-semibold text-neutral-900">{name}</div>
+              <div className="truncate text-xs text-neutral-500">{session.user.email}</div>
+            </div>
           </div>
           <Link href="/projects" className="block px-4 py-2 text-neutral-700 hover:bg-neutral-50" onClick={() => setOpen(false)}>
             My projects

@@ -22,13 +22,14 @@ export function TeamLogo({ name, url, size = 40, className = "" }: { name: strin
 }
 
 /** Reads an image file and turns it into a square, at most 256 px, WebP (PNG fallback) data URL */
-async function toSquareDataUrl(file: File): Promise<string> {
+export async function toSquareDataUrl(file: File, cover = false): Promise<string> {
   const bmp = await createImageBitmap(file);
-  const side = Math.min(256, Math.max(bmp.width, bmp.height));
+  const side = Math.min(256, cover ? Math.min(bmp.width, bmp.height) : Math.max(bmp.width, bmp.height));
   const c = document.createElement("canvas");
   c.width = c.height = side;
   const g = c.getContext("2d")!;
-  const k = side / Math.max(bmp.width, bmp.height);
+  // cover: fill the square and crop the edges (photos); otherwise fit inside (logos)
+  const k = side / (cover ? Math.min(bmp.width, bmp.height) : Math.max(bmp.width, bmp.height));
   const w = bmp.width * k, h = bmp.height * k;
   g.drawImage(bmp, (side - w) / 2, (side - h) / 2, w, h);
   const webp = c.toDataURL("image/webp", 0.9);

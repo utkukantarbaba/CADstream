@@ -73,6 +73,8 @@ const STEPS: string[][] = [
     "revoke execute on function public.add_api_calls(uuid, int) from public, anon, authenticated",
     "grant execute on function public.add_api_calls(uuid, int) to service_role",
   ],
+  // 6: profile photos, shown next to the member's name in every project
+  ["alter table public.team_members add column if not exists avatar_url text"],
 ];
 
 export const SCHEMA_VERSION = STEPS.length;

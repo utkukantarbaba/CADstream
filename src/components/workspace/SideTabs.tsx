@@ -1,12 +1,12 @@
 "use client";
 import { Ellipsis, Link2, Pencil, Settings } from "lucide-react";
 import { useState } from "react";
-import { initialsOf } from "@/components/ProfileMenu";
+import { initialsOf, UserAvatar } from "@/components/ProfileMenu";
 import { LogoEditor, TeamLogo } from "@/components/TeamLogo";
 import { supabase } from "@/lib/supabase/browser";
 import { startedText, timeAgo, type RecentEdit, type Role, type Team } from "@/lib/types";
 
-export type PanelMember = { user_id: string; display_name: string; role: Role; joined_at: string; last_seen_at?: string | null };
+export type PanelMember = { user_id: string; display_name: string; role: Role; joined_at: string; last_seen_at?: string | null; avatar_url?: string | null };
 
 const label = "text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500";
 
@@ -106,8 +106,8 @@ export function TeamTab(p: {
             const roleText = m.role === "owner" ? "Owner" : m.role === "viewer" ? "View only" : "Member";
             return (
               <li key={m.user_id} className="flex items-center gap-2.5 text-sm">
-                <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-800 text-[11px] font-bold text-white">
-                  {initialsOf(m.display_name) || "?"}
+                <span className="relative shrink-0">
+                  <UserAvatar name={m.display_name} url={m.avatar_url} size={32} />
                   <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${isOn ? "bg-[var(--accent)]" : "bg-neutral-300"}`} />
                 </span>
                 <span className="min-w-0 flex-1">

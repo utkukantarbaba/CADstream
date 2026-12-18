@@ -10,7 +10,7 @@ import type { ViewerHandle } from "./ModelViewer";
 import { ShareDialog } from "./ShareDialog";
 import { ActivityTab, TeamTab, type PanelMember } from "./SideTabs";
 import { LogoMark } from "@/components/Logo";
-import { initialsOf, ProfileMenu } from "@/components/ProfileMenu";
+import { ProfileMenu, UserAvatar } from "@/components/ProfileMenu";
 import { usageOf } from "@/lib/quota-core";
 import { ProjectSwitcher, TopBar } from "@/components/TopBar";
 import { displayNameOf, useSession } from "@/lib/useSession";
@@ -95,8 +95,8 @@ export function Workspace() {
 
   // Apply pending database updates (idempotent, once per browser session)
   useEffect(() => {
-    if (sessionStorage.getItem("cadstream-setup-v5")) return;
-    fetch("/api/setup").then((r) => r.json()).then((r) => { if (r.ok) sessionStorage.setItem("cadstream-setup-v5", "1"); }).catch(() => {});
+    if (sessionStorage.getItem("cadstream-setup-v6")) return;
+    fetch("/api/setup").then((r) => r.json()).then((r) => { if (r.ok) sessionStorage.setItem("cadstream-setup-v6", "1"); }).catch(() => {});
   }, []);
 
   // Browser tab shows the project name
@@ -122,7 +122,7 @@ export function Workspace() {
       if (!t) return setError("Project not found, or you are not a member.");
       setTeam(t as Team);
       const [m, l, s, n] = await Promise.all([
-        sb.from("team_members").select("user_id, display_name, role, joined_at, last_seen_at").eq("team_id", t.id).order("joined_at"),
+        sb.from("team_members").select("*").eq("team_id", t.id).order("joined_at"),
         sb.from("onshape_links").select("*").eq("team_id", t.id).maybeSingle(),
         sb.from("snapshots").select("*").eq("team_id", t.id).order("created_at"),
         sb.from("notes").select("*").eq("team_id", t.id).order("created_at"),
@@ -484,9 +484,8 @@ export function Workspace() {
           <button className="hidden items-center gap-2 rounded-md px-1.5 py-1 hover:bg-neutral-100 md:flex" onClick={() => setTab("team")} title="Who is in this project">
             <span className="flex pl-1.5">
               {sortedMembers.slice(0, 4).map((m) => (
-                <span key={m.user_id} title={m.display_name}
-                  className={`-ml-1.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-[10px] font-bold text-white ${online.has(m.user_id) ? "bg-neutral-800" : "bg-neutral-400"}`}>
-                  {initialsOf(m.display_name) || "?"}
+                <span key={m.user_id} title={m.display_name} className={`-ml-1.5 rounded-full border-2 border-white ${online.has(m.user_id) ? "" : "opacity-50"}`}>
+                  <UserAvatar name={m.display_name} url={m.avatar_url} size={24} />
                 </span>
               ))}
             </span>

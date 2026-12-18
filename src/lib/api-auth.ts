@@ -9,6 +9,15 @@ export class HttpError extends Error {
   }
 }
 
+/** The signed-in user from the Authorization: Bearer header */
+export async function requireUser(req: Request) {
+  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (!token) throw new HttpError(401, "You need to sign in");
+  const { data, error } = await supabaseAdmin().auth.getUser(token);
+  if (error || !data.user) throw new HttpError(401, "Session is invalid");
+  return data.user;
+}
+
 /** Authorization: Bearer <supabase access token> başlığından kullanıcıyı ve takım rolünü bulur. */
 export async function requireMember(req: Request, teamId: string, ownerOnly = false) {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
