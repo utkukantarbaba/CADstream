@@ -40,7 +40,7 @@ const WHY = [
 ];
 
 const GALLERY = [
-  { label: "Competition robot", note: "640+ parts", img: SCREENS.model },
+  { label: "Competition robot", note: "1,100+ parts", img: SCREENS.model },
   { label: "Gearbox", note: "Plates, gears, shafts", img: SCREENS.gearbox },
   { label: "Drive module", note: "Tube, gusset, wheel", img: SCREENS.bracket },
   { label: "Belt drive", note: "Pulleys and belt", img: SCREENS.pulley },
@@ -138,7 +138,7 @@ export function Landing() {
               <a href="#how" className="px-2 text-sm font-medium text-neutral-300 underline-offset-4 hover:text-white hover:underline">See how it works ↓</a>
             </div>
             <dl className="mt-10 flex max-w-xl flex-wrap gap-x-10 gap-y-4">
-              {[["640+", "parts in one live view"], ["Free", "with a free Onshape plan"]].map(([v, l]) => (
+              {[["1,100+", "parts in one live view"], ["Free", "with a free Onshape plan"]].map(([v, l]) => (
                 <div key={l}>
                   <dt className="font-display text-2xl font-semibold text-white">{v}</dt>
                   <dd className="text-xs text-neutral-400">{l}</dd>
