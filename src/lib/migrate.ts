@@ -375,6 +375,8 @@ const STEPS: string[][] = [
   ],
   // v12: moving joints of the assembly (revolute/slider mates), read with each export
   ["alter table public.snapshots add column if not exists kinematics jsonb"],
+  // v13: the team's own joint names and limits (set by the owner in the Joints panel)
+  ["alter table public.teams add column if not exists joint_settings jsonb not null default '{}'::jsonb"],
 ];
 
 export const SCHEMA_VERSION = STEPS.length;

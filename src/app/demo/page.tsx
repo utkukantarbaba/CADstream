@@ -1,17 +1,21 @@
 "use client";
-import { ArrowUpRight, Check, Lock, MessageSquarePlus } from "lucide-react";
+import { ArrowUpRight, Check, Lock, MapPin, MessageSquarePlus, Trash2 } from "lucide-react";
+import type { JointSettings } from "@/lib/joint-pose";
 import type { Kinematics } from "@/lib/kinematics";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LogoMark } from "@/components/Logo";
 import { ProfileMenu, initialsOf } from "@/components/ProfileMenu";
-import { timeAgo } from "@/lib/types";
+import { KIND_COLOR, KIND_LABEL, type Note, type NoteKind, timeAgo, type Vec3 } from "@/lib/types";
 import { useSession } from "@/lib/useSession";
 
 const ModelViewer = dynamic(() => import("@/components/workspace/ModelViewer"), { ssr: false });
 
-type Demo = { team: { name: string; number: number | null }; document: string | null; updatedAt: string | null; url: string; gz: boolean; kinematics?: Kinematics | null };
+type Demo = {
+  team: { name: string; number: number | null }; document: string | null; updatedAt: string | null; url: string; gz: boolean;
+  kinematics?: Kinematics | null; jointSettings?: JointSettings | null; pendingChanges?: boolean;
+};
 type Tab = "try" | "notes" | "team";
 
 const CONTROLS: [string, string][] = [
@@ -25,6 +29,8 @@ const CONTROLS: [string, string][] = [
 ];
 
 const TOOLBAR: [string, string][] = [
+  ["Comment", "Pin a note, question or suggestion on a part"],
+  ["Joints", "Swing the intake and other moving parts"],
   ["Parts", "Search the parts tree, hide or isolate parts"],
   ["Section", "Cut through the robot on any axis"],
   ["Measure", "Distance between two points or parts"],
@@ -49,6 +55,15 @@ export default function DemoPage() {
   const [failed, setFailed] = useState(false);
   const [tab, setTab] = useState<Tab>("try");
   const [hint, setHint] = useState(false);
+  // Try-it notes: pinned on the robot and listed in Notes, kept only in this tab
+  const [pinMode, setPinMode] = useState(false);
+  const [pendingPin, setPendingPin] = useState<Vec3 | null>(null);
+  const [pendingPart, setPendingPart] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const [kind, setKind] = useState<NoteKind>("question");
+  const [myNotes, setMyNotes] = useState<Note[]>([]);
+  const [selectedNote, setSelectedNote] = useState<string | null>(null);
+  const draftRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     let revoke: string | null = null;
@@ -81,7 +96,25 @@ export default function DemoPage() {
   const teamName = demo?.team.name ?? "Demo team";
   const docName = demo?.document?.split(" / ")[0] ?? null;
   const kv = "text-[10.5px] leading-tight text-neutral-500";
-  const modelShort = failed ? "Not available" : url && !status ? (demo?.updatedAt ? `Updated ${timeAgo(demo.updatedAt)}` : "Ready") : "Loading…";
+  const modelShort = failed ? "Not available" : url && !status
+    ? demo?.pendingChanges ? "Updating soon" : demo?.updatedAt ? `In sync · ${timeAgo(demo.updatedAt)}` : "Ready"
+    : "Loading…";
+
+  function post() {
+    const body = draft.trim();
+    if (!body || !pendingPin) return;
+    const n: Note = {
+      id: `demo-${Date.now()}`, team_id: "demo", author_id: "you", author_name: "You", kind, body,
+      position: pendingPin, snapshot_id: null, parent_id: null, resolved: false, created_at: new Date().toISOString(),
+      part_name: pendingPart,
+    };
+    setMyNotes((cur) => [...cur, n]);
+    setSelectedNote(n.id);
+    setPendingPin(null);
+    setPendingPart(null);
+    setDraft("");
+    setHint(true);
+  }
   const modelDot = failed ? "bg-red-500" : url && !status ? "bg-[var(--accent-ink)]" : "bg-amber-400";
 
   const tabBtn = (t: Tab, label: string) => (
@@ -168,22 +201,31 @@ export default function DemoPage() {
               <span className="hidden sm:inline">A real team robot from Onshape</span>
             </div>
             {hint && (
-              <div className="absolute bottom-20 left-1/2 z-20 w-[min(26rem,calc(100%-1.5rem))] -translate-x-1/2 rounded-xl bg-white p-4 text-sm shadow-xl ring-1 ring-neutral-200">
-                <p className="font-semibold text-neutral-900">Comments live in your own project</p>
-                <p className="mt-1 text-neutral-600">There you click a spot on the model and write a note. Your team sees it pinned to that part, replies and resolves it.</p>
+              <div className="absolute left-1/2 top-14 z-20 w-[min(26rem,calc(100%-1.5rem))] -translate-x-1/2 rounded-xl bg-white p-4 text-sm shadow-xl ring-1 ring-neutral-200">
+                <p className="font-semibold text-neutral-900">Your note is pinned to the part</p>
+                <p className="mt-1 text-neutral-600">Here it stays in this tab only. In your own project the whole team sees it, replies, @mentions who fixes it and marks it resolved.</p>
                 <div className="mt-3 flex items-center gap-2">
                   <Link href="/login?mode=signup" className="btn-primary py-1.5 text-xs">Create your project</Link>
                   <button className="btn py-1.5 text-xs" onClick={() => setHint(false)}>Keep exploring</button>
                 </div>
               </div>
             )}
-            <ModelViewer url={url} pins={[]} selectedNoteId={null} onSelectNote={() => {}} pinMode={false}
-              onPlacePin={() => {}} zUp={false} onReady={onReady} emptyText={null} kinematics={demo?.kinematics}
+            <ModelViewer url={url} pins={myNotes} selectedNoteId={selectedNote} onSelectNote={(id) => { setSelectedNote(id); setTab("notes"); }}
+              pinMode={pinMode} pendingPin={pendingPin}
+              onPlacePin={(p, part) => {
+                setPendingPin(p);
+                setPendingPart(part);
+                setPinMode(false);
+                setTab("notes");
+                setHint(false);
+                setTimeout(() => draftRef.current?.focus(), 50);
+              }}
+              zUp={false} onReady={onReady} emptyText={null} kinematics={demo?.kinematics} jointSettings={demo?.jointSettings}
               onFail={() => { setFailed(true); setStatus(null); }}
               toolbarStart={
-                <button onClick={() => { setHint((v) => !v); setTab("notes"); }} title="Pin a note to a part (in your own project)"
-                  className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--accent)] px-3 text-xs font-semibold text-neutral-950 transition hover:bg-[var(--accent-hover)]">
-                  <MessageSquarePlus className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />Comment
+                <button onClick={() => { setPinMode((v) => !v); setHint(false); setTab("notes"); }} title="Click a spot on the robot and write a note about it"
+                  className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition ${pinMode ? "bg-white text-neutral-950" : "bg-[var(--accent)] text-neutral-950 hover:bg-[var(--accent-hover)]"}`}>
+                  <MessageSquarePlus className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />{pinMode ? "Cancel" : "Comment"}
                 </button>
               } />
           </div>
@@ -225,9 +267,59 @@ export default function DemoPage() {
 
             {tab === "notes" && (
               <div className="space-y-5 p-4">
+                {pendingPin ? (
+                  <form className="space-y-2 rounded-xl bg-neutral-50 p-3 ring-1 ring-[var(--accent-ink)]/40" onSubmit={(e) => { e.preventDefault(); post(); }}>
+                    <p className="flex items-center gap-1.5 text-[13px] font-semibold text-neutral-900">
+                      <MapPin className="h-3.5 w-3.5 text-[var(--accent-ink)]" strokeWidth={2} aria-hidden />
+                      New note{pendingPart ? <> on <span className="truncate font-normal text-neutral-600">{pendingPart}</span></> : null}
+                    </p>
+                    <div className="flex gap-1">
+                      {(["question", "note", "suggestion"] as NoteKind[]).map((k) => (
+                        <button type="button" key={k} onClick={() => setKind(k)}
+                          className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ring-1 ${kind === k ? "bg-white text-neutral-900 ring-neutral-400" : "text-neutral-500 ring-transparent hover:bg-white"}`}>
+                          <span className="h-2 w-2 rounded-full" style={{ background: KIND_COLOR[k] }} />{KIND_LABEL[k]}
+                        </button>
+                      ))}
+                    </div>
+                    <textarea ref={draftRef} className="input min-h-20 text-sm" maxLength={500} value={draft} onChange={(e) => setDraft(e.target.value)}
+                      placeholder="For example: Is there room for the battery behind this plate?"
+                      onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) post(); }} />
+                    <div className="flex items-center gap-2">
+                      <button className="btn-primary py-1.5 text-xs" disabled={!draft.trim()}>Post</button>
+                      <button type="button" className="btn py-1.5 text-xs" onClick={() => { setPendingPin(null); setPendingPart(null); }}>Cancel</button>
+                      <span className="ml-auto text-[11px] text-neutral-400">Stays in this tab only</span>
+                    </div>
+                  </form>
+                ) : (
+                  <button className="flex w-full items-center gap-3 rounded-xl bg-neutral-900 p-3 text-left text-white transition hover:bg-neutral-800" onClick={() => { setPinMode(true); setHint(false); }}>
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-neutral-950"><MessageSquarePlus className="h-4 w-4" strokeWidth={2} aria-hidden /></span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold">{pinMode ? "Now click a spot on the robot" : "Try it: pin a note on the robot"}</span>
+                      <span className="block text-xs text-neutral-400">Nothing is saved, it stays in this tab.</span>
+                    </span>
+                  </button>
+                )}
+                {myNotes.length > 0 && (
+                  <div className="space-y-2" aria-label="Your notes">
+                    <h2 className="text-[13px] font-semibold uppercase tracking-wide text-neutral-500">Your notes</h2>
+                    {myNotes.map((n, i) => (
+                      <div key={n.id} className={`flex gap-2.5 rounded-lg p-2.5 ring-1 ${selectedNote === n.id ? "bg-neutral-50 ring-[var(--accent-ink)]" : "ring-neutral-200"}`}>
+                        <button className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-neutral-950" style={{ background: KIND_COLOR[n.kind] }}
+                          onClick={() => setSelectedNote(n.id)} aria-label={`Show note ${i + 1} on the robot`}>{i + 1}</button>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[11px] text-neutral-500"><b className="font-semibold text-neutral-800">You</b> · {KIND_LABEL[n.kind]}</p>
+                          <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-neutral-800">{n.body}</p>
+                          {n.part_name && <p className="mt-1 truncate text-[11px] text-neutral-500">{n.part_name}</p>}
+                        </div>
+                        <button className="shrink-0 self-start p-1 text-neutral-400 hover:text-red-600" aria-label="Delete note"
+                          onClick={() => setMyNotes((cur) => cur.filter((x) => x.id !== n.id))}><Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div className="flex items-start gap-3 rounded-lg bg-neutral-50 p-3 ring-1 ring-neutral-200">
                   <Lock className="mt-0.5 h-4 w-4 shrink-0 text-neutral-500" strokeWidth={1.75} aria-hidden />
-                  <p className="text-sm text-neutral-600">This team&apos;s notes are private. Here is what a note looks like in your own project.</p>
+                  <p className="text-sm text-neutral-600">This team&apos;s own notes are private. Here is what notes look like in a real project.</p>
                 </div>
                 <div className="space-y-2" aria-label="Example notes">
                   <ExampleNote n={1} who="Mentor" kind="Question" tone="bg-amber-400" body="Is there enough clearance between the intake roller and the bumper?" meta="Intake roller · 2 replies" />

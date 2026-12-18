@@ -1,11 +1,17 @@
 import { Box3, Matrix4, Vector3 } from "three";
 import type { CadModel } from "@/lib/cad-model";
+import { DEFAULT_NAME } from "@/lib/part-groups";
 import { FRAMES, type JointType, type Kinematics, matchInstances, nameKey } from "@/lib/kinematics";
 
 /** A joint the viewer can move, in model space */
 export type ViewJoint = {
   id: string;
+  /** Mate name in Onshape ("Revolute 3") */
   name: string;
+  /** What people see: the team's own name for it, or the main part it moves */
+  label: string;
+  /** Limits were set by the team in CadOn */
+  custom: boolean;
   type: JointType;
   origin: Vector3;
   axis: Vector3;
@@ -17,6 +23,24 @@ export type ViewJoint = {
   travel: [number, number];
 };
 
+/** The team's own name and limits for a joint, saved per project: a = turning range (radians), d = sliding range (metres) */
+export type JointSetting = { label?: string; a?: [number, number]; d?: [number, number] };
+export type JointSettings = Record<string, JointSetting>;
+
+/** Readable name for a joint: the biggest part it moves, preferring parts the team renamed */
+function autoLabel(model: CadModel, parts: number[]): string {
+  const size = (id: number) => {
+    const v = model.parts[id].box.getSize(new Vector3());
+    return v.x * v.y * v.z;
+  };
+  const sorted = [...parts].sort((a, b) => size(b) - size(a));
+  const biggest = sorted[0];
+  const named = sorted.find((id) => !DEFAULT_NAME.test(model.parts[id].name.trim()));
+  const pick = named !== undefined && size(named) >= size(biggest) * 0.25 ? named : biggest;
+  const n = new Set(parts.map((id) => model.parts[id].name)).size;
+  return n > 1 ? `${model.parts[pick].name} + ${parts.length - 1} more` : model.parts[pick].name;
+}
+
 /** Joint position: a = angle (radians), d = distance along the axis (metres) */
 export type JointValue = { a: number; d: number };
 
@@ -24,7 +48,7 @@ export type JointValue = { a: number; d: number };
  * Lines the assembly's joints up with the loaded model. Joints whose moving parts can't be found in the file
  * are left out, and so is everything when the file clearly doesn't match the assembly.
  */
-export function viewJoints(model: CadModel, kin: Kinematics | null | undefined): ViewJoint[] {
+export function viewJoints(model: CadModel, kin: Kinematics | null | undefined, settings?: JointSettings | null): ViewJoint[] {
   if (!kin || kin.v !== 1 || !kin.joints?.length || model.tops.length === 0) return [];
   const tops = model.tops.map((t) => ({ key: nameKey(t.name), exact: t.name.trim().toLowerCase(), t: t.t, r: t.r }));
   const { frame, nodeOf } = matchInstances(kin, tops);
@@ -49,16 +73,22 @@ export function viewJoints(model: CadModel, kin: Kinematics | null | undefined):
     const size = box.isEmpty() ? 0.1 : Math.abs(box.getSize(new Vector3()).dot(axis));
     const reach = Math.max(0.1, Math.min(1.5, size));
     keep.set(ji, out.length);
+    const own = settings?.[j.id];
+    const lim = (r: [number, number] | undefined, lo: number, hi: number): [number, number] =>
+      r && r.length === 2 && r.every(Number.isFinite) ? [Math.min(r[0], r[1], 0), Math.max(r[0], r[1], 0)] : [lo, hi];
+    const custom = !!(own?.a || own?.d);
     out.push({
       id: j.id,
       name: j.name,
+      label: own?.label?.trim() || autoLabel(model, parts),
+      custom,
       type: j.type,
       origin: new Vector3(...fr(j.origin)),
       axis,
       parts,
       parent: p >= 0 ? keep.get(p)! : -1,
-      angle: [j.min ?? -Math.PI, j.max ?? Math.PI],
-      travel: j.type === "revolute" ? [0, 0] : [j.min ?? -reach, j.max ?? reach],
+      angle: j.type === "slider" ? [0, 0] : lim(own?.a, j.min ?? -Math.PI, j.max ?? Math.PI),
+      travel: j.type === "revolute" ? [0, 0] : lim(own?.d, j.min ?? -reach, j.max ?? reach),
     });
   });
   return out;

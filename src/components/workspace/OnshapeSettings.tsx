@@ -57,7 +57,8 @@ export function OnshapeSettings({
               Onshape Developer Portal → API keys
             </a>{" "}
             (sign in with your Onshape account), press <b>Create new API key</b> and tick read and write access to your
-            documents. Copy both keys right away: the secret key is shown only once.
+            documents. CadOn uses write only to start 3D exports and set up change alerts in Onshape. It never edits
+            your parts. Copy both keys right away: the secret key is shown only once.
           </li>
           <li>Paste the link and both keys below and press <b>Save and connect</b>. The first 3D export takes about a minute.</li>
         </ol>

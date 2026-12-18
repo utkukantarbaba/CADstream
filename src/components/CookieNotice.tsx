@@ -30,22 +30,14 @@ export function CookieNotice() {
 
   return (
     <div role="dialog" aria-live="polite" aria-label="Cookie notice"
-      className="fixed inset-x-3 bottom-3 z-[60] sm:inset-x-auto sm:bottom-5 sm:left-5 sm:max-w-sm">
-      <div className="rounded-2xl border border-white/20 bg-neutral-900/95 p-5 text-sm text-neutral-300 shadow-2xl shadow-black/40 backdrop-blur">
-        <div className="flex items-center gap-2 font-semibold text-white">
-          <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
-          Cookies and storage
-        </div>
-        <p className="mt-2 leading-relaxed">
-          CadOn uses browser storage to keep you signed in, remember settings like this one and count page
-          visits for our own statistics (no IP addresses). No advertising or third-party tracking.
+      className="fixed inset-x-3 bottom-3 z-[60] sm:inset-x-auto sm:bottom-4 sm:left-4 sm:max-w-md">
+      <div className="flex items-center gap-3 rounded-xl border border-white/15 bg-neutral-900/95 py-2 pl-3.5 pr-2 text-xs text-neutral-300 shadow-xl shadow-black/30 backdrop-blur">
+        <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" aria-hidden />
+        <p className="min-w-0 flex-1 leading-snug">
+          CadOn uses browser storage to keep you signed in, remember settings and count visits (no IP addresses). No ads or third-party tracking.{" "}
+          <Link href="/privacy" className="whitespace-nowrap font-medium text-neutral-200 underline underline-offset-2 hover:text-white">Privacy</Link>
         </p>
-        <div className="mt-4 flex items-center gap-3">
-          <button onClick={accept} className="btn-primary py-1.5">Accept</button>
-          <Link href="/privacy" className="text-sm font-medium text-neutral-300 underline-offset-4 hover:text-white hover:underline">
-            Privacy policy
-          </Link>
-        </div>
+        <button onClick={accept} className="btn-primary shrink-0 px-3 py-1 text-xs">OK</button>
       </div>
     </div>
   );
