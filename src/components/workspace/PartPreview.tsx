@@ -4,6 +4,7 @@ import { Canvas } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { EdgesGeometry } from "three";
 import type { CadModel } from "@/lib/cad-model";
+import { ViewerBoundary } from "./ViewerBoundary";
 
 /** The selected part on its own, in a small view you can rotate and zoom */
 export function PartPreview({ model, part, big = false, onOpen }: {
@@ -29,6 +30,7 @@ export function PartPreview({ model, part, big = false, onOpen }: {
         const d = down.current;
         if (onOpen && d && Math.hypot(e.clientX - d[0], e.clientY - d[1]) < 5) onOpen();
       }}>
+      <ViewerBoundary compact resetKey={String(part)}>
       <Canvas dpr={[1, 2]} frameloop="demand" camera={{ position: [1, 0.8, 1], fov: 40, near: 0.0001, far: 100 }}>
         <ambientLight intensity={0.6} />
         <directionalLight position={[3, 5, 4]} intensity={1.6} />
@@ -48,6 +50,7 @@ export function PartPreview({ model, part, big = false, onOpen }: {
         </Bounds>
         <OrbitControls makeDefault />
       </Canvas>
+      </ViewerBoundary>
       <span className="pointer-events-none absolute bottom-1.5 left-2 text-[10px] text-neutral-400">
         {big ? "Drag to rotate · right-drag to pan · scroll to zoom" : "Click to enlarge · drag to rotate"}
       </span>

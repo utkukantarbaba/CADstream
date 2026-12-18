@@ -178,6 +178,7 @@ export default function DemoPage() {
             )}
             <ModelViewer url={url} pins={[]} selectedNoteId={null} onSelectNote={() => {}} pinMode={false}
               onPlacePin={() => {}} zUp={false} onReady={onReady} emptyText={null}
+              onFail={() => { setFailed(true); setStatus(null); }}
               toolbarStart={
                 <button onClick={() => { setHint((v) => !v); setTab("notes"); }} title="Pin a note to a part (in your own project)"
                   className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--accent)] px-3 text-xs font-semibold text-neutral-950 transition hover:bg-[var(--accent-hover)]">

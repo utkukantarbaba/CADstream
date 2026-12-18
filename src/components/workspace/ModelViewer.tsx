@@ -20,6 +20,7 @@ import { CadModel, type PartMeasure, partsUnder, samePartName, type TreeNode } f
 import { FieldScene } from "./FieldScene";
 import { PartPreview } from "./PartPreview";
 import { type Drive, RobotDrive } from "./RobotDrive";
+import { ViewerBoundary } from "./ViewerBoundary";
 import { type CamView, KIND_COLOR, type Note, type Vec3 } from "@/lib/types";
 
 /** ?still in the URL keeps the camera fixed after the first fit (used for screenshots) */
@@ -40,6 +41,8 @@ type Props = {
   onReady?: () => void;
   /** Text shown while there is no model; null shows nothing */
   emptyText?: string | null;
+  /** The 3D view failed (no WebGL, or the model could not be read); the viewer shows its own message */
+  onFail?: (message: string) => void;
   /** Shown first in the bottom toolbar (the workspace puts its Comment button here) */
   toolbarStart?: React.ReactNode;
 };
@@ -578,6 +581,9 @@ export default function ModelViewer(props: Props) {
           {props.emptyText ?? "No model yet. The robot will appear here once the owner connects Onshape."}
         </div>
       )}
+      <ViewerBoundary resetKey={props.url}
+        onError={(e) => (props.onFail ? props.onFail(e.message) : props.onReady?.())}
+        onRetry={() => { if (props.url) useGLTF.clear(props.url); }}>
       <Canvas dpr={[1, 1.5]} frameloop="demand" gl={{ alpha: true, antialias: true }}
         onCreated={({ gl }) => { gl.localClippingEnabled = true; }}
         onPointerMissed={(e) => {
@@ -623,6 +629,7 @@ export default function ModelViewer(props: Props) {
         <OrbitControls makeDefault zoomToCursor={field} />
         <FieldCamera active={field} />
       </Canvas>
+      </ViewerBoundary>
 
       {props.pinMode && (
         <div className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-[var(--accent-fg)] shadow-lg">

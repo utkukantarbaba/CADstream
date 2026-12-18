@@ -1,6 +1,7 @@
 import {
   Box3,
   BufferAttribute,
+  type InterleavedBufferAttribute,
   BufferGeometry,
   type Color,
   DoubleSide,
@@ -86,8 +87,13 @@ export class CadModel {
         this.parts.push({ id: part, name: cleanName(rawName(partObj) || rawName(mesh)) || `Part ${part + 1}`, path: pathOf(partObj, scene), segs: [], box: new Box3(), tris: 0 });
       }
       const g = mesh.geometry.clone();
-      g.applyMatrix4(new Matrix4().multiplyMatrices(rootInv, mesh.matrixWorld));
       for (const name of Object.keys(g.attributes)) if (name !== "position" && name !== "normal") g.deleteAttribute(name);
+      // Quantized or interleaved data (common in compressed .glb files) can't be merged with plain floats
+      for (const name of ["position", "normal"]) {
+        const a = g.getAttribute(name);
+        if (a && !(a instanceof BufferAttribute && a.array instanceof Float32Array && !a.normalized)) g.setAttribute(name, asFloat3(a));
+      }
+      g.applyMatrix4(new Matrix4().multiplyMatrices(rootInv, mesh.matrixWorld));
       if (!g.attributes.normal) g.computeVertexNormals();
       if (!g.index) {
         const n = g.attributes.position.count;
@@ -423,6 +429,17 @@ function partObjectOf(mesh: Mesh): Object3D {
     if (base && p.children.every((c) => (c as Mesh).isMesh && c.name.startsWith(base))) return p;
   }
   return mesh;
+}
+
+/** Plain float copy of a 3-component vertex attribute (reads quantized, normalized or interleaved data) */
+function asFloat3(a: BufferAttribute | InterleavedBufferAttribute): BufferAttribute {
+  const out = new Float32Array(a.count * 3);
+  for (let i = 0; i < a.count; i++) {
+    out[i * 3] = a.getX(i);
+    out[i * 3 + 1] = a.getY(i);
+    out[i * 3 + 2] = a.getZ(i);
+  }
+  return new BufferAttribute(out, 3);
 }
 
 /** The node name as written in the file. three.js strips "." ":" "/" "[" "]" from Object3D.name (0.375" became 0375"). */
