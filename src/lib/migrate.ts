@@ -75,6 +75,26 @@ const STEPS: string[][] = [
   ],
   // 6: profile photos, shown next to the member's name in every project
   ["alter table public.team_members add column if not exists avatar_url text"],
+  // 7: active time on the site per user and day (for the profile page); only minutes, no pages or IPs
+  [
+    `create table if not exists public.user_time (
+       user_id uuid not null references auth.users(id) on delete cascade,
+       day date not null default current_date,
+       seconds int not null default 0,
+       primary key (user_id, day)
+     )`,
+    "alter table public.user_time enable row level security",
+    `drop policy if exists "read own time" on public.user_time`,
+    `create policy "read own time" on public.user_time for select using (user_id = auth.uid())`,
+    "grant select on public.user_time to authenticated",
+    `create or replace function public.add_active_time(p_seconds int)
+       returns void language sql security definer set search_path = public as $$
+       insert into user_time (user_id, day, seconds) values (auth.uid(), current_date, least(greatest(p_seconds, 0), 90))
+       on conflict (user_id, day) do update set seconds = least(user_time.seconds + excluded.seconds, 86400);
+     $$`,
+    "revoke execute on function public.add_active_time(int) from public, anon",
+    "grant execute on function public.add_active_time(int) to authenticated",
+  ],
 ];
 
 export const SCHEMA_VERSION = STEPS.length;

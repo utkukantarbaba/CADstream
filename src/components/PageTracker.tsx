@@ -29,3 +29,24 @@ export function PageTracker() {
   }, [path]);
   return null;
 }
+
+/** Counts minutes the signed-in user is actively using the site (tab visible and some input in the last 2 minutes) */
+export function ActiveTime() {
+  useEffect(() => {
+    let last = Date.now();
+    const mark = () => { last = Date.now(); };
+    const events = ["pointerdown", "keydown", "wheel", "pointermove"] as const;
+    for (const e of events) window.addEventListener(e, mark, { passive: true });
+    const id = setInterval(async () => {
+      if (document.visibilityState !== "visible" || Date.now() - last > 120_000) return;
+      const sb = supabase();
+      const { data } = await sb.auth.getSession();
+      if (data.session) await sb.rpc("add_active_time", { p_seconds: 60 });
+    }, 60_000);
+    return () => {
+      clearInterval(id);
+      for (const e of events) window.removeEventListener(e, mark);
+    };
+  }, []);
+  return null;
+}

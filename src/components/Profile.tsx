@@ -24,6 +24,8 @@ export function Profile() {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoMsg, setPhotoMsg] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [time, setTime] = useState<{ day: string; seconds: number }[] | null>(null);
+  const [counts, setCounts] = useState<{ notes: number; replies: number; resolved: number } | null>(null);
 
   useEffect(() => {
     if (session === null) router.replace("/login");
@@ -35,6 +37,18 @@ export function Profile() {
       .select("role, teams(*)")
       .eq("user_id", session.user.id)
       .then(({ data }) => setMemberships((data as unknown as Membership[]) ?? []));
+    const sb = supabase();
+    const uid = session.user.id;
+    if (!sessionStorage.getItem("cadstream-setup-v7")) {
+      fetch("/api/setup").then((r) => r.json()).then((r) => { if (r.ok) sessionStorage.setItem("cadstream-setup-v7", "1"); }).catch(() => {});
+    }
+    sb.from("user_time").select("day, seconds").eq("user_id", uid).then(({ data }) => setTime(data ?? []));
+    const count = (q: PromiseLike<{ count: number | null }>) => Promise.resolve(q).then((r) => r.count ?? 0);
+    Promise.all([
+      count(sb.from("notes").select("id", { count: "exact", head: true }).eq("author_id", uid).is("parent_id", null)),
+      count(sb.from("notes").select("id", { count: "exact", head: true }).eq("author_id", uid).not("parent_id", "is", null)),
+      count(sb.from("notes").select("id", { count: "exact", head: true }).eq("author_id", uid).is("parent_id", null).eq("resolved", true)),
+    ]).then(([notes, replies, resolved]) => setCounts({ notes, replies, resolved })).catch(() => {});
   }, [session, router]);
 
   if (!session) return <div className="min-h-full"><TopBar /></div>;
@@ -145,6 +159,8 @@ export function Profile() {
           </dl>
         </section>
 
+        <ActivityCard time={time} counts={counts} />
+
         <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.1fr]">
           <div className="space-y-6">
             <form onSubmit={saveName} className="card space-y-3 p-5">
@@ -213,5 +229,69 @@ export function Profile() {
         </div>
       </main>
     </div>
+  );
+}
+
+function fmtHours(sec: number) {
+  const m = Math.round(sec / 60);
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  return `${h} h${m % 60 ? ` ${m % 60} min` : ""}`;
+}
+
+function dayKey(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Time spent working on the site and how much the person has contributed */
+function ActivityCard({ time, counts }: { time: { day: string; seconds: number }[] | null; counts: { notes: number; replies: number; resolved: number } | null }) {
+  const byDay = new Map((time ?? []).map((t) => [t.day, t.seconds]));
+  const total = (time ?? []).reduce((a, t) => a + t.seconds, 0);
+  const days: { key: string; label: string; sec: number }[] = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const key = dayKey(d);
+    days.push({ key, label: d.toLocaleDateString(undefined, { weekday: "narrow" }), sec: byDay.get(key) ?? 0 });
+  }
+  const week = days.slice(7).reduce((a, d) => a + d.sec, 0);
+  const max = Math.max(...days.map((d) => d.sec), 1);
+  const activeDays = (time ?? []).filter((t) => t.seconds >= 60).length;
+  const tiles: [string, string][] = [
+    ["Total time worked", time ? fmtHours(total) : "–"],
+    ["Last 7 days", time ? fmtHours(week) : "–"],
+    ["Active days", time ? String(activeDays) : "–"],
+    ["Notes written", counts ? String(counts.notes) : "–"],
+    ["Replies", counts ? String(counts.replies) : "–"],
+    ["Your notes resolved", counts ? String(counts.resolved) : "–"],
+  ];
+  return (
+    <section className="card mt-6 p-5">
+      <div className="flex items-baseline gap-2">
+        <h2 className="font-semibold">Your activity</h2>
+        <span className="text-xs text-neutral-500">Time counts while you are signed in and using CADstream</span>
+      </div>
+      <div className="mt-4 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {tiles.map(([k, v]) => (
+            <div key={k} className="rounded-lg bg-neutral-50 px-3 py-2.5 ring-1 ring-neutral-200">
+              <dt className="text-xs text-neutral-500">{k}</dt>
+              <dd className="mt-0.5 text-lg font-semibold tabular-nums">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <div>
+          <p className="text-xs text-neutral-500">Last 14 days</p>
+          <div className="mt-2 flex h-24 items-end gap-1">
+            {days.map((d) => (
+              <div key={d.key} className="flex flex-1 flex-col items-center gap-1" title={`${d.key}: ${fmtHours(d.sec)}`}>
+                <div className="w-full rounded-sm bg-[var(--accent-ink)]" style={{ height: `${Math.max(d.sec ? 6 : 2, (d.sec / max) * 80)}px`, opacity: d.sec ? 1 : 0.2 }} />
+                <span className="text-[10px] text-neutral-400">{d.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }

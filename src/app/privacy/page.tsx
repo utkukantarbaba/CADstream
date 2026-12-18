@@ -35,6 +35,7 @@ export default function PrivacyPage() {
       </Section>
       <Section title="Cookies">
         <p>CADstream uses only essential browser storage: your sign-in session and small settings such as whether you have seen the cookie notice. The page counter described above uses a random number stored in your browser, only for our own statistics. There are no advertising or third-party tracking cookies, and nothing is shared with ad networks.</p>
+        <p>When you are signed in, we count the minutes you actively use CADstream (per day, nothing about which pages) so your profile can show your total time worked. Only you can see these numbers.</p>
       </Section>
       <Section title="Retention and deletion">
         <p>

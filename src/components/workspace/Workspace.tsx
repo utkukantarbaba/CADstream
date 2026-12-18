@@ -95,8 +95,8 @@ export function Workspace() {
 
   // Apply pending database updates (idempotent, once per browser session)
   useEffect(() => {
-    if (sessionStorage.getItem("cadstream-setup-v6")) return;
-    fetch("/api/setup").then((r) => r.json()).then((r) => { if (r.ok) sessionStorage.setItem("cadstream-setup-v6", "1"); }).catch(() => {});
+    if (sessionStorage.getItem("cadstream-setup-v7")) return;
+    fetch("/api/setup").then((r) => r.json()).then((r) => { if (r.ok) sessionStorage.setItem("cadstream-setup-v7", "1"); }).catch(() => {});
   }, []);
 
   // Browser tab shows the project name
