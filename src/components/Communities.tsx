@@ -93,19 +93,21 @@ function CommunityList({ displayName, userId }: { displayName: string; userId: s
             {rows.map((c) => (
               <li key={c.id}>
                 <Link href={`/c/${c.slug}`} className="card group block overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
-                  {/* Up to three project previews side by side */}
-                  <div className="grid h-32 grid-cols-3 gap-px border-b border-neutral-200 bg-neutral-200">
-                    {[0, 1, 2].map((i) => {
-                      const p = c.projects[i];
+                  {/* Up to three project previews side by side; fewer projects share the full width */}
+                  <div className={`grid h-32 gap-px border-b border-neutral-200 bg-neutral-200 ${["grid-cols-1", "grid-cols-1", "grid-cols-2", "grid-cols-3"][Math.min(c.projects.length, 3)]}`}>
+                    {c.projects.length === 0 && (
+                      <div className="flex items-center justify-center bg-[linear-gradient(180deg,#eef0f2_0%,#d3d7dc_100%)] text-xs text-neutral-500">No projects yet</div>
+                    )}
+                    {c.projects.slice(0, 3).map((p) => {
                       return (
-                        <div key={i} className="relative flex items-center justify-center overflow-hidden bg-[linear-gradient(180deg,#eef0f2_0%,#d3d7dc_100%)]">
-                          {p?.preview_url ? (
+                        <div key={p.id} className="relative flex items-center justify-center overflow-hidden bg-[linear-gradient(180deg,#eef0f2_0%,#d3d7dc_100%)]">
+                          {p.preview_url ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={p.preview_url} alt={`3D preview of ${p.name}`} loading="lazy" className="h-full w-full object-contain p-1.5 transition duration-300 group-hover:scale-105" />
-                          ) : p ? (
+                          ) : (
                             <TeamLogo name={p.name} url={p.logo_url} size={36} className="opacity-80" />
-                          ) : null}
-                          {p && <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/45 to-transparent px-2 pb-1 pt-3 text-[10px] font-medium text-white">{p.name}</span>}
+                          )}
+                          <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/45 to-transparent px-2 pb-1 pt-3 text-[10px] font-medium text-white">{p.name}</span>
                         </div>
                       );
                     })}
