@@ -2,7 +2,11 @@
 import { Grid, Line, useGLTF } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo } from "react";
-import { BackSide, type Box3, CanvasTexture, Color, Fog, type Material, type Mesh, MeshStandardMaterial, ShaderMaterial, SRGBColorSpace, Vector3 } from "three";
+import { BackSide, type Box3, CanvasTexture, Color, Fog, type Material, Matrix4, type Mesh, MeshStandardMaterial, type Object3D, ShaderMaterial, SRGBColorSpace, Vector3 } from "three";
+import { buildFieldMap, type FieldMap } from "@/lib/field-physics";
+
+/** Collision map of the field, filled in shortly after the field model shows (null until then) */
+export const fieldPhysics: { map: FieldMap | null } = { map: null };
 
 const CARPET_MAT = new MeshStandardMaterial();
 
@@ -35,6 +39,7 @@ function RealField() {
         c.envMapIntensity = 0.55; // CAD colors read too bright under the studio light
         if (isCarpet) {
           c.color.set("#55595e");
+          c.userData.noCollide = true;
           c.roughness = 1;
           c.polygonOffset = true; // tape and lines lying on the carpet win the depth test (no flicker)
           c.polygonOffsetFactor = 2;
@@ -45,6 +50,7 @@ function RealField() {
           else if (b > 0.9 && r < 0.1 && g < 0.1) c.color.set("#1d5fc4"); // blue alliance
           else if (Math.abs(r - 0.98) < 0.02 && Math.abs(g - 0.8) < 0.02 && Math.abs(b - 0.26) < 0.02) {
             c.color.set("#f6c400"); // FUEL: bright yellow foam ball (the CAD color shows washed out)
+            c.userData.noCollide = true; // the robot pushes through game pieces
             c.roughness = 0.85;
             c.metalness = 0;
             c.envMapIntensity = 0.35;
@@ -58,6 +64,22 @@ function RealField() {
     });
     return s;
   }, [scene]);
+  useEffect(() => {
+    // Build the collision map once the field is in place, without holding up the first frame
+    let cancelled = false;
+    const t = setTimeout(() => {
+      if (cancelled) return;
+      field.updateMatrixWorld(true);
+      const toField = new Matrix4().makeRotationX(-Math.PI / 2).multiply(field.matrixWorld.clone().invert());
+      const skip = (m: Mesh) => Boolean((m.material as Material).userData?.noCollide);
+      fieldPhysics.map = buildFieldMap(field as Object3D, toField, { l: FIELD_L, w: FIELD_W }, skip);
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+      fieldPhysics.map = null;
+    };
+  }, [field]);
   return <primitive object={field} rotation-x={-Math.PI / 2} />;
 }
 
