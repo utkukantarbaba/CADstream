@@ -1,7 +1,9 @@
 "use client";
-import { Line, useGLTF } from "@react-three/drei";
+import { Grid, Line, useGLTF } from "@react-three/drei";
 import { Suspense, useMemo } from "react";
-import type { Box3, Mesh } from "three";
+import { type Box3, type Material, type Mesh, MeshStandardMaterial, Vector3 } from "three";
+
+const CARPET_MAT = new MeshStandardMaterial();
 
 /** Official 2026 field (FIRST's Onshape CAD, simplified and compressed once; Z up, origin at field centre) */
 const FIELD_URL = "/field/rebuilt-2026-hd.glb";
@@ -12,9 +14,40 @@ function RealField() {
   const { scene } = useGLTF(FIELD_URL);
   const field = useMemo(() => {
     const s = scene.clone(true);
+    s.updateMatrixWorld(true);
+    const fixed = new Map<Material, Material>();
+    const size = new Vector3();
     s.traverse((o) => {
       const m = o as Mesh;
-      if (m.isMesh) m.raycast = () => {}; // the field never takes clicks meant for the robot
+      if (!m.isMesh) return;
+      m.raycast = () => {}; // the field never takes clicks meant for the robot
+      if (Array.isArray(m.material)) return;
+      // The carpet is the one big flat piece (model is Z up): field-sized in x and y, thin in z
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      m.geometry.boundingBox!.clone().applyMatrix4(m.matrixWorld).getSize(size);
+      const isCarpet = size.x > 14 && size.y > 6 && size.z < 0.3;
+      const src = m.material as MeshStandardMaterial;
+      const key = isCarpet ? CARPET_MAT : src;
+      let mat = fixed.get(key);
+      if (!mat) {
+        const c = src.clone();
+        c.envMapIntensity = 0.55; // CAD colors read too bright under the studio light
+        if (isCarpet) {
+          c.color.set("#55595e");
+          c.roughness = 1;
+          c.polygonOffset = true; // tape and lines lying on the carpet win the depth test (no flicker)
+          c.polygonOffsetFactor = 2;
+          c.polygonOffsetUnits = 2;
+        } else {
+          const { r, g, b } = c.color;
+          if (r > 0.9 && g < 0.1 && b < 0.1) c.color.set("#c8202f"); // red alliance
+          else if (b > 0.9 && r < 0.1 && g < 0.1) c.color.set("#1d5fc4"); // blue alliance
+          if (c.transparent) c.depthWrite = false; // clear panels no longer hide what is behind them
+        }
+        fixed.set(key, c);
+        mat = c;
+      }
+      m.material = mat;
     });
     return s;
   }, [scene]);
@@ -44,11 +77,18 @@ export function FieldScene({ robot }: { robot: Box3 | null }) {
       {/* The robot stands on open carpet next to the centre, not inside the game pieces */}
       <group position={[cx - ROBOT_SPOT[0], robot.min.y, cz - ROBOT_SPOT[1]]}>
         <RealField />
-        {/* Floor around the field */}
-        <mesh rotation-x={-Math.PI / 2} position-y={-0.02}>
-          <planeGeometry args={[40, 30]} />
-          <meshStandardMaterial color="#2e3034" roughness={1} />
+        {/* Carpet under the field model, so no gaps show through its simplified edges */}
+        <mesh rotation-x={-Math.PI / 2} position-y={-0.03}>
+          <planeGeometry args={[L + 0.4, W + 0.4]} />
+          <meshStandardMaterial color="#55595e" roughness={1} />
         </mesh>
+        {/* Arena floor that fades into the background instead of ending at a hard edge */}
+        <mesh rotation-x={-Math.PI / 2} position-y={-0.08}>
+          <circleGeometry args={[60, 64]} />
+          <meshStandardMaterial color="#2b2d31" roughness={1} />
+        </mesh>
+        <Grid position={[0, -0.07, 0]} infiniteGrid cellSize={1} cellThickness={0.5} cellColor="#3a3d42" sectionSize={5} sectionThickness={0.8} sectionColor="#484b51" fadeDistance={45} fadeStrength={2} followCamera={false} />
+        <fog attach="fog" args={["#26282c", 30, 70]} />
       </group>
     </Suspense>
   );

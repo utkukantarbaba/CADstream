@@ -1,5 +1,5 @@
 "use client";
-import { Box, ChevronUp, Eye, EyeOff, Folder, Grid2x2, LandPlot, ListTree, MapPin, Maximize2, MousePointer2, Move, PenLine, RotateCcw, Ruler, SquareSplitHorizontal, X } from "lucide-react";
+import { Box, Camera, ChevronUp, Eye, EyeOff, Folder, Grid2x2, LandPlot, ListTree, MapPin, Maximize2, MousePointer2, Move, PenLine, RotateCcw, Ruler, SquareSplitHorizontal, Video, X } from "lucide-react";
 import {
   Bounds,
   Environment,
@@ -17,7 +17,7 @@ import { Canvas, type ThreeEvent, useThree } from "@react-three/fiber";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box3, type Group, type PerspectiveCamera as PerspectiveCameraT, Plane, Vector3 } from "three";
 import { CadModel, type PartMeasure, partsUnder, samePartName, type TreeNode } from "@/lib/cad-model";
-import { FieldScene } from "./FieldScene";
+import { FIELD_L, FIELD_W, FieldScene, ROBOT_SPOT } from "./FieldScene";
 import { PartPreview } from "./PartPreview";
 import { type Drive, RobotDrive } from "./RobotDrive";
 import { ViewerBoundary } from "./ViewerBoundary";
@@ -63,12 +63,22 @@ const VIEWS: Record<ViewName, [number, number, number]> = {
   bottom: [0, -1, 0.0001],
 };
 
+type FieldShotId = "robot" | "low" | "red" | "blue" | "broadcast" | "top";
+const FIELD_SHOTS: { id: FieldShotId; label: string }[] = [
+  { id: "robot", label: "Robot close-up" },
+  { id: "low", label: "Low, bumper height" },
+  { id: "red", label: "Red driver station" },
+  { id: "blue", label: "Blue driver station" },
+  { id: "broadcast", label: "Broadcast (stands)" },
+  { id: "top", label: "Top down" },
+];
+
 type ViewApi = {
   view: (v: ViewName) => void;
   fitBox: (box: Box3 | null) => void;
   get: () => CamView;
   set: (v: CamView) => void;
-  capture: () => string;
+  capture: (scale?: number) => string;
 };
 
 /** What the workspace can ask of the viewer */
@@ -177,9 +187,18 @@ function ViewController({ apiRef, model, ortho, setOrtho }: {
         }
         invalidate();
       },
-      capture: () => {
+      capture: (scale = 1) => {
+        const prev = gl.getPixelRatio();
+        const w = gl.domElement.clientWidth;
+        const k = Math.max(1, Math.min(scale * prev, 4096 / Math.max(1, w)));
+        if (k !== prev) gl.setPixelRatio(k);
         gl.render(scene, camera);
-        return gl.domElement.toDataURL("image/png");
+        const url = gl.domElement.toDataURL("image/png");
+        if (k !== prev) {
+          gl.setPixelRatio(prev);
+          invalidate();
+        }
+        return url;
       },
     };
   }, [apiRef, bounds, camera, controls, gl, invalidate, model, ortho, scene, setOrtho, worldBox]);
@@ -387,6 +406,7 @@ export default function ModelViewer(props: Props) {
   const [field, setField] = useState(false);
   // Robot position on the field (Move mode)
   const [drive, setDrive] = useState<Drive>({ x: 0, z: 0, r: 0 });
+  const [shotsOpen, setShotsOpen] = useState(false);
   // 3D preview of the selected part (remembered between visits)
   const [preview, setPreview] = useState(() => typeof window === "undefined" || localStorage.getItem("cadstream-part-preview") !== "off");
   // Part shown large, on its own, over the 3D view
@@ -421,6 +441,32 @@ export default function ModelViewer(props: Props) {
   }, [model, props.zUp]);
 
   const driveCenter = useMemo(() => worldBox?.getCenter(new Vector3()) ?? null, [worldBox]);
+  // Camera angles on the field, relative to the robot (r) or the field centre (f); field long axis is x
+  const fieldShot = (id: FieldShotId) => {
+    if (!worldBox || !driveCenter) return;
+    const y = worldBox.min.y;
+    const h = Math.max(0.3, worldBox.max.y - y);
+    const r = new Vector3(driveCenter.x + drive.x, y + h * 0.45, driveCenter.z + drive.z);
+    const f = new Vector3(driveCenter.x - ROBOT_SPOT[0], y, driveCenter.z - ROBOT_SPOT[1]);
+    const at = (o: Vector3, x: number, yy: number, z: number) => [o.x + x, o.y + yy, o.z + z] as [number, number, number];
+    const shots: Record<FieldShotId, CamView> = {
+      robot: { p: at(r, -2.6, 1.6, 2.6), t: r.toArray() as [number, number, number], o: false },
+      low: { p: at(r, -1.6, 0.25, 1.2), t: at(r, 0, 0.05, 0), o: false },
+      red: { p: at(f, -FIELD_L / 2 - 0.4, 3.1, 0), t: r.toArray() as [number, number, number], o: false },
+      blue: { p: at(f, FIELD_L / 2 + 0.4, 3.1, 0), t: r.toArray() as [number, number, number], o: false },
+      broadcast: { p: at(f, 0, 6.5, FIELD_W / 2 + 7), t: at(f, 0, 0, 0), o: false },
+      top: { p: at(f, 0, 16, 0.01), t: at(f, 0, 0, 0), o: false },
+    };
+    viewApi.current?.set(shots[id]);
+  };
+  const takePhoto = () => {
+    const url = viewApi.current?.capture(2);
+    if (!url) return;
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `cadstream-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.png`;
+    a.click();
+  };
 
   const planes = useMemo(() => {
     if (!section || !worldBox) return [];
@@ -584,7 +630,7 @@ export default function ModelViewer(props: Props) {
       <ViewerBoundary resetKey={props.url}
         onError={(e) => (props.onFail ? props.onFail(e.message) : props.onReady?.())}
         onRetry={() => { if (props.url) useGLTF.clear(props.url); }}>
-      <Canvas dpr={[1, 1.5]} frameloop="demand" gl={{ alpha: true, antialias: true }}
+      <Canvas dpr={[1, 2]} frameloop="demand" gl={{ alpha: true, antialias: true }}
         onCreated={({ gl }) => { gl.localClippingEnabled = true; }}
         onPointerMissed={(e) => {
           if (e.type === "click" && mode === "select" && !props.pinMode) setSelected(new Set());
@@ -730,6 +776,14 @@ export default function ModelViewer(props: Props) {
             </div>
           )}
 
+          {shotsOpen && field && (
+            <div className="absolute bottom-16 left-1/2 z-20 grid w-80 -translate-x-1/2 grid-cols-2 gap-1 rounded-xl bg-neutral-950/95 p-1.5 shadow-xl ring-1 ring-white/10">
+              {FIELD_SHOTS.map((v) => (
+                <button key={v.id} className="rounded-md px-2 py-1.5 text-left text-xs text-neutral-200 hover:bg-white/10"
+                  onClick={() => { fieldShot(v.id); setShotsOpen(false); }}>{v.label}</button>
+              ))}
+            </div>
+          )}
           {viewsOpen && (
             <div className="absolute bottom-16 left-1/2 z-20 grid w-64 -translate-x-1/2 grid-cols-4 gap-1 rounded-xl bg-neutral-950/95 p-1.5 shadow-xl ring-1 ring-white/10">
               {(Object.keys(VIEWS) as ViewName[]).map((v) => (
@@ -765,14 +819,16 @@ export default function ModelViewer(props: Props) {
                   setDrive({ x: 0, z: 0, r: 0 });
                   if (mode === "move") setMode("select");
                 }
-                // Step back so the field is in view; back to the robot when turned off
-                if (model) {
-                  const b = on ? model.box.clone().expandByVector(new Vector3(8, 0, 4.5)) : null;
-                  setTimeout(() => viewApi.current?.fitBox(b), 30);
-                }
+                // Start close behind the robot with the field around it; back to the robot when turned off
+                if (on) setTimeout(() => fieldShot("robot"), 30);
+                else if (model) setTimeout(() => viewApi.current?.fitBox(null), 30);
+                setShotsOpen(false);
               }}><LandPlot className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Field</button>
             {field && (
               <>
+                <button className={`${btn} ${shotsOpen ? btnOn : ""}`} onClick={() => setShotsOpen(!shotsOpen)} title="Camera angles on the field">
+                  <Video className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Angles <ChevronUp className="h-3 w-3" strokeWidth={1.75} aria-hidden />
+                </button>
                 <button className={`${btn} ${mode === "move" ? btnOn : ""}`} onClick={() => setMode(mode === "move" ? "select" : "move")}
                   title="Drag the robot on the field, or drive it with the arrow keys"><Move className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Move robot</button>
                 {(drive.x !== 0 || drive.z !== 0 || drive.r !== 0) && (
@@ -780,6 +836,7 @@ export default function ModelViewer(props: Props) {
                 )}
               </>
             )}
+            <button className={btn} onClick={takePhoto} title="Save a high-resolution picture of the 3D view"><Camera className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Photo</button>
             {hidden.size > 0 && (
               <>
                 <span className="mx-0.5 h-5 w-px bg-white/15" />
@@ -900,7 +957,7 @@ function FieldCamera({ active }: { active: boolean }) {
     controls.minDistance = 0.05;
     controls.maxDistance = 60;
     controls.zoomSpeed = 1.6;
-    if ((camera as PerspectiveCameraT).isPerspectiveCamera) { camera.near = 0.01; camera.far = 400; camera.updateProjectionMatrix(); }
+    if ((camera as PerspectiveCameraT).isPerspectiveCamera) { camera.near = 0.03; camera.far = 250; camera.updateProjectionMatrix(); }
     invalidate();
     // Orbit zoom slows down and stops near its pivot point. On the field, keep flying forward toward
     // the mouse once the pivot is close, so you can zoom all the way into any spot of the field.
