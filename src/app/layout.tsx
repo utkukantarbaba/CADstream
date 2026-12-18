@@ -3,6 +3,7 @@ import { Exo_2, Geist, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
 import { CookieNotice } from "@/components/CookieNotice";
 import { ActiveTime, PageTracker } from "@/components/PageTracker";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin", "latin-ext"] });
@@ -13,7 +14,9 @@ const DESCRIPTION =
   "The live 3D view of your team's Onshape design. Follow the robot as it changes and pin notes, questions and suggestions right on the parts.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://cadstream-omega.vercel.app"),
+  metadataBase: new URL(SITE_URL),
+  // Every page points search engines at its getcadon.com address, so the vercel.app copy is not listed twice.
+  alternates: { canonical: "./" },
   title: { default: "CadOn · Live 3D view of your team's CAD", template: "%s · CadOn" },
   description: DESCRIPTION,
   applicationName: "CadOn",
@@ -21,6 +24,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "CadOn",
+    url: SITE_URL,
     title: "CadOn · Live 3D view of your team's CAD",
     description: DESCRIPTION,
   },

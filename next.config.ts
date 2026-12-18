@@ -13,6 +13,17 @@ const nextConfig: NextConfig = {
   // 90 is used for the large product screenshots on the start page, so text and edges stay sharp
   images: { qualities: [75, 90] },
   partialPrefetching: true,
+  // Only getcadon.com should appear in Google. The vercel.app address and preview deploys still work,
+  // but tell crawlers not to index them.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        missing: [{ type: "host", value: "(www\\.)?getcadon\\.com" }],
+        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {
