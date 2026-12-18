@@ -442,7 +442,7 @@ export function NewProject({ displayName, communities, community: fixed, onDone,
               <option value="">None, just me and the people I invite</option>
               {communities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
-            <span className="block text-xs text-neutral-400">Everyone in the community can see and join the project.</span>
+            <span className="block text-xs text-neutral-400">Everyone in the community gets access to the project automatically.</span>
           </label>
         )}
         {msg && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{msg}</p>}

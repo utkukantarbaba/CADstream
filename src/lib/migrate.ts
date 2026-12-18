@@ -319,6 +319,55 @@ const STEPS: string[][] = [
     "grant execute on function public.decide_community_request(uuid, boolean) to authenticated",
     "grant execute on function public.cancel_community_request(uuid) to authenticated",
   ],
+  // v10: joining a community gives access to all of its projects, including projects added later
+  [
+    `create or replace function public.community_member_to_teams()
+       returns trigger language plpgsql security definer set search_path = public as $$
+       begin
+         insert into team_members (team_id, user_id, role, display_name, avatar_url)
+           select t.id, new.user_id, 'member', coalesce(nullif(new.display_name, ''), 'Member'), new.avatar_url
+           from teams t where t.community_id = new.community_id
+           on conflict (team_id, user_id) do nothing;
+         return new;
+       end $$`,
+    "drop trigger if exists community_member_to_teams on public.community_members",
+    `create trigger community_member_to_teams after insert on public.community_members
+       for each row execute function public.community_member_to_teams()`,
+    `create or replace function public.team_to_community_members()
+       returns trigger language plpgsql security definer set search_path = public as $$
+       begin
+         if new.community_id is not null and new.community_id is distinct from old.community_id then
+           insert into team_members (team_id, user_id, role, display_name, avatar_url)
+             select new.id, m.user_id, 'member', coalesce(nullif(m.display_name, ''), 'Member'), m.avatar_url
+             from community_members m where m.community_id = new.community_id
+             on conflict (team_id, user_id) do nothing;
+         end if;
+         return new;
+       end $$`,
+    "drop trigger if exists team_to_community_members on public.teams",
+    `create trigger team_to_community_members after update of community_id on public.teams
+       for each row execute function public.team_to_community_members()`,
+    // Leaving the community also removes you from its projects, except the ones you own
+    `create or replace function public.community_member_left()
+       returns trigger language plpgsql security definer set search_path = public as $$
+       begin
+         delete from team_members tm using teams t
+           where tm.team_id = t.id and t.community_id = old.community_id
+             and tm.user_id = old.user_id and tm.role <> 'owner';
+         return old;
+       end $$`,
+    "drop trigger if exists community_member_left on public.community_members",
+    `create trigger community_member_left after delete on public.community_members
+       for each row execute function public.community_member_left()`,
+    "revoke execute on function public.community_member_left() from public, anon, authenticated",
+    "revoke execute on function public.community_member_to_teams() from public, anon, authenticated",
+    "revoke execute on function public.team_to_community_members() from public, anon, authenticated",
+    // Members who joined before this change get every project of their communities now
+    `insert into public.team_members (team_id, user_id, role, display_name, avatar_url)
+       select t.id, m.user_id, 'member', coalesce(nullif(m.display_name, ''), 'Member'), m.avatar_url
+       from public.community_members m join public.teams t on t.community_id = m.community_id
+       on conflict (team_id, user_id) do nothing`,
+  ],
 ];
 
 export const SCHEMA_VERSION = STEPS.length;

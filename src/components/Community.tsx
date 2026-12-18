@@ -153,7 +153,7 @@ function CommunityView({ slug, userId, displayName }: { slug: string; userId: st
             </div>
           </div>
           <dl className="mt-6 grid max-w-xl grid-cols-3 gap-3">
-            {[["Projects", projects.length], ["Members", members.length], ["You joined", projects.filter((p) => p.joined).length]].map(([k, v]) => (
+            {[["Projects", projects.length], ["Members", members.length], ["Created", new Date(community.created_at).toLocaleDateString("en-US", { month: "short", year: "numeric" })]].map(([k, v]) => (
               <div key={k} className="rounded-xl bg-white/5 px-4 py-3 ring-1 ring-white/10">
                 <dt className="text-xs text-neutral-400">{k}</dt>
                 <dd className="font-display text-2xl font-semibold">{v}</dd>
@@ -188,16 +188,15 @@ function CommunityView({ slug, userId, displayName }: { slug: string; userId: st
                       <div className="relative flex h-24 items-center justify-center bg-[radial-gradient(ellipse_at_top,#5a5d62_0%,#34363a_60%,#1f2023_100%)]">
                         <TeamLogo name={p.name} url={p.logo_url} size={52} className="shadow-lg ring-1 ring-white/20" />
                         {p.team_number && <span className="chip absolute left-3 top-3">FRC #{p.team_number}</span>}
-                        {!p.joined && <span className="absolute right-3 top-3 rounded-full bg-white/15 px-2 py-0.5 text-xs font-medium text-white">Not joined</span>}
                       </div>
                       <div className="space-y-1 p-4">
                         <div className="flex items-center gap-2">
                           <span className="truncate font-semibold">{p.name}</span>
-                          <span className={`ml-auto shrink-0 text-xs font-semibold ${p.joined ? "text-neutral-400 group-hover:text-neutral-900" : "text-[var(--accent-ink)]"}`}>
-                            {busy === p.id ? "Joining…" : p.joined ? "Open →" : "Join and open →"}
+                          <span className="ml-auto shrink-0 text-xs font-semibold text-neutral-400 group-hover:text-neutral-900">
+                            {busy === p.id ? "Opening…" : "Open →"}
                           </span>
                         </div>
-                        <div className="truncate text-sm text-neutral-500">{p.joined ? (p.doc ?? "Onshape not connected") : "Join to see the model and notes"}</div>
+                        <div className="truncate text-sm text-neutral-500">{p.doc ?? (p.joined ? "Onshape not connected" : "Open to see the model and notes")}</div>
                         <div className="flex flex-wrap gap-x-3 pt-1 text-xs text-neutral-400">
                           {startedText(p) && <span>Started {startedText(p)!.ago}</span>}
                           {p.updated && <span>Updated {timeAgo(p.updated)}</span>}
@@ -270,7 +269,7 @@ function CommunityView({ slug, userId, displayName }: { slug: string; userId: st
                 <button className="mt-4 text-xs text-red-600 hover:underline" onClick={leave}>Leave community</button>
               )}
               {owners.length > 0 && me?.role === "owner" && (
-                <p className="mt-4 text-[11px] text-neutral-400">You own this community. Members can see and join all of its projects.</p>
+                <p className="mt-4 text-[11px] text-neutral-400">You own this community. Every member gets access to all of its projects automatically.</p>
               )}
             </div>
           </aside>
@@ -281,7 +280,7 @@ function CommunityView({ slug, userId, displayName }: { slug: string; userId: st
 }
 
 function confirmLeave() {
-  return window.confirm("Leave this community? You keep the projects you already joined.");
+  return window.confirm("Leave this community? You also lose access to its projects, except the ones you own.");
 }
 
 function AddProject({ community, owned, direct, ownerName, displayName, onDone, onClose }: {
@@ -311,7 +310,7 @@ function AddProject({ community, owned, direct, ownerName, displayName, onDone, 
     <Dialog
       title={direct ? `Add a project to ${community.name}` : `Move a project to ${community.name}`}
       sub={direct
-        ? "Every member of the community will be able to see it and join it."
+        ? "Every member of the community gets access to it automatically."
         : `Only ${ownerName}, the community owner, can add projects. They get a request to accept or decline.`}
       onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
