@@ -235,12 +235,13 @@ export function Workspace() {
     const t = team;
     const snapId = shownSnap?.id;
     if (!t || !snapId || snapId !== latestId || role === "viewer") return;
-    if (t.preview_snapshot === snapId || previewTried.current === snapId) return;
+    // "preview-v2-": pictures with edge lines; older ones are made again
+    if ((t.preview_snapshot === snapId && t.preview_url?.includes("preview-v2-")) || previewTried.current === snapId) return;
     previewTried.current = snapId;
     // Let the camera finish framing the model first
     setTimeout(async () => {
       try {
-        const png = viewerRef.current?.capturePreview();
+        const png = await viewerRef.current?.capturePreview();
         const image = png ? await makePreview(png) : null;
         if (!image) return;
         const r = await apiFetch(`/api/teams/${t.id}/preview`, { method: "POST", body: JSON.stringify({ image, snapshot: snapId }) });

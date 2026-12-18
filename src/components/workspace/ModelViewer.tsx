@@ -89,8 +89,8 @@ export type ViewerHandle = {
   setView: (v: CamView) => void;
   /** PNG of the current 3D view (pins and overlays not included) */
   capture: () => string | null;
-  /** The model alone on a transparent background (no floor grid), for project cards; null in field view */
-  capturePreview: () => string | null;
+  /** The model alone with its edge lines on a transparent background (no floor grid), for project cards; null in field view */
+  capturePreview: () => Promise<string | null>;
   /** Select and frame the parts with this name; returns how many were found */
   focusPart: (name: string) => number;
 };
@@ -603,6 +603,12 @@ export default function ModelViewer(props: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [hideSelected, isolate, selected, showAll, fit, toggleEdges]);
 
+  // Whether the user has edge lines on, so a preview capture can put them back as they were
+  const edgesOn = useRef(edges);
+  useEffect(() => {
+    edgesOn.current = edges;
+  }, [edges]);
+
   // Expose save/restore view, screenshots and part focus to the workspace
   const { handleRef } = props;
   useEffect(() => {
@@ -611,7 +617,16 @@ export default function ModelViewer(props: Props) {
       getView: () => (model ? viewApi.current?.get() ?? null : null),
       setView: (v) => viewApi.current?.set(v),
       capture: () => (model ? viewApi.current?.capture() ?? null : null),
-      capturePreview: () => (model && !field ? viewApi.current?.capture(1, true) ?? null : null),
+      capturePreview: async () => {
+        if (!model || field) return null;
+        // Edge lines are built in the background after the model appears; wait for them
+        for (let i = 0; i < 120 && !model.edgesReady; i++) await new Promise((r) => setTimeout(r, 500));
+        if (!model.edgesReady) return null;
+        model.setEdgesVisible(true);
+        const url = viewApi.current?.capture(2, true) ?? null;
+        model.setEdgesVisible(edgesOn.current);
+        return url;
+      },
       focusPart: (name) => {
         if (!model) return 0;
         const ids = model.parts.filter((p) => samePartName(p.name, name)).map((p) => p.id);
