@@ -1,7 +1,8 @@
 "use client";
 import { Grid, Line, useGLTF } from "@react-three/drei";
-import { Suspense, useMemo } from "react";
-import { type Box3, type Material, type Mesh, MeshStandardMaterial, Vector3 } from "three";
+import { useThree } from "@react-three/fiber";
+import { Suspense, useEffect, useMemo } from "react";
+import { BackSide, type Box3, CanvasTexture, Color, Fog, type Material, type Mesh, MeshStandardMaterial, ShaderMaterial, SRGBColorSpace, Vector3 } from "three";
 
 const CARPET_MAT = new MeshStandardMaterial();
 
@@ -42,6 +43,12 @@ function RealField() {
           const { r, g, b } = c.color;
           if (r > 0.9 && g < 0.1 && b < 0.1) c.color.set("#c8202f"); // red alliance
           else if (b > 0.9 && r < 0.1 && g < 0.1) c.color.set("#1d5fc4"); // blue alliance
+          else if (Math.abs(r - 0.98) < 0.02 && Math.abs(g - 0.8) < 0.02 && Math.abs(b - 0.26) < 0.02) {
+            c.color.set("#f6c400"); // FUEL: bright yellow foam ball (the CAD color shows washed out)
+            c.roughness = 0.85;
+            c.metalness = 0;
+            c.envMapIntensity = 0.35;
+          }
           if (c.transparent) c.depthWrite = false; // clear panels no longer hide what is behind them
         }
         fixed.set(key, c);
@@ -52,6 +59,73 @@ function RealField() {
     return s;
   }, [scene]);
   return <primitive object={field} rotation-x={-Math.PI / 2} />;
+}
+
+/** Color where the floor meets the sky: fog, floor and the bottom of the sky dome all use it, so there is no seam */
+const HORIZON = "#2a2c30";
+
+const FLOOR = 90;
+/** Floor material whose color goes from near-carpet gray at the field edge to the horizon color 20 m out */
+function fadeFloor() {
+  const n = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = n;
+  const ctx = canvas.getContext("2d")!;
+  const img = ctx.createImageData(n, n);
+  const from = [0x4a, 0x4d, 0x52]; // sRGB
+  const to = [0x2a, 0x2c, 0x30]; // HORIZON
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const x = ((i + 0.5) / n - 0.5) * FLOOR;
+      const y = ((j + 0.5) / n - 0.5) * FLOOR;
+      const dx = Math.max(0, Math.abs(x) - FIELD_L / 2);
+      const dy = Math.max(0, Math.abs(y) - FIELD_W / 2);
+      const t = Math.min(1, Math.hypot(dx, dy) / 20);
+      const e = t * t * (3 - 2 * t);
+      const k = (j * n + i) * 4;
+      for (let ch = 0; ch < 3; ch++) img.data[k + ch] = from[ch] + (to[ch] - from[ch]) * e;
+      img.data[k + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
+  return new MeshStandardMaterial({ map, roughness: 1, envMapIntensity: 0 });
+}
+
+/** Fog plus a soft sky dome while the field is shown, so the arena floor blends into the background */
+function Atmosphere() {
+  const get = useThree((s) => s.get);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    const { scene } = get();
+    const before = scene.fog;
+    scene.fog = new Fog(HORIZON, 22, 75);
+    invalidate();
+    return () => {
+      scene.fog = before;
+      invalidate();
+    };
+  }, [get, invalidate]);
+  const sky = useMemo(
+    () =>
+      new ShaderMaterial({
+        side: BackSide,
+        depthWrite: false,
+        fog: false,
+        uniforms: { bottom: { value: new Color(HORIZON) }, top: { value: new Color("#55595f") } },
+        vertexShader: "varying vec3 vP; void main() { vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+        fragmentShader:
+          "uniform vec3 bottom; uniform vec3 top; varying vec3 vP; void main() { float t = smoothstep(0.0, 0.55, vP.y); gl_FragColor = vec4(mix(bottom, top, t), 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}",
+      }),
+    [],
+  );
+  useEffect(() => () => sky.dispose(), [sky]);
+  return (
+    <mesh material={sky} renderOrder={-1} raycast={() => {}}>
+      <sphereGeometry args={[150, 32, 16]} />
+    </mesh>
+  );
 }
 
 /** Generic FRC-size field (about 16.5 m × 8.1 m) drawn around the robot. Units are meters, Y up. */
@@ -69,6 +143,8 @@ function Tape({ points }: { points: [number, number, number][] }) {
 
 /** The real field; the simple field shows while it downloads */
 export function FieldScene({ robot }: { robot: Box3 | null }) {
+  const floor = useMemo(() => fadeFloor(), []);
+  useEffect(() => () => { floor.map?.dispose(); floor.dispose(); }, [floor]);
   if (!robot) return null;
   const cx = (robot.min.x + robot.max.x) / 2;
   const cz = (robot.min.z + robot.max.z) / 2;
@@ -79,16 +155,19 @@ export function FieldScene({ robot }: { robot: Box3 | null }) {
         <RealField />
         {/* Carpet under the field model, so no gaps show through its simplified edges */}
         <mesh rotation-x={-Math.PI / 2} position-y={-0.03}>
-          <planeGeometry args={[L + 0.4, W + 0.4]} />
+          <planeGeometry args={[L + 0.1, W + 0.1]} />
           <meshStandardMaterial color="#55595e" roughness={1} />
         </mesh>
-        {/* Arena floor that fades into the background instead of ending at a hard edge */}
-        <mesh rotation-x={-Math.PI / 2} position-y={-0.08}>
-          <circleGeometry args={[60, 64]} />
-          <meshStandardMaterial color="#2b2d31" roughness={1} />
+        {/* Arena floor: carpet gray at the field edge, fading smoothly into the horizon color */}
+        <mesh rotation-x={-Math.PI / 2} position-y={-0.08} material={floor} raycast={() => {}}>
+          <planeGeometry args={[FLOOR, FLOOR]} />
         </mesh>
-        <Grid position={[0, -0.07, 0]} infiniteGrid cellSize={1} cellThickness={0.5} cellColor="#3a3d42" sectionSize={5} sectionThickness={0.8} sectionColor="#484b51" fadeDistance={45} fadeStrength={2} followCamera={false} />
-        <fog attach="fog" args={["#26282c", 30, 70]} />
+        <mesh rotation-x={-Math.PI / 2} position-y={-0.09} raycast={() => {}}>
+          <circleGeometry args={[180, 96]} />
+          <meshStandardMaterial color={HORIZON} roughness={1} envMapIntensity={0} />
+        </mesh>
+        <Grid position={[0, -0.07, 0]} infiniteGrid cellSize={1} cellThickness={0.5} cellColor="#3a3d42" sectionSize={5} sectionThickness={0.8} sectionColor="#484b51" fadeDistance={40} fadeStrength={3} followCamera={false} />
+        <Atmosphere />
       </group>
     </Suspense>
   );
