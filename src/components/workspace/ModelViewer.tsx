@@ -1,5 +1,5 @@
 "use client";
-import { Box, Camera, ChevronUp, Eye, EyeOff, Folder, Grid2x2, LandPlot, ListTree, MapPin, Maximize2, MousePointer2, Move, PenLine, RotateCcw, Ruler, SquareSplitHorizontal, Video, X } from "lucide-react";
+import { Box, Camera, ChevronUp, Eye, EyeOff, Folder, Gamepad2, Grid2x2, LandPlot, ListTree, MapPin, Maximize2, MousePointer2, Move, PenLine, RotateCcw, Ruler, SquareSplitHorizontal, Video, X } from "lucide-react";
 import {
   Bounds,
   Environment,
@@ -17,7 +17,7 @@ import { Canvas, type ThreeEvent, useThree } from "@react-three/fiber";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box3, type Group, type PerspectiveCamera as PerspectiveCameraT, Plane, Vector3 } from "three";
 import { CadModel, type PartMeasure, partsUnder, samePartName, type TreeNode } from "@/lib/cad-model";
-import { FIELD_L, FIELD_W, FieldScene, ROBOT_SPOT } from "./FieldScene";
+import { FIELD_L, FIELD_W, FieldScene, ROBOT_SPOT, fieldPhysics } from "./FieldScene";
 import { PartPreview } from "./PartPreview";
 import { type Drive, RobotDrive } from "./RobotDrive";
 import { ViewerBoundary } from "./ViewerBoundary";
@@ -404,6 +404,7 @@ export default function ModelViewer(props: Props) {
   const [showPins, setShowPins] = useState(true);
   // Show the robot on a competition field
   const [field, setField] = useState(false);
+  const [chase, setChase] = useState(false);
   // Robot position on the field (Move mode)
   const [drive, setDrive] = useState<Drive>({ x: 0, z: 0, r: 0 });
   const [shotsOpen, setShotsOpen] = useState(false);
@@ -589,6 +590,7 @@ export default function ModelViewer(props: Props) {
       else if (k === "f") fit();
       else if (k === "m") setMode((m) => (m === "measure" ? "select" : "measure"));
       else if (k === "e") void toggleEdges();
+      else if (k === "c" && fieldOn.current) setChase((v) => !v); // third person camera on the field
       else return;
       e.preventDefault();
     };
@@ -678,15 +680,17 @@ export default function ModelViewer(props: Props) {
         <SceneSync model={model} hidden={hidden} selected={shownSelected} edges={edges} planes={planes} />
         {!field && <Grid position={[0, -0.0005, 0]} infiniteGrid cellSize={0.1} cellThickness={0.6} cellColor="#4b4e54" sectionSize={1} sectionThickness={1} sectionColor="#64686f" fadeDistance={14} fadeStrength={1.6} followCamera={false} />}
         {field && <FieldScene robot={worldBox} />}
-        <RobotDrive active={field && mode === "move"} keysActive={field} box={worldBox} drive={drive} setDrive={setDrive} />
+        <RobotDrive active={field && mode === "move"} keysActive={field} chase={field && chase} box={worldBox} drive={drive} setDrive={setDrive} />
         <OrbitControls makeDefault zoomToCursor={field} />
         <FieldCamera active={field} />
       </Canvas>
       </ViewerBoundary>
 
       {field && model && !STILL && (
-        <div className="pointer-events-none absolute bottom-16 right-3 z-10 flex items-center gap-1.5 rounded-lg bg-neutral-950/70 px-2.5 py-1.5 text-[11px] text-neutral-200 ring-1 ring-white/10 backdrop-blur">
-          Drive {["W", "A", "S", "D"].map((k) => <kbd key={k} className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] text-white">{k}</kbd>)}
+        <div className="pointer-events-none absolute bottom-16 right-3 z-10 flex items-center gap-3 rounded-lg bg-neutral-950/70 px-2.5 py-1.5 text-[11px] text-neutral-200 ring-1 ring-white/10 backdrop-blur">
+          {([["W A S D", "move"], ["J L", "turn"], ["Shift", "slow"], ["C", "camera"]] as const).map(([k, what]) => (
+            <span key={k} className="flex items-center gap-1"><kbd className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] text-white">{k}</kbd>{what}</span>
+          ))}
         </div>
       )}
       {props.pinMode && (
@@ -829,6 +833,7 @@ export default function ModelViewer(props: Props) {
                 setField(on);
                 if (!on) {
                   setDrive({ x: 0, z: 0, r: 0 });
+                  setChase(false);
                   if (mode === "move") setMode("select");
                 }
                 // Start close behind the robot with the field around it; back to the robot when turned off
@@ -842,9 +847,11 @@ export default function ModelViewer(props: Props) {
                   <Video className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Angles <ChevronUp className="h-3 w-3" strokeWidth={1.75} aria-hidden />
                 </button>
                 <button className={`${btn} ${mode === "move" ? btnOn : ""}`} onClick={() => setMode(mode === "move" ? "select" : "move")}
-                  title="Drag the robot on the field. Drive it any time with W A S D or the arrow keys"><Move className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Move robot</button>
+                  title="Drag the robot on the field. Drive it any time with W A S D, turn with J L"><Move className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Move robot</button>
+                <button className={`${btn} ${chase ? btnOn : ""}`} onClick={() => setChase(!chase)}
+                  title="Third person camera that follows the robot (C). Mouse wheel sets the distance"><Gamepad2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Drive cam</button>
                 {(drive.x !== 0 || drive.z !== 0 || drive.r !== 0) && (
-                  <button className={btn} onClick={() => setDrive({ x: 0, z: 0, r: 0 })} title="Put the robot back at its start spot" aria-label="Reset robot position"><RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>
+                  <button className={btn} onClick={() => { setDrive({ x: 0, z: 0, r: 0 }); fieldPhysics.resetBalls?.(); }} title="Put the robot and the FUEL back where they started" aria-label="Reset robot position"><RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /></button>
                 )}
               </>
             )}
