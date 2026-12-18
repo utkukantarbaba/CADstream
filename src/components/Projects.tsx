@@ -5,8 +5,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { initialsOf } from "@/components/ProfileMenu";
 import { TeamLogo } from "@/components/TeamLogo";
 import { TopBar } from "@/components/TopBar";
+import { ensureSchema } from "@/lib/ensure-schema";
 import { supabase } from "@/lib/supabase/browser";
-import { KIND_COLOR, KIND_LABEL, type Note, PRIORITY_LABEL, PRIORITY_STYLE, type Snapshot, startedText, timeAgo, TRIGGER_LABEL, type Team } from "@/lib/types";
+import { type Community, KIND_COLOR, KIND_LABEL, type Note, PRIORITY_LABEL, PRIORITY_STYLE, type Snapshot, startedText, timeAgo, TRIGGER_LABEL, type Team } from "@/lib/types";
 import { displayNameOf, useSession } from "@/lib/useSession";
 
 export function Projects() {
@@ -30,6 +31,8 @@ type ProjectRow = Team & {
   lastActivity: string | null;
 };
 
+type CommunityRow = Community & { members: number; projects: number };
+
 type Feed = {
   notes: Note[];
   snapshots: { team_id: string; ready_at: string | null; created_at: string; trigger: Snapshot["trigger"] }[];
@@ -48,13 +51,29 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
   const [now, setNow] = useState(0);
   const [showNew, setShowNew] = useState(false);
   const [showJoin, setShowJoin] = useState(false);
+  const [showNewCommunity, setShowNewCommunity] = useState(false);
+  const [communities, setCommunities] = useState<CommunityRow[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    await ensureSchema();
     const sb = supabase();
-    const { data, error } = await sb.from("teams").select("*").order("created_at", { ascending: false });
+    // Only projects you are a member of (community members can also see their community's other projects)
+    const { data: mine } = await sb.from("team_members").select("team_id").eq("user_id", userId);
+    const { data, error } = await sb.from("teams").select("*").in("id", (mine ?? []).map((m) => m.team_id)).order("created_at", { ascending: false });
     if (error) setMsg(friendly(error.message));
     const teams = (data as Team[]) ?? [];
+    // Communities: missing tables (database not updated yet) just mean none
+    const [{ data: cs }, { data: cms }, { data: cts }] = await Promise.all([
+      sb.from("communities").select("*").order("name"),
+      sb.from("community_members").select("community_id"),
+      sb.from("teams").select("id, community_id").not("community_id", "is", null),
+    ]);
+    setCommunities(((cs as Community[]) ?? []).map((c) => ({
+      ...c,
+      members: (cms ?? []).filter((m) => m.community_id === c.id).length,
+      projects: (cts ?? []).filter((t) => t.community_id === c.id).length,
+    })));
     const ids = teams.map((t) => t.id);
     const [{ data: links }, { data: members }, { data: notes }, { data: snaps }] = await Promise.all([
       sb.from("onshape_links").select("team_id, document_name, last_export_at, api_calls_used").in("team_id", ids),
@@ -79,7 +98,7 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
         };
       }).sort((a, b) => (b.lastActivity ?? b.created_at ?? "").localeCompare(a.lastActivity ?? a.created_at ?? "")),
     );
-  }, []);
+  }, [userId]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
@@ -123,8 +142,9 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
             <h1 className="text-3xl font-semibold tracking-tight">{displayName}</h1>
           </div>
           <div className="ml-auto flex gap-2">
-            <button className="btn-ghost-dark" onClick={() => { setShowJoin(true); setShowNew(false); }}>Join with invite code</button>
-            <button className="btn-primary" onClick={() => { setShowNew(true); setShowJoin(false); }}>+ New project</button>
+            <button className="btn-ghost-dark" onClick={() => { setShowJoin(true); setShowNew(false); setShowNewCommunity(false); }}>Join with invite code</button>
+            <button className="btn-ghost-dark" onClick={() => { setShowNewCommunity(true); setShowNew(false); setShowJoin(false); }}>+ New community</button>
+            <button className="btn-primary" onClick={() => { setShowNew(true); setShowJoin(false); setShowNewCommunity(false); }}>+ New project</button>
           </div>
         </div>
         <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -138,12 +158,42 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
       </div>
     </section>
     <main className="mx-auto max-w-6xl px-4 py-8">
-      {showNew && <NewProject displayName={displayName} onClose={() => setShowNew(false)} onDone={(slug) => { setShowNew(false); if (slug) router.push(`/t/${slug}`); else load(); }} />}
-      {showJoin && <JoinProject displayName={displayName} onClose={() => setShowJoin(false)} onDone={(slug) => { setShowJoin(false); if (slug) router.push(`/t/${slug}`); else load(); }} />}
+      {showNew && <NewProject displayName={displayName} communities={communities} onClose={() => setShowNew(false)} onDone={(slug) => { setShowNew(false); if (slug) router.push(`/t/${slug}`); else load(); }} />}
+      {showJoin && <JoinProject displayName={displayName} onClose={() => setShowJoin(false)} onDone={(href) => { setShowJoin(false); if (href) router.push(href); else load(); }} />}
+      {showNewCommunity && <NewCommunity displayName={displayName} onClose={() => setShowNewCommunity(false)} onDone={(slug) => { setShowNewCommunity(false); if (slug) router.push(`/c/${slug}`); else load(); }} />}
       {msg && <p className="mb-4 text-sm text-red-600">{msg}</p>}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div>
+          <div className="mb-3 flex items-center">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">Communities</h2>
+            <span className="ml-2 text-xs text-neutral-400">Teams and clubs, each with its own projects</span>
+          </div>
+          {communities.length === 0 ? (
+            <div className="card mb-8 flex flex-wrap items-center gap-3 p-4 text-sm">
+              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-neutral-900 text-[var(--accent)]"><GroupIcon /></span>
+              <p className="min-w-0 flex-1 text-neutral-600">
+                <b className="text-neutral-900">Bring your team together.</b> A community, like your robotics team, holds all its projects in one place. Members see every project in it.
+              </p>
+              <button className="btn" onClick={() => setShowNewCommunity(true)}>+ New community</button>
+            </div>
+          ) : (
+            <ul className="mb-8 grid gap-3 sm:grid-cols-2">
+              {communities.map((c) => (
+                <li key={c.id}>
+                  <Link href={`/c/${c.slug}`} className="card group flex items-center gap-3 p-3 transition hover:-translate-y-0.5 hover:shadow-lg">
+                    <TeamLogo name={c.name} url={c.logo_url} size={44} />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-semibold">{c.name}</div>
+                      <div className="text-xs text-neutral-500">{c.projects} {c.projects === 1 ? "project" : "projects"} · {c.members} {c.members === 1 ? "member" : "members"}</div>
+                    </div>
+                    <span className="text-neutral-300 transition group-hover:translate-x-0.5 group-hover:text-neutral-900">→</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+
           <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">Your projects</h2>
           {projects === null ? (
             <div className="grid gap-4 sm:grid-cols-2">
@@ -173,6 +223,9 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
                         <span className="ml-auto text-neutral-300 transition group-hover:translate-x-0.5 group-hover:text-neutral-900">→</span>
                       </div>
                       <div className="truncate text-sm text-neutral-500">{p.link?.document_name ?? "Onshape not connected"}</div>
+                      {p.community_id && communities.find((c) => c.id === p.community_id) && (
+                        <div className="truncate text-xs font-medium text-[var(--accent-ink)]">{communities.find((c) => c.id === p.community_id)!.name}</div>
+                      )}
                       <div className="flex flex-wrap gap-x-3 pt-1 text-xs text-neutral-400">
                         <span>{p.members} {p.members === 1 ? "member" : "members"}</span>
                         {startedText(p) && <span title={`Started ${startedText(p)!.date}`}>Started {startedText(p)!.ago}</span>}
@@ -299,6 +352,14 @@ function Avatar({ name }: { name: string }) {
   );
 }
 
+function GroupIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><circle cx="17" cy="9" r="2.4" /><path d="M16 14.2c2.8.2 5 2.6 5 5.8" />
+    </svg>
+  );
+}
+
 function CubeIcon() {
   return (
     <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#c9cbcf" strokeWidth="1.2" strokeLinejoin="round">
@@ -309,7 +370,7 @@ function CubeIcon() {
 }
 
 /** Short, plain message instead of a raw database error */
-function friendly(msg: string) {
+export function friendly(msg: string) {
   const m = msg.toLowerCase();
   if (m.includes("team_number")) return "Team number must be between 1 and 99999.";
   if (m.includes("invite") || m.includes("not found") || m.includes("invalid")) return "That invite code did not work. Check it and try again.";
@@ -320,7 +381,7 @@ function friendly(msg: string) {
 }
 
 /** Centered dialog over the page, closes with Esc or a click outside */
-function Dialog({ title, sub, onClose, children }: { title: string; sub: string; onClose: () => void; children: React.ReactNode }) {
+export function Dialog({ title, sub, onClose, children }: { title: string; sub: string; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
@@ -337,8 +398,11 @@ function Dialog({ title, sub, onClose, children }: { title: string; sub: string;
   );
 }
 
-function NewProject({ displayName, onDone, onClose }: { displayName: string; onDone: (slug?: string) => void; onClose: () => void }) {
+export function NewProject({ displayName, communities, community: fixed, onDone, onClose }: {
+  displayName: string; communities: Community[]; community?: string; onDone: (slug?: string) => void; onClose: () => void;
+}) {
   const [name, setName] = useState("");
+  const [community, setCommunity] = useState(fixed ?? "");
   const [number, setNumber] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -352,6 +416,7 @@ function NewProject({ displayName, onDone, onClose }: { displayName: string; onD
       p_name: name.trim(),
       p_team_number: num,
       p_display_name: displayName,
+      ...(community ? { p_community: community } : {}),
     });
     setBusy(false);
     if (error) return setMsg(friendly(error.message));
@@ -370,6 +435,16 @@ function NewProject({ displayName, onDone, onClose }: { displayName: string; onD
           <input className="input" placeholder="6838" inputMode="numeric" maxLength={5} value={number}
             onChange={(e) => setNumber(e.target.value.replace(/\D/g, ""))} />
         </label>
+        {communities.length > 0 && !fixed && (
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium text-neutral-700">Community <span className="font-normal text-neutral-400">(optional)</span></span>
+            <select className="input" value={community} onChange={(e) => setCommunity(e.target.value)}>
+              <option value="">None, just me and the people I invite</option>
+              {communities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <span className="block text-xs text-neutral-400">Everyone in the community can see and join the project.</span>
+          </label>
+        )}
         {msg && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{msg}</p>}
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
@@ -380,7 +455,7 @@ function NewProject({ displayName, onDone, onClose }: { displayName: string; onD
   );
 }
 
-function JoinProject({ displayName, onDone, onClose }: { displayName: string; onDone: (slug?: string) => void; onClose: () => void }) {
+function JoinProject({ displayName, onDone, onClose }: { displayName: string; onDone: (href?: string) => void; onClose: () => void }) {
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -388,13 +463,22 @@ function JoinProject({ displayName, onDone, onClose }: { displayName: string; on
     e.preventDefault();
     setMsg(null);
     setBusy(true);
-    const { data, error } = await supabase().rpc("join_team", { p_invite_code: code.trim(), p_display_name: displayName });
+    // The same box takes a project code or a community code
+    const sb = supabase();
+    const { data, error } = await sb.rpc("join_team", { p_invite_code: code.trim(), p_display_name: displayName });
+    if (!error) {
+      setBusy(false);
+      const slug = (data as { slug?: string } | null)?.slug;
+      return onDone(slug ? `/t/${slug}` : undefined);
+    }
+    const c = await sb.rpc("join_community", { p_invite_code: code.trim(), p_display_name: displayName });
     setBusy(false);
-    if (error) return setMsg(friendly(error.message));
-    onDone((data as { slug?: string } | null)?.slug);
+    if (c.error) return setMsg(friendly(error.message));
+    const slug = (c.data as { slug?: string } | null)?.slug;
+    onDone(slug ? `/c/${slug}` : undefined);
   }
   return (
-    <Dialog title="Join a project" sub="Ask the project owner for the invite code. It is shown on the project page." onClose={onClose}>
+    <Dialog title="Join with an invite code" sub="Paste the code for a project or a community. Owners find it on the project or community page." onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <label className="block space-y-1 text-sm">
           <span className="font-medium text-neutral-700">Invite code</span>
@@ -404,7 +488,43 @@ function JoinProject({ displayName, onDone, onClose }: { displayName: string; on
         {msg && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{msg}</p>}
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn-solid" disabled={busy || !code.trim()}>{busy ? "Joining…" : "Join project"}</button>
+          <button className="btn-solid" disabled={busy || !code.trim()}>{busy ? "Joining…" : "Join"}</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function NewCommunity({ displayName, onDone, onClose }: { displayName: string; onDone: (slug?: string) => void; onClose: () => void }) {
+  const [name, setName] = useState("");
+  const [about, setAbout] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg(null);
+    setBusy(true);
+    await ensureSchema();
+    const { data, error } = await supabase().rpc("create_community", { p_name: name.trim(), p_description: about.trim(), p_display_name: displayName });
+    setBusy(false);
+    if (error) return setMsg(friendly(error.message));
+    onDone((data as { slug?: string } | null)?.slug);
+  }
+  return (
+    <Dialog title="New community" sub="A home for your robotics team or club. Add several projects to it and invite members once." onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4">
+        <label className="block space-y-1 text-sm">
+          <span className="font-medium text-neutral-700">Name</span>
+          <input className="input" placeholder="e.g. X-SHARC" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={80} autoFocus />
+        </label>
+        <label className="block space-y-1 text-sm">
+          <span className="font-medium text-neutral-700">About <span className="font-normal text-neutral-400">(optional)</span></span>
+          <textarea className="input min-h-20" placeholder="FRC Team 6838 from Istanbul" value={about} onChange={(e) => setAbout(e.target.value)} maxLength={300} />
+        </label>
+        {msg && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{msg}</p>}
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn-solid" disabled={busy || name.trim().length < 2}>{busy ? "Creating…" : "Create community"}</button>
         </div>
       </form>
     </Dialog>

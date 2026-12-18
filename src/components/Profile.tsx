@@ -6,6 +6,7 @@ import { Camera, ChevronRight, LogOut, Trash2 } from "lucide-react";
 import { avatarOf, UserAvatar } from "@/components/ProfileMenu";
 import { TeamLogo, toSquareDataUrl } from "@/components/TeamLogo";
 import { TopBar } from "@/components/TopBar";
+import { ensureSchema } from "@/lib/ensure-schema";
 import { apiFetch, supabase } from "@/lib/supabase/browser";
 import type { Team } from "@/lib/types";
 import { displayNameOf, useSession } from "@/lib/useSession";
@@ -39,9 +40,7 @@ export function Profile() {
       .then(({ data }) => setMemberships((data as unknown as Membership[]) ?? []));
     const sb = supabase();
     const uid = session.user.id;
-    if (!sessionStorage.getItem("cadstream-setup-v7")) {
-      fetch("/api/setup").then((r) => r.json()).then((r) => { if (r.ok) sessionStorage.setItem("cadstream-setup-v7", "1"); }).catch(() => {});
-    }
+    void ensureSchema();
     sb.from("user_time").select("day, seconds").eq("user_id", uid).then(({ data }) => setTime(data ?? []));
     const count = (q: PromiseLike<{ count: number | null }>) => Promise.resolve(q).then((r) => r.count ?? 0);
     Promise.all([

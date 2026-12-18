@@ -12,6 +12,29 @@ export type Team = {
   created_at?: string;
   /** When the project started (yyyy-mm-dd); falls back to created_at */
   started_on?: string | null;
+  /** The community (robotics team, club) the project belongs to, if any */
+  community_id?: string | null;
+};
+
+/** A group such as a robotics team that holds several projects; its members see all of them */
+export type Community = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  logo_url: string | null;
+  invite_code: string;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type CommunityMember = {
+  community_id: string;
+  user_id: string;
+  role: "owner" | "admin" | "member";
+  display_name: string;
+  avatar_url: string | null;
+  joined_at: string;
 };
 
 /** "Started Dec 1, 2026 · 16 days ago" */

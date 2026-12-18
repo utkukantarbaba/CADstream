@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ensureSchema } from "@/lib/ensure-schema";
 import { apiFetch, supabase } from "@/lib/supabase/browser";
 import { timeAgo, type Assembly, type Note, type OnshapeLink, type Role, type Snapshot, type Team, type Vec3 } from "@/lib/types";
 import type { ViewerHandle } from "./ModelViewer";
@@ -42,6 +43,8 @@ export function Workspace() {
   const router = useRouter();
   const session = useSession();
   const [team, setTeam] = useState<Team | null>(null);
+  // The community the project belongs to, shown before the project name
+  const [community, setCommunity] = useState<{ name: string; slug: string } | null>(null);
   const [role, setRole] = useState<Role | null>(null);
   const [link, setLink] = useState<OnshapeLink | null>(null);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
@@ -95,9 +98,13 @@ export function Workspace() {
 
   // Apply pending database updates (idempotent, once per browser session)
   useEffect(() => {
-    if (sessionStorage.getItem("cadstream-setup-v7")) return;
-    fetch("/api/setup").then((r) => r.json()).then((r) => { if (r.ok) sessionStorage.setItem("cadstream-setup-v7", "1"); }).catch(() => {});
+    void ensureSchema();
   }, []);
+  useEffect(() => {
+    if (!team?.community_id) return;
+    supabase().from("communities").select("name, slug").eq("id", team.community_id).maybeSingle()
+      .then(({ data }) => setCommunity(data ?? null));
+  }, [team?.community_id]);
 
   // Browser tab shows the project name
   useEffect(() => {
@@ -434,6 +441,12 @@ export function Workspace() {
           <LogoMark size={28} />
           <span className="hidden font-display text-base font-semibold tracking-tight text-neutral-900 2xl:inline">Cad<span className="text-[var(--accent-ink)]">On</span></span>
         </Link>
+        {community && team.community_id && (
+          <>
+            <Link href={`/c/${community.slug}`} title="Open the community" className="hidden max-w-36 shrink-0 truncate text-[13px] font-medium text-neutral-500 hover:text-neutral-900 md:block">{community.name}</Link>
+            <span className="hidden text-neutral-300 md:block">/</span>
+          </>
+        )}
         <ProjectSwitcher current={{ name: team.name, slug: team.slug, logo_url: team.logo_url }} />
         <span className="hidden h-7 w-px shrink-0 bg-neutral-200 lg:block" />
         <div className="hidden min-w-0 items-center gap-5 lg:flex">

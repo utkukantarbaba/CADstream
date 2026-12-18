@@ -95,6 +95,139 @@ const STEPS: string[][] = [
     "revoke execute on function public.add_active_time(int) from public, anon",
     "grant execute on function public.add_active_time(int) to authenticated",
   ],
+  // 8: communities (a robotics team, a club) that hold several projects; members see all its projects
+  [
+    `create table if not exists public.communities (
+       id uuid primary key default gen_random_uuid(),
+       name text not null check (char_length(name) between 2 and 80),
+       slug text not null unique,
+       description text check (char_length(description) <= 300),
+       logo_url text,
+       invite_code text not null unique default substr(md5(gen_random_uuid()::text), 1, 12),
+       created_by uuid references auth.users(id) on delete set null,
+       created_at timestamptz not null default now()
+     )`,
+    `create table if not exists public.community_members (
+       community_id uuid not null references public.communities(id) on delete cascade,
+       user_id uuid not null references auth.users(id) on delete cascade,
+       role text not null default 'member' check (role in ('owner', 'admin', 'member')),
+       display_name text not null default '',
+       avatar_url text,
+       joined_at timestamptz not null default now(),
+       primary key (community_id, user_id)
+     )`,
+    "alter table public.teams add column if not exists community_id uuid references public.communities(id) on delete set null",
+    "create index if not exists teams_community_idx on public.teams(community_id)",
+    `create or replace function public.is_community_member(c uuid)
+       returns boolean language sql stable security definer set search_path = public as $$
+       select exists (select 1 from community_members where community_id = c and user_id = auth.uid());
+     $$`,
+    "grant execute on function public.is_community_member(uuid) to authenticated",
+    "alter table public.communities enable row level security",
+    "alter table public.community_members enable row level security",
+    `drop policy if exists "members read community" on public.communities`,
+    `create policy "members read community" on public.communities for select using (public.is_community_member(id))`,
+    `drop policy if exists "members read community members" on public.community_members`,
+    `create policy "members read community members" on public.community_members for select using (public.is_community_member(community_id))`,
+    `drop policy if exists "leave community" on public.community_members`,
+    `create policy "leave community" on public.community_members for delete using (user_id = auth.uid() and role <> 'owner')`,
+    "grant select on public.communities, public.community_members to authenticated",
+    "grant delete on public.community_members to authenticated",
+    "grant all on public.communities, public.community_members to service_role",
+    // Community members see the community's projects (to open or join them)
+    `drop policy if exists "community members read teams" on public.teams`,
+    `create policy "community members read teams" on public.teams for select
+       using (community_id is not null and public.is_community_member(community_id))`,
+    `create or replace function public.create_community(p_name text, p_description text, p_display_name text)
+       returns public.communities language plpgsql security definer set search_path = public as $$
+       declare base text; candidate text; c public.communities;
+       begin
+         if auth.uid() is null then raise exception 'not authenticated'; end if;
+         base := trim(both '-' from regexp_replace(lower(p_name), '[^a-z0-9]+', '-', 'g'));
+         if base = '' or base is null then base := 'community'; end if;
+         candidate := base;
+         while exists (select 1 from communities where slug = candidate) loop
+           candidate := base || '-' || substr(md5(gen_random_uuid()::text), 1, 4);
+         end loop;
+         insert into communities(name, slug, description, created_by)
+           values (trim(p_name), candidate, nullif(trim(p_description), ''), auth.uid()) returning * into c;
+         insert into community_members(community_id, user_id, role, display_name) values (c.id, auth.uid(), 'owner', p_display_name);
+         return c;
+       end $$`,
+    `create or replace function public.join_community(p_invite_code text, p_display_name text)
+       returns public.communities language plpgsql security definer set search_path = public as $$
+       declare c public.communities;
+       begin
+         if auth.uid() is null then raise exception 'not authenticated'; end if;
+         select * into c from communities where invite_code = lower(trim(p_invite_code));
+         if c.id is null then raise exception 'invite code not found'; end if;
+         insert into community_members(community_id, user_id, role, display_name)
+           values (c.id, auth.uid(), 'member', p_display_name) on conflict (community_id, user_id) do nothing;
+         return c;
+       end $$`,
+    `create or replace function public.create_team(p_name text, p_team_number int, p_display_name text, p_community uuid)
+       returns public.teams language plpgsql security definer set search_path = public as $$
+       declare t public.teams;
+       begin
+         if p_community is not null and not public.is_community_member(p_community) then
+           raise exception 'not a member of this community';
+         end if;
+         t := public.create_team(p_name, p_team_number, p_display_name);
+         if p_community is not null then
+           update teams set community_id = p_community where id = t.id returning * into t;
+         end if;
+         return t;
+       end $$`,
+    // A community member opens one of the community's projects: they become a member of it
+    `create or replace function public.join_community_project(p_team uuid, p_display_name text)
+       returns public.teams language plpgsql security definer set search_path = public as $$
+       declare t public.teams;
+       begin
+         select * into t from teams where id = p_team;
+         if t.id is null or t.community_id is null or not public.is_community_member(t.community_id) then
+           raise exception 'not found';
+         end if;
+         insert into team_members(team_id, user_id, role, display_name)
+           values (t.id, auth.uid(), 'member', p_display_name) on conflict (team_id, user_id) do nothing;
+         return t;
+       end $$`,
+    // The project owner puts a project into one of their communities (or takes it out with null)
+    `create or replace function public.set_team_community(p_team uuid, p_community uuid)
+       returns void language plpgsql security definer set search_path = public as $$
+       begin
+         if not public.is_team_owner(p_team) then raise exception 'only the project owner can do this'; end if;
+         if p_community is not null and not public.is_community_member(p_community) then
+           raise exception 'not a member of this community';
+         end if;
+         update teams set community_id = p_community where id = p_team;
+       end $$`,
+    `create or replace function public.update_community(p_community uuid, p_name text, p_description text, p_new_code boolean)
+       returns public.communities language plpgsql security definer set search_path = public as $$
+       declare c public.communities;
+       begin
+         if not exists (select 1 from community_members where community_id = p_community and user_id = auth.uid() and role in ('owner', 'admin')) then
+           raise exception 'only community admins can do this';
+         end if;
+         update communities set
+           name = coalesce(nullif(trim(p_name), ''), name),
+           description = case when p_description is null then description else nullif(trim(p_description), '') end,
+           invite_code = case when p_new_code then substr(md5(gen_random_uuid()::text), 1, 12) else invite_code end
+         where id = p_community returning * into c;
+         return c;
+       end $$`,
+    "revoke execute on function public.create_community(text, text, text) from public, anon",
+    "revoke execute on function public.join_community(text, text) from public, anon",
+    "revoke execute on function public.create_team(text, int, text, uuid) from public, anon",
+    "revoke execute on function public.join_community_project(uuid, text) from public, anon",
+    "revoke execute on function public.set_team_community(uuid, uuid) from public, anon",
+    "revoke execute on function public.update_community(uuid, text, text, boolean) from public, anon",
+    "grant execute on function public.create_community(text, text, text) to authenticated",
+    "grant execute on function public.join_community(text, text) to authenticated",
+    "grant execute on function public.create_team(text, int, text, uuid) to authenticated",
+    "grant execute on function public.join_community_project(uuid, text) to authenticated",
+    "grant execute on function public.set_team_community(uuid, uuid) to authenticated",
+    "grant execute on function public.update_community(uuid, text, text, boolean) to authenticated",
+  ],
 ];
 
 export const SCHEMA_VERSION = STEPS.length;
