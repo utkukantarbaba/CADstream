@@ -11,34 +11,26 @@ import { FIELD_L, FIELD_W, ROBOT_SPOT, fieldPhysics } from "./FieldScene";
  */
 export type Drive = { x: number; z: number; r: number; y?: number; p?: number; q?: number };
 
-/**
- * Keys, as in common FRC driving simulators (swerve, camera relative):
- * W A S D move, J L or Left Right turn, Up Down also move, Shift slow
- */
+/** Keys that drive the robot: W/S or Up/Down forward and back, A/D or Left/Right turn */
 const KEYS: Record<string, string> = {
-  KeyW: "fwd", ArrowUp: "fwd", KeyS: "back", ArrowDown: "back", KeyA: "strafeL", KeyD: "strafeR",
-  KeyJ: "turnL", ArrowLeft: "turnL", KeyL: "turnR", ArrowRight: "turnR", ShiftLeft: "slow", ShiftRight: "slow",
+  KeyW: "fwd", ArrowUp: "fwd", KeyS: "back", ArrowDown: "back", KeyA: "left", ArrowLeft: "left", KeyD: "right", ArrowRight: "right",
 };
 
-const SPEED = 3.5; // m/s, top speed
-const TURN = 3.2; // rad/s
-const ACCEL = 7; // how fast speed follows the keys (1/s)
+const SPEED = 2.5; // m/s
+const TURN = 2.2; // rad/s
 
 /**
- * Move the robot around the field: drag it with the mouse, or drive it like a swerve robot with the keys.
- * With `chase` on, the camera follows behind the robot (third person).
+ * Move the robot around the field: drag it with the mouse, or drive with the arrow keys
+ * (up/down = forward/back, left/right = turn).
  */
-export function RobotDrive({ active, keysActive, chase, box, drive, setDrive }: {
-  active: boolean; keysActive: boolean; chase: boolean; box: Box3 | null; drive: Drive; setDrive: (d: Drive) => void;
+export function RobotDrive({ active, keysActive, box, drive, setDrive }: {
+  active: boolean; keysActive: boolean; box: Box3 | null; drive: Drive; setDrive: (d: Drive) => void;
 }) {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
   const invalidate = useThree((s) => s.invalidate);
-  const controls = useThree((s) => s.controls) as unknown as { enabled: boolean; target: Vector3; update: () => void } | null;
+  const controls = useThree((s) => s.controls) as unknown as { enabled: boolean } | null;
   const keys = useRef(new Set<string>());
-  const vel = useRef({ x: 0, z: 0, w: 0 });
-  const chaseRef = useRef(chase);
-  const chaseDist = useRef(1);
   const live = useRef(drive);
   useEffect(() => {
     live.current = drive;
@@ -64,7 +56,6 @@ export function RobotDrive({ active, keysActive, chase, box, drive, setDrive }: 
     const t = { x: to.x + ROBOT_SPOT[0], z: to.z + ROBOT_SPOT[1], r: to.r };
     const got = moveTo(map, body, f, t);
     const g = groundAt(map, body, got);
-    fieldPhysics.robot = { x: got.x, z: got.z, r: got.r, hx: body.sx / 2, hz: body.sz / 2, vx: got.x - f.x, vz: got.z - f.z, at: performance.now() };
     return { x: got.x - ROBOT_SPOT[0], z: got.z - ROBOT_SPOT[1], r: got.r, y: g?.y ?? 0, p: g?.pitch ?? 0, q: g?.roll ?? 0 };
   };
 
@@ -109,7 +100,7 @@ export function RobotDrive({ active, keysActive, chase, box, drive, setDrive }: 
     const up = () => {
       if (!grab) return;
       grab = null;
-      if (controls && !chaseRef.current) controls.enabled = true;
+      if (controls) controls.enabled = true;
     };
     el.addEventListener("pointerdown", down, { capture: true });
     window.addEventListener("pointermove", move);
@@ -118,7 +109,7 @@ export function RobotDrive({ active, keysActive, chase, box, drive, setDrive }: 
       el.removeEventListener("pointerdown", down, { capture: true });
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      if (controls && !chaseRef.current) controls.enabled = true;
+      if (controls) controls.enabled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, box, camera, gl, controls, invalidate, setDrive]);
@@ -152,97 +143,21 @@ export function RobotDrive({ active, keysActive, chase, box, drive, setDrive }: 
     };
   }, [keysActive, invalidate]);
 
-  // Third person camera: orbiting is off while it follows; the wheel sets how far behind it stays
-  const get = useThree((s) => s.get);
-  useEffect(() => {
-    chaseRef.current = chase;
-    const controls = get().controls as unknown as { enabled: boolean; target: Vector3; update: () => void } | null;
-    if (!controls) return;
-    if (chase) {
-      controls.enabled = false;
-      invalidate();
-      const el = gl.domElement;
-      const wheel = (e: WheelEvent) => {
-        e.preventDefault();
-        chaseDist.current = Math.min(4, Math.max(0.5, chaseDist.current * (e.deltaY > 0 ? 1.1 : 1 / 1.1)));
-        invalidate();
-      };
-      el.addEventListener("wheel", wheel, { passive: false });
-      return () => el.removeEventListener("wheel", wheel);
-    }
-    // Back to orbiting, around the robot
-    if (box) {
-      const d = live.current;
-      controls.target.copy(box.getCenter(new Vector3())).add(new Vector3(d.x, d.y ?? 0, d.z));
-    }
-    controls.enabled = true;
-    controls.update();
-    invalidate();
-  }, [chase, controls, get, box, gl, invalidate]);
-
-  const camGoal = new Vector3();
-  const look = new Vector3();
   useFrame((_, dt) => {
-    if (!keysActive) return;
     const k = keys.current;
+    if (!keysActive || k.size === 0) return;
     const step = Math.min(dt, 0.05);
-    const v = vel.current;
-    let busy = false;
-
-    // Swerve style: W A S D move relative to where the camera looks, J L turn
+    const cur = live.current;
+    let { x, z, r } = cur;
     const fwd = (k.has("fwd") ? 1 : 0) - (k.has("back") ? 1 : 0);
-    const side = (k.has("strafeR") ? 1 : 0) - (k.has("strafeL") ? 1 : 0);
-    const turn = (k.has("turnL") ? 1 : 0) - (k.has("turnR") ? 1 : 0);
-    const top = SPEED * (k.has("slow") ? 0.35 : 1);
-    let fx = -Math.sin(live.current.r);
-    let fz = -Math.cos(live.current.r);
-    camera.getWorldDirection(look);
-    if (Math.hypot(look.x, look.z) > 0.05) {
-      const n = Math.hypot(look.x, look.z);
-      fx = look.x / n;
-      fz = look.z / n;
-    }
-    let tx = fwd * fx - side * fz;
-    let tz = fwd * fz + side * fx;
-    const tl = Math.hypot(tx, tz);
-    if (tl > 1) {
-      tx /= tl;
-      tz /= tl;
-    }
-    const a = Math.min(1, ACCEL * step);
-    v.x += (tx * top - v.x) * a;
-    v.z += (tz * top - v.z) * a;
-    v.w += (turn * TURN * (k.has("slow") ? 0.5 : 1) - v.w) * Math.min(1, ACCEL * 1.5 * step);
-    const moving = Math.hypot(v.x, v.z) > 0.01 || Math.abs(v.w) > 0.01;
-    if (moving) {
-      const cur = live.current;
-      const next = place(cur, { x: cur.x + v.x * step, z: cur.z + v.z * step, r: cur.r + v.w * step });
-      // Speed into a wall is lost, so the robot does not stick to it
-      v.x = (next.x - cur.x) / step;
-      v.z = (next.z - cur.z) / step;
-      live.current = next;
-      setDrive(next);
-      busy = true;
-    } else {
-      v.x = v.z = v.w = 0;
-    }
-
-    // Follow camera, behind the robot and a bit above
-    if (chase && box) {
-      const d = live.current;
-      const size = box.getSize(new Vector3());
-      const c = box.getCenter(new Vector3()).add(new Vector3(d.x, d.y ?? 0, d.z));
-      const back = Math.max(2, Math.max(size.x, size.z) * 2.6) * chaseDist.current;
-      camGoal.set(c.x + Math.sin(d.r) * back, box.min.y + (d.y ?? 0) + size.y + back * 0.35, c.z + Math.cos(d.r) * back);
-      const f = 1 - Math.exp(-step * 8);
-      if (camera.position.distanceTo(camGoal) > 0.002) {
-        camera.position.lerp(camGoal, f);
-        busy = true;
-      }
-      camera.lookAt(c.x, box.min.y + (d.y ?? 0) + size.y * 0.6, c.z);
-      if (controls) controls.target.set(c.x, c.y, c.z);
-    }
-    if (busy || k.size > 0) invalidate();
+    r += ((k.has("left") ? 1 : 0) - (k.has("right") ? 1 : 0)) * TURN * step;
+    // Forward is the robot's -Z (Onshape's front view looks along it)
+    x += -Math.sin(r) * fwd * SPEED * step;
+    z += -Math.cos(r) * fwd * SPEED * step;
+    const next = place(cur, { x, z, r });
+    live.current = next;
+    setDrive(next);
+    invalidate();
   });
   return null;
 }

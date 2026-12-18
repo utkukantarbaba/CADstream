@@ -1,20 +1,12 @@
 "use client";
 import { Grid, Line, useGLTF } from "@react-three/drei";
-import { useFrame, useThree } from "@react-three/fiber";
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { useThree } from "@react-three/fiber";
+import { Suspense, useEffect, useMemo } from "react";
 import { BackSide, type Box3, CanvasTexture, Color, Fog, type Material, Matrix4, type Mesh, MeshStandardMaterial, type Object3D, ShaderMaterial, SRGBColorSpace, Vector3 } from "three";
-import { type Ball, drawBalls, findBalls, resetBalls, type RobotBody, stepBalls } from "@/lib/field-balls";
 import { buildFieldMap, type FieldMap } from "@/lib/field-physics";
 
-/**
- * Shared state of the field simulation: the collision map (null until it is built, shortly after the
- * field shows), where the robot is (field frame, `at` = when it last moved) and a way to reset the balls
- */
-export const fieldPhysics: {
-  map: FieldMap | null;
-  robot: (RobotBody & { vx: number; vz: number; at: number }) | null;
-  resetBalls: (() => void) | null;
-} = { map: null, robot: null, resetBalls: null };
+/** Collision map of the field, filled in shortly after the field model shows (null until then) */
+export const fieldPhysics: { map: FieldMap | null } = { map: null };
 
 const CARPET_MAT = new MeshStandardMaterial();
 
@@ -25,8 +17,6 @@ export const ROBOT_SPOT: [number, number] = [0, 2.6];
 
 function RealField() {
   const { scene } = useGLTF(FIELD_URL);
-  const invalidate = useThree((s) => s.invalidate);
-  const balls = useRef<Ball[]>([]);
   const field = useMemo(() => {
     const s = scene.clone(true);
     s.updateMatrixWorld(true);
@@ -60,8 +50,7 @@ function RealField() {
           else if (b > 0.9 && r < 0.1 && g < 0.1) c.color.set("#1d5fc4"); // blue alliance
           else if (Math.abs(r - 0.98) < 0.02 && Math.abs(g - 0.8) < 0.02 && Math.abs(b - 0.26) < 0.02) {
             c.color.set("#f6c400"); // FUEL: bright yellow foam ball (the CAD color shows washed out)
-            c.userData.noCollide = true; // game pieces are pushed, not driven around
-            c.userData.fuel = true;
+            c.userData.noCollide = true; // the robot pushes through game pieces
             c.roughness = 0.85;
             c.metalness = 0;
             c.envMapIntensity = 0.35;
@@ -84,37 +73,13 @@ function RealField() {
       const toField = new Matrix4().makeRotationX(-Math.PI / 2).multiply(field.matrixWorld.clone().invert());
       const skip = (m: Mesh) => Boolean((m.material as Material).userData?.noCollide);
       fieldPhysics.map = buildFieldMap(field as Object3D, toField, { l: FIELD_L, w: FIELD_W }, skip);
-      const found = findBalls(field as Object3D, toField, (m) => Boolean((m.material as Material).userData?.fuel));
-      balls.current = found;
-      fieldPhysics.resetBalls = () => {
-        resetBalls(found);
-        invalidate();
-      };
     }, 300);
     return () => {
       cancelled = true;
       clearTimeout(t);
       fieldPhysics.map = null;
-      fieldPhysics.robot = null;
-      fieldPhysics.resetBalls = null;
-      balls.current = [];
     };
-  }, [field, invalidate]);
-
-  // The robot pushes FUEL; balls roll on, bounce and push each other
-  const seen = useRef(0);
-  useFrame((_, dt) => {
-    const map = fieldPhysics.map;
-    const list = balls.current;
-    if (!map || list.length === 0) return;
-    const robot = fieldPhysics.robot;
-    const moved = robot && robot.at !== seen.current;
-    if (robot) seen.current = robot.at;
-    if (!moved && !list.some((b) => b.awake)) return;
-    const busy = stepBalls(list, map, moved ? robot : null, Math.min(dt, 0.05));
-    drawBalls(list);
-    if (busy) invalidate();
-  });
+  }, [field]);
   return <primitive object={field} rotation-x={-Math.PI / 2} />;
 }
 
