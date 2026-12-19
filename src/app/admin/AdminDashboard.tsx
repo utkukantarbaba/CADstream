@@ -5,10 +5,14 @@ import { TeamLogo } from "@/components/TeamLogo";
 import { TopBar } from "@/components/TopBar";
 import { apiFetch } from "@/lib/supabase/browser";
 import { timeAgo } from "@/lib/types";
+import type { UsageSummary } from "@/lib/usage-summary";
 import { useSession } from "@/lib/useSession";
 
 type Count = { key: string; count: number };
 type Stats = {
+  summary?: UsageSummary;
+  cv?: string;
+  allTimeTracking?: boolean;
   totals: Record<string, number>;
   days: { day: string; views: number; visitors: number }[];
   pages: Count[];
@@ -54,6 +58,90 @@ function TopList({ title, rows, empty }: { title: string; rows: Count[]; empty: 
         </ul>
       )}
     </div>
+  );
+}
+
+const regionNames = (() => {
+  try { return new Intl.DisplayNames(["en"], { type: "region" }); } catch { return null; }
+})();
+const countryName = (code: string) => {
+  try { return regionNames?.of(code.toUpperCase()) ?? code; } catch { return code; }
+};
+
+/** All-time numbers to quote in a CV, an application or a post, with a ready-to-copy summary. */
+function CvSummary({ s, cv, tracking }: { s: UsageSummary; cv: string; tracking: boolean }) {
+  const [copied, setCopied] = useState(false);
+  const maxMonth = Math.max(1, ...s.months.map((m) => m.visitors));
+  const since = s.since ? new Date(s.since).toLocaleDateString("en-US", { month: "short", year: "numeric" }) : null;
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(cv);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {}
+  }
+  function downloadCsv() {
+    const rows = [["month", "new_accounts", "new_projects", "unique_visitors", "page_views"], ...s.months.map((m) => [m.month, m.accounts, m.projects, m.visitors, m.views])];
+    const blob = new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `cadon-usage-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  return (
+    <section className="card space-y-4 p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <div>
+          <h3 className="text-[13px] font-semibold tracking-tight text-neutral-900">All time · for your CV</h3>
+          <p className="text-xs text-neutral-500">{since ? `Visits counted since ${since}.` : "Visit counting has just started."} Accounts and projects are counted from the start.</p>
+        </div>
+        <button className="btn ml-auto" onClick={downloadCsv}>Download CSV</button>
+      </div>
+      {!tracking && <p className="text-xs text-neutral-500">All-time visitor numbers appear after the database update runs (open this page again in a minute).</p>}
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
+        <Card label="Users" value={s.accounts} sub={`${s.activeAccounts30} active in 30 d`} />
+        <Card label="Projects" value={s.projects} sub={`${s.connectedProjects} synced from Onshape`} />
+        <Card label="Teams" value={s.teamNumbers} sub={`team numbers · ${s.communities} communities`} />
+        <Card label="Unique visitors" value={s.visitors} sub={`${s.views} page views`} />
+        <Card label="Countries" value={s.countries} sub={`users from ${s.userCountries}`} />
+        <Card label="Notes" value={s.notes} sub={`${s.snapshots} model versions`} />
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-3">
+        <div className="md:col-span-2">
+          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">Last 12 months</h4>
+          <div className="flex h-32 items-end gap-1.5">
+            {s.months.map((m) => (
+              <div key={m.month} className="group flex h-full flex-1 flex-col justify-end" title={`${m.month}: ${m.visitors} visitors, ${m.accounts} new users, ${m.projects} new projects`}>
+                <div className="rounded-t bg-neutral-800 group-hover:bg-[var(--accent)]" style={{ height: `${(m.visitors / maxMonth) * 100}%`, minHeight: m.visitors ? 2 : 0 }} />
+              </div>
+            ))}
+          </div>
+          <div className="mt-1 flex gap-1.5 text-center text-[10px] text-neutral-400">
+            {s.months.map((m) => (
+              <div key={m.month} className="flex-1 leading-tight">
+                {new Date(`${m.month}-01T00:00:00Z`).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}
+                <div className="text-neutral-600">{m.accounts ? `+${m.accounts}` : ""}</div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-1 text-[10px] text-neutral-400">Bars: unique visitors. Number under the month: new users.</p>
+        </div>
+        <TopList title="Visitors by country" rows={s.topCountries.map((c) => ({ key: countryName(c.key), count: c.count }))} empty="No data yet." />
+      </div>
+
+      <div>
+        <div className="mb-2 flex items-center gap-2">
+          <h4 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Ready to paste</h4>
+          <button className="btn-primary ml-auto px-3 py-1 text-xs" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
+        </div>
+        <pre className="whitespace-pre-wrap rounded-lg bg-neutral-50 p-3 font-sans text-sm text-neutral-800">{cv}</pre>
+      </div>
+    </section>
   );
 }
 
@@ -133,6 +221,8 @@ export function AdminDashboard() {
           <Card label="Visitors (7 d)" value={t.visitors7} sub={`${t.views7} views · ${t.visitors30} in 30 d`} />
         </div>
 
+        {stats.summary && stats.cv && <CvSummary s={stats.summary} cv={stats.cv} tracking={stats.allTimeTracking ?? false} />}
+
         <div className="card p-4">
           <h3 className="mb-3 text-[13px] font-semibold tracking-tight text-neutral-900">Page views, last 30 days</h3>
           {!stats.tracking && <p className="text-xs text-neutral-500">Visitor counting starts after this update; numbers will fill in over the next days.</p>}
@@ -148,7 +238,7 @@ export function AdminDashboard() {
 
         <div className="grid gap-3 md:grid-cols-3">
           <TopList title="Top pages" rows={stats.pages} empty="No views yet." />
-          <TopList title="Countries" rows={stats.countries} empty="No data yet." />
+          <TopList title="Countries (30 d)" rows={stats.countries.map((c) => ({ key: countryName(c.key), count: c.count }))} empty="No data yet." />
           <TopList title="Came from" rows={stats.referrers} empty="Mostly direct visits so far." />
         </div>
 
