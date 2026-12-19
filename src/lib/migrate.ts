@@ -377,6 +377,27 @@ const STEPS: string[][] = [
   ["alter table public.snapshots add column if not exists kinematics jsonb"],
   // v13: the team's own joint names and limits (set by the owner in the Joints panel)
   ["alter table public.teams add column if not exists joint_settings jsonb not null default '{}'::jsonb"],
+  // v14: all-time visitor numbers for the admin page (counted in the database, only the server may call it)
+  [
+    "create index if not exists page_views_visitor_idx on public.page_views(visitor)",
+    `create or replace function public.admin_visit_summary()
+       returns jsonb language sql stable security definer set search_path = public as $$
+       select jsonb_build_object(
+         'views', (select count(*) from page_views),
+         'visitors', (select count(distinct visitor) from page_views),
+         'first_at', (select min(at) from page_views),
+         'countries', coalesce((select jsonb_agg(jsonb_build_object('key', country, 'count', n) order by n desc)
+            from (select country, count(distinct visitor) n from page_views where country is not null group by country) c), '[]'::jsonb),
+         'user_countries', coalesce((select jsonb_agg(jsonb_build_object('key', country, 'count', n) order by n desc)
+            from (select country, count(distinct user_id) n from page_views where country is not null and user_id is not null group by country) c), '[]'::jsonb),
+         'months', coalesce((select jsonb_agg(jsonb_build_object('month', m, 'views', v, 'visitors', u) order by m)
+            from (select to_char(date_trunc('month', at), 'YYYY-MM') m, count(*) v, count(distinct visitor) u
+                  from page_views group by 1) x), '[]'::jsonb)
+       );
+     $$`,
+    "revoke execute on function public.admin_visit_summary() from public, anon, authenticated",
+    "grant execute on function public.admin_visit_summary() to service_role",
+  ],
 ];
 
 export const SCHEMA_VERSION = STEPS.length;
