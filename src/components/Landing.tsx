@@ -292,9 +292,9 @@ export function Landing() {
               <Frame dark reveal>
                 <video autoPlay muted loop playsInline preload="metadata" poster={SCREENS.fieldPoster.src}
                   width={SCREENS.fieldPoster.w} height={SCREENS.fieldPoster.h} className="h-auto w-full"
-                  aria-label="The V3 robot turning and climbing a bump on the 2026 REBUILT field">
-                  <source src="/video/field-drive-v2.webm" type="video/webm" />
-                  <source src="/video/field-drive-v2.mp4" type="video/mp4" />
+                  aria-label="A robot driving and turning in place on the 2026 REBUILT field">
+                  <source src="/video/field-drive-v3.webm" type="video/webm" />
+                  <source src="/video/field-drive-v3.mp4" type="video/mp4" />
                 </video>
               </Frame>
             </div>
