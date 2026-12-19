@@ -7,8 +7,7 @@ export function LandingCta({ dark = false, demo = false }: { dark?: boolean; dem
   const session = useSession();
   const secondary = dark ? "btn-ghost-dark px-6 py-2.5" : "btn px-6 py-2.5";
   const demoBtn = (
-    <Link href="/demo" className={`${secondary} gap-2`}>
-      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[var(--accent)] text-[8px] text-neutral-950">▶</span>
+    <Link href="/demo" className={secondary}>
       Try the live demo
     </Link>
   );
