@@ -377,6 +377,42 @@ const STEPS: string[][] = [
   ["alter table public.snapshots add column if not exists kinematics jsonb"],
   // v13: the team's own joint names and limits (set by the owner in the Joints panel)
   ["alter table public.teams add column if not exists joint_settings jsonb not null default '{}'::jsonb"],
+  // Launch hardening: the database itself enforces what the UI already shows.
+  // - Project owners change only the start date straight from the browser; every other project field
+  //   (community, share link, invite code, pictures) goes through the server or an RPC with its own checks.
+  // - Notes: the author name comes from the member list, only the author edits a note's text,
+  //   and nobody moves a note to another project or changes who wrote it.
+  [
+    "revoke update on public.teams from authenticated",
+    "grant update (started_on) on public.teams to authenticated",
+    `create or replace function public.notes_guard()
+       returns trigger language plpgsql security definer set search_path = public as $$
+       begin
+         if auth.uid() is null then return new; end if; -- the server (service role)
+         if tg_op = 'INSERT' then
+           new.author_name := coalesce(
+             (select nullif(display_name, '') from team_members where team_id = new.team_id and user_id = auth.uid()),
+             new.author_name);
+           new.created_at := now();
+           return new;
+         end if;
+         if new.team_id is distinct from old.team_id or new.author_id is distinct from old.author_id
+            or new.author_name is distinct from old.author_name or new.parent_id is distinct from old.parent_id
+            or new.created_at is distinct from old.created_at then
+           raise exception 'This part of a note cannot be changed';
+         end if;
+         if old.author_id <> auth.uid() and (new.body is distinct from old.body or new.kind is distinct from old.kind
+            or new.position is distinct from old.position or new.snapshot_id is distinct from old.snapshot_id
+            or new.image_url is distinct from old.image_url or new.camera is distinct from old.camera
+            or new.part_name is distinct from old.part_name) then
+           raise exception 'Only the author can edit the text of this note';
+         end if;
+         return new;
+       end $$`,
+    "revoke execute on function public.notes_guard() from public, anon, authenticated",
+    "drop trigger if exists notes_guard on public.notes",
+    "create trigger notes_guard before insert or update on public.notes for each row execute function public.notes_guard()",
+  ],
 ];
 
 export const SCHEMA_VERSION = STEPS.length;
