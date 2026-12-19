@@ -4,7 +4,7 @@ export const SCREENS = {
   tools: { src: "/screens/tools-v10.jpg", w: 2880, h: 1800 },
   model: { src: "/screens/robot-v10.jpg", w: 2187, h: 1640 },
   demoRobot: { src: "/screens/demo-robot-v10.jpg", w: 2600, h: 1640 },
-  fieldPoster: { src: "/screens/field-drive-poster.jpg", w: 1200, h: 846 },
+  fieldPoster: { src: "/screens/field-drive-poster-v2.jpg", w: 2200, h: 1552 },
   panels: { src: "/screens/panels-v3.jpg", w: 650, h: 504 },
   gearbox: { src: "/screens/gearbox-v7.jpg", w: 1600, h: 1200 },
   bracket: { src: "/screens/bracket-v7.jpg", w: 1600, h: 1200 },
