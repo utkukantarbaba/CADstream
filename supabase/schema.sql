@@ -119,6 +119,17 @@ drop policy if exists "members read link" on public.onshape_links;
 create policy "members read link" on public.onshape_links for select using (public.is_team_member(team_id));
 -- onshape_credentials: bilerek hiç policy yok => istemciler erişemez.
 
+-- Kullanıcının hesabına kayıtlı Onshape anahtarları (bir çift anahtar birden çok projede kullanılır).
+-- Sunucu şifreler; policy yok => istemciler erişemez. (migrate.ts v16 de oluşturur.)
+create table if not exists public.user_onshape_keys (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  access_key_enc text not null,
+  secret_key_enc text not null,
+  access_key_hint text,
+  updated_at timestamptz not null default now()
+);
+alter table public.user_onshape_keys enable row level security;
+
 drop policy if exists "members read snapshots" on public.snapshots;
 create policy "members read snapshots" on public.snapshots for select using (public.is_team_member(team_id));
 
