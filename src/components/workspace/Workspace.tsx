@@ -1,5 +1,5 @@
 "use client";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Link2, MessageSquarePlus, RefreshCw, Settings, Upload } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Link2, MessageSquarePlus, Plug, RefreshCw, Settings, Upload } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -559,9 +559,14 @@ export function Workspace() {
               <RefreshCw className={`h-3.5 w-3.5 ${pending ? "animate-spin" : ""}`} strokeWidth={1.75} aria-hidden /> {pending ? "Updating…" : "Update now"}
             </button>
           )}
-          {isOwner && (
-            <button className="rounded-md p-2 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900" onClick={() => setShowSettings(true)} title="Onshape settings" aria-label="Onshape settings">
-              <Settings className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+          {isOwner && !link && (
+            <button className="btn-primary py-1.5 text-xs" onClick={() => setShowSettings(true)} title="Link this project to your Onshape document">
+              <Plug className="h-3.5 w-3.5" strokeWidth={2} aria-hidden /> Connect Onshape
+            </button>
+          )}
+          {isOwner && link && (
+            <button className="btn py-1.5 text-xs" onClick={() => setShowSettings(true)} title="Onshape settings: document, API keys, assemblies">
+              <Settings className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Onshape
             </button>
           )}
           <span className="mx-0.5 hidden h-6 w-px bg-neutral-200 sm:block" />
@@ -587,6 +592,31 @@ export function Workspace() {
                 <span className="mr-1 whitespace-nowrap">Note <b className="text-white">{stepIdx >= 0 ? stepIdx + 1 : "–"}</b> of {openRoots.length}</span>
                 <button className="flex h-7 w-7 items-center justify-center rounded-md bg-white/10 text-white hover:bg-white/20" onClick={() => step(-1)} aria-label="Previous note" title="Previous open note"><ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden /></button>
                 <button className="flex h-7 w-7 items-center justify-center rounded-md bg-white/10 text-white hover:bg-white/20" onClick={() => step(1)} aria-label="Next note" title="Next open note"><ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden /></button>
+              </div>
+            )}
+            {!link && !shownSnap && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center p-6">
+                <div className="max-w-md rounded-xl bg-white/95 p-6 text-center shadow-xl">
+                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)]">
+                    <Plug className="h-5 w-5" strokeWidth={2} aria-hidden />
+                  </div>
+                  <h3 className="mt-3 text-lg font-semibold text-neutral-900">
+                    {isOwner ? "Connect Onshape to see your robot" : "Onshape is not connected yet"}
+                  </h3>
+                  <p className="mt-1 text-sm text-neutral-600">
+                    {isOwner
+                      ? "Link your Onshape document and the assembly shows up here in 3D, and updates as your team adds parts."
+                      : "The robot will appear here once the project owner connects Onshape."}
+                  </p>
+                  {isOwner ? (
+                    <button className="btn-primary mt-4" onClick={() => setShowSettings(true)}>
+                      <Plug className="h-4 w-4" strokeWidth={2} aria-hidden /> Connect Onshape
+                    </button>
+                  ) : null}
+                  {!isViewer && (
+                    <p className="mt-3 text-xs text-neutral-500">No Onshape access? You can also use Upload .glb at the top.</p>
+                  )}
+                </div>
               </div>
             )}
             {link && ready.length === 0 && !elPending && (
@@ -619,6 +649,7 @@ export function Workspace() {
             </div>
             <ModelViewer
               url={shownSnap ? modelUrl : null}
+              emptyText={!link ? null : undefined}
               pins={pinnedRoots}
               selectedNoteId={selectedNoteId}
               onSelectNote={selectNote}
