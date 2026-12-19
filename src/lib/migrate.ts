@@ -434,6 +434,20 @@ const STEPS: string[][] = [
     "drop trigger if exists notes_guard on public.notes",
     "create trigger notes_guard before insert or update on public.notes for each row execute function public.notes_guard()",
   ],
+  // v16: Onshape API keys saved on the user's account, so one key pair can connect many projects
+  // (Onshape shows the secret only once). Encrypted by the server; no client access at all.
+  [
+    `create table if not exists public.user_onshape_keys (
+       user_id uuid primary key references auth.users(id) on delete cascade,
+       access_key_enc text not null,
+       secret_key_enc text not null,
+       access_key_hint text,
+       updated_at timestamptz not null default now()
+     )`,
+    "alter table public.user_onshape_keys enable row level security",
+    "revoke all on public.user_onshape_keys from anon, authenticated",
+    "grant all on public.user_onshape_keys to service_role",
+  ],
 ];
 
 export const SCHEMA_VERSION = STEPS.length;

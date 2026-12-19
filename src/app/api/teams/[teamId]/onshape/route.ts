@@ -5,6 +5,7 @@ import { onshapeFetch, onshapeJson, type OnshapeKeys } from "@/lib/onshape/clien
 import { parseOnshapeUrl } from "@/lib/onshape/url";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { callCounter, listAssemblies, loadKeys, startExport, type AssemblyInfo } from "@/lib/sync";
+import { loadUserKeys, saveUserKeys } from "@/lib/user-keys";
 
 export const maxDuration = 120;
 
@@ -31,8 +32,16 @@ async function unregisterWebhook(keys: OnshapeKeys, webhookId: string | null) {
 export async function POST(req: Request, ctx: RouteContext<"/api/teams/[teamId]/onshape">) {
   try {
     const { teamId } = await ctx.params;
-    await requireMember(req, teamId, true);
-    const body = (await req.json()) as { url?: string; accessKey?: string; secretKey?: string };
+    const { user } = await requireMember(req, teamId, true);
+    const body = (await req.json()) as {
+      url?: string;
+      accessKey?: string;
+      secretKey?: string;
+      /** Use the keys saved on the owner's CadOn account */
+      useSavedKeys?: boolean;
+      /** Also save newly entered keys on the account for future projects (default true) */
+      saveToAccount?: boolean;
+    };
     const target = parseOnshapeUrl(body.url ?? "");
     if (!target) {
       throw new HttpError(
@@ -47,10 +56,17 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[teamId]/
       .eq("team_id", teamId)
       .maybeSingle();
 
-    // Yeni anahtar verilmediyse kayıtlı olanı kullan
+    // Anahtar sırası: yeni girilen > hesaba kayıtlı (istenirse) > projede kayıtlı olan
     let keys: OnshapeKeys;
-    if (body.accessKey && body.secretKey) {
-      keys = { accessKey: body.accessKey.trim(), secretKey: body.secretKey.trim() };
+    const newKeys = !!(body.accessKey?.trim() && body.secretKey?.trim());
+    let fromAccount = false;
+    if (newKeys) {
+      keys = { accessKey: body.accessKey!.trim(), secretKey: body.secretKey!.trim() };
+    } else if (body.useSavedKeys) {
+      const saved = await loadUserKeys(user.id);
+      if (!saved) throw new HttpError(400, "No Onshape keys are saved on your account. Enter your keys.");
+      keys = saved;
+      fromAccount = true;
     } else {
       keys = await loadKeys(teamId).catch(() => {
         throw new HttpError(400, "Enter your Onshape API keys");
@@ -82,11 +98,16 @@ export async function POST(req: Request, ctx: RouteContext<"/api/teams/[teamId]/
 
     // 2) Bilgileri kaydet
     const credUpdate: Record<string, string> = { team_id: teamId };
-    if (body.accessKey && body.secretKey) {
+    // The project keeps its own encrypted copy, so it keeps working if the account keys change later
+    if (newKeys || fromAccount) {
       credUpdate.access_key_enc = encrypt(keys.accessKey);
       credUpdate.secret_key_enc = encrypt(keys.secretKey);
       const { error } = await db.from("onshape_credentials").upsert(credUpdate);
       if (error) throw error;
+    }
+    // Keys worked against Onshape: remember them on the account for the next project
+    if (newKeys && body.saveToAccount !== false) {
+      await saveUserKeys(user.id, keys).catch((e) => console.warn("Anahtar hesaba kaydedilemedi", e));
     }
     const { data: cred } = await db
       .from("onshape_credentials")
