@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/admin";
 import { errorResponse } from "@/lib/api-auth";
 import { ensureSchema } from "@/lib/migrate";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { cvText, monthlyGrowth, type UsageSummary, type VisitSummary } from "@/lib/usage-summary";
 
 const DAY = 86_400_000;
 
@@ -22,13 +23,16 @@ export async function GET(req: Request) {
       users.push(...data.users);
       if (data.users.length < 1000) break;
     }
-    const [teams, members, links, notes, snaps, views] = await Promise.all([
+    const [teams, members, links, notes, snaps, views, comms, commMembers, visits] = await Promise.all([
       db.from("teams").select("id, name, team_number, slug, created_at, logo_url, created_by, share_token"),
       db.from("team_members").select("team_id, user_id, role, display_name, joined_at, last_seen_at"),
       db.from("onshape_links").select("team_id, document_name, api_calls_used, last_export_at, status"),
       db.from("notes").select("team_id, author_id, author_name, kind, parent_id, created_at").order("created_at", { ascending: false }).limit(5000),
       db.from("snapshots").select("team_id, status, created_at"),
       db.from("page_views").select("at, path, visitor, user_id, country, referrer").gte("at", since30).order("at", { ascending: false }).limit(50000),
+      db.from("communities").select("id, name, created_at"),
+      db.from("community_members").select("community_id, user_id"),
+      db.rpc("admin_visit_summary"),
     ]);
     const M = members.data ?? [];
     const N = notes.data ?? [];
@@ -86,7 +90,34 @@ export async function GET(req: Request) {
     const since = (ms: number) => V.filter((v) => Date.parse(v.at) > Date.now() - ms);
     const uniq = (vs: typeof V) => new Set(vs.map((v) => v.visitor)).size;
 
+    // All-time numbers (for a CV or an application). Visits are counted in the database.
+    const vs: VisitSummary = (visits.data as VisitSummary | null) ?? {
+      views: 0, visitors: 0, first_at: null, countries: [], user_countries: [], months: [],
+    };
+    const T = teams.data ?? [];
+    const summary: UsageSummary = {
+      accounts: users.length,
+      activeAccounts30: users.filter((u) => u.last_sign_in_at && Date.parse(u.last_sign_in_at) > Date.now() - 30 * DAY).length,
+      projects: T.length,
+      connectedProjects: teamRows.filter((t) => t.onshape).length,
+      teamNumbers: new Set(T.map((t) => t.team_number).filter((n) => n != null)).size,
+      communities: (comms.data ?? []).length,
+      communityMembers: new Set((commMembers.data ?? []).map((m) => m.user_id)).size,
+      notes: N.length,
+      snapshots: S.filter((s) => s.status === "ready").length,
+      visitors: vs.visitors,
+      views: vs.views,
+      countries: vs.countries.length,
+      userCountries: vs.user_countries.length,
+      since: vs.first_at,
+      topCountries: vs.countries.slice(0, 15),
+      months: monthlyGrowth(users.map((u) => u.created_at), T.map((t) => t.created_at), vs.months),
+    };
+
     return Response.json({
+      summary,
+      cv: cvText(summary),
+      allTimeTracking: !visits.error,
       totals: {
         users: users.length,
         users7: users.filter((u) => Date.parse(u.created_at) > Date.now() - 7 * DAY).length,
