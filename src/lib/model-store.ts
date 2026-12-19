@@ -45,7 +45,17 @@ async function presign(r: R2, key: string, method: "GET" | "PUT", seconds: numbe
 export async function putModel(path: string, bytes: Uint8Array, contentType: string): Promise<string> {
   const r = r2();
   if (r) {
-    const res = await r.client.fetch(urlOf(r, path), { method: "PUT", body: new Uint8Array(bytes.buffer as ArrayBuffer, bytes.byteOffset, bytes.byteLength), headers: { "Content-Type": contentType } });
+    // A presigned URL and a plain fetch with the bytes as the body. aws4fetch hands fetch a Request
+    // object; Next.js' patched fetch turns that body into a stream, which goes out chunked without
+    // Content-Length, and R2 refuses it (411 MissingContentLength).
+    const url = await presign(r, path, "PUT", 15 * 60);
+    const body = new Uint8Array(bytes.buffer as ArrayBuffer, bytes.byteOffset, bytes.byteLength);
+    const res = await fetch(url, {
+      method: "PUT",
+      body,
+      headers: { "Content-Type": contentType, "Content-Length": String(body.byteLength) },
+      cache: "no-store",
+    });
     if (!res.ok) throw new Error(`Storage error: R2 ${res.status} ${await res.text().catch(() => "")}`.trim());
     return R2_PREFIX + path;
   }
