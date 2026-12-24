@@ -11,6 +11,11 @@ describe("pickCurrentProject", () => {
     expect(pickCurrentProject([p("A"), p("B", "2026-12-01"), p("C", "2026-12-05")])?.name).toBe("C");
     expect(pickCurrentProject([p("A", null, "2026-02-01"), p("B", null, "2026-03-01")])?.name).toBe("B");
   });
+  it("stays on last season's robot until the new project has a model", () => {
+    const old = { ...p("2026 Robot"), has_model: true };
+    expect(pickCurrentProject([p("2027 Robot"), old])?.name).toBe("2026 Robot");
+    expect(pickCurrentProject([{ ...p("2027 Robot"), has_model: true }, old])?.name).toBe("2027 Robot");
+  });
   it("ignores numbers that are not a season", () => {
     expect(pickCurrentProject([p("Part 120999"), p("2026 Robot")])?.name).toBe("2026 Robot");
   });

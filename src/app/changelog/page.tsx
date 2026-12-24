@@ -6,6 +6,15 @@ export const metadata: Metadata = { title: "Changelog", description: "What's new
 const ENTRIES: { date: string; title: string; items: string[] }[] = [
   {
     date: "December 24, 2026",
+    title: "The robot page starts with your day",
+    items: [
+      "The site opens on the current robot, and its picture is there right away while the 3D model loads.",
+      "The new Today tab shows your tasks, notes waiting for you and what changed, next to the robot.",
+      "Counters and controls most members never need are gone.",
+    ],
+  },
+  {
+    date: "December 24, 2026",
     title: "Tasks with due dates",
     items: [
       "Give a teammate a task with a due date, a priority and a project on the new Tasks page.",

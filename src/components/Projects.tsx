@@ -3,15 +3,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { initialsOf } from "@/components/ProfileMenu";
-import { MyTasks } from "@/components/MyTasks";
+import { MyTasksList } from "@/components/MyTasks";
 import { ProjectCover } from "@/components/ProjectCover";
 import { TeamHero, TeamName } from "@/components/TeamHero";
 import { TopBar } from "@/components/TopBar";
 import { ensureSchema } from "@/lib/ensure-schema";
 import { TEAM_NAME, TEAM_NUMBER } from "@/lib/site";
 import { supabase } from "@/lib/supabase/browser";
-import { KIND_COLOR, KIND_LABEL, type Note, PRIORITY_LABEL, PRIORITY_STYLE, type Snapshot, startedText, timeAgo, TRIGGER_LABEL, type Team } from "@/lib/types";
+import { KIND_COLOR, KIND_LABEL, type Note, PRIORITY_LABEL, type Snapshot, startedText, timeAgo, TRIGGER_LABEL, type Team } from "@/lib/types";
+import { useMyTasks } from "@/lib/useMyTasks";
 import { displayNameOf, useSession } from "@/lib/useSession";
+import { waitingNotes } from "@/lib/waiting-notes";
 
 export function Projects() {
   const session = useSession();
@@ -29,7 +31,6 @@ export function Projects() {
 
 type ProjectRow = Team & {
   link: { document_name: string | null; last_export_at: string | null; api_calls_used: number } | null;
-  members: number;
   open: number;
   lastActivity: string | null;
 };
@@ -50,6 +51,7 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
   const [feed, setFeed] = useState<Feed>({ notes: [], snapshots: [] });
   // Time of the last load, for "this week" and overdue (render stays pure)
   const [now, setNow] = useState(0);
+  const myTasks = useMyTasks(userId);
   const [showNew, setShowNew] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -79,7 +81,6 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
         return {
           ...t,
           link: links?.find((l) => l.team_id === t.id) ?? null,
-          members: ms.length,
           open: tn.filter((n) => !n.parent_id && !n.resolved).length,
           lastActivity: [tn[0]?.created_at, ...ms.map((m) => m.last_seen_at)].filter(Boolean).sort().at(-1) ?? null,
         };
@@ -100,29 +101,19 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
   }, []);
 
   const teamOf = useMemo(() => new Map((projects ?? []).map((p) => [p.id, p])), [projects]);
-  const me = displayName.toLowerCase();
   const roots = feed.notes.filter((n) => !n.parent_id);
-  const assigned = roots.filter((n) => n.assignee_id === userId && !n.resolved)
-    .sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
+  const waiting = waitingNotes(feed.notes, userId, displayName);
   // Open notes that are high priority or due within a week, most urgent first
   const weekAhead = now + 7 * 86_400_000;
   const dueTime = (n: Note) => (n.due_date ? Date.parse(`${n.due_date}T23:59:59`) : Infinity);
-  const attention = roots.filter((n) => !n.resolved && (n.priority === "high" || n.priority === "critical" || dueTime(n) < weekAhead))
+  const attention = roots.filter((n) => !n.resolved && !waiting.some((w) => w.note.id === n.id) && (n.priority === "high" || n.priority === "critical" || dueTime(n) < weekAhead))
     .sort((a, b) => Number(dueTime(b) < now) - Number(dueTime(a) < now) || (a.priority === "critical" ? -1 : 0) - (b.priority === "critical" ? -1 : 0) || dueTime(a) - dueTime(b));
-  const mentions = feed.notes.filter((n) => n.author_id !== userId && n.body.toLowerCase().includes(`@${me}`)).slice(0, 5);
-  const weekAgo = now - 7 * 86_400_000;
-  const stats = [
-    { label: "Projects", value: projects?.length ?? 0 },
-    { label: "Open notes", value: roots.filter((n) => !n.resolved).length },
-    { label: "Notes for you", value: assigned.length, hot: assigned.length > 0 },
-    { label: "Notes this week", value: feed.notes.filter((n) => Date.parse(n.created_at) > weekAgo).length },
-  ];
   const noteLink = (n: Note) => `/t/${teamOf.get(n.team_id)?.slug ?? ""}`;
 
   return (
     <>
     <TeamHero plain>
-      <div className="mx-auto max-w-6xl px-4 pb-6 pt-9">
+      <div className="mx-auto max-w-6xl px-4 pb-7 pt-7">
         <div className="flex flex-wrap items-end gap-4">
           <div>
             <TeamName />
@@ -132,14 +123,6 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
             <button className="btn-primary" onClick={() => setShowNew(true)}>+ New project</button>
           </div>
         </div>
-        <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {stats.map((s) => (
-            <div key={s.label} className={`rounded-xl px-4 py-3 ring-1 ${s.hot ? "bg-[var(--accent)]/10 ring-[var(--accent)]/40" : "bg-white/[0.05] ring-white/10"}`}>
-              <dt className="text-xs text-neutral-400">{s.label}</dt>
-              <dd className={`font-display text-2xl font-semibold ${s.hot ? "text-[var(--accent)]" : "text-white"}`}>{projects ? s.value : "–"}</dd>
-            </div>
-          ))}
-        </dl>
       </div>
     </TeamHero>
     <main className="mx-auto max-w-6xl px-4 py-8">
@@ -167,7 +150,7 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
                 <li key={p.id} className={i === 0 ? "sm:col-span-2" : ""}>
                   <Link href={`/t/${p.slug}`} className="card group block overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
                     <ProjectCover large={i === 0} name={p.name} logoUrl={p.logo_url} previewUrl={p.preview_url}
-                      badge={p.open > 0 ? <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-xs font-semibold text-neutral-950 shadow-sm">{p.open} open</span> : null} />
+                      badge={p.open > 0 ? <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-xs font-semibold text-neutral-950 shadow-sm">{p.open} open {p.open === 1 ? "note" : "notes"}</span> : null} />
                     <div className="space-y-1 p-4">
                       <div className="flex items-center gap-2">
                         <span className="truncate font-semibold">{p.name}</span>
@@ -175,9 +158,7 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
                       </div>
                       <div className="truncate text-sm text-neutral-500">{p.link?.document_name ?? "Onshape not connected"}</div>
                       <div className="flex flex-wrap gap-x-3 pt-1 text-xs text-neutral-400">
-                        <span>{p.members} {p.members === 1 ? "member" : "members"}</span>
-                        {startedText(p) && <span title={`Started ${startedText(p)!.date}`}>Started {startedText(p)!.ago}</span>}
-                        {p.link?.last_export_at && <span>Updated {timeAgo(p.link.last_export_at)}</span>}
+                        <span>{p.link?.last_export_at ? `Robot updated ${timeAgo(p.link.last_export_at)}` : `Started ${startedText(p)?.ago ?? ""}`}</span>
                       </div>
                     </div>
                   </Link>
@@ -221,50 +202,32 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
         </div>
 
         <aside className="space-y-6">
-          <MyTasks userId={userId} />
-
           <div className="card p-4">
-            <h3 className="mb-3 flex items-center text-sm font-semibold">Notes for you <span className="ml-auto rounded-full bg-neutral-100 px-2 text-xs text-neutral-500">{assigned.length}</span></h3>
-            {assigned.length === 0 ? <p className="text-xs text-neutral-400">Nothing assigned to you. Notes assigned to you in any project show up here.</p> : (
-              <ul className="space-y-2">
-                {assigned.slice(0, 8).map((n) => {
-                  const overdue = n.due_date && Date.parse(`${n.due_date}T23:59:59`) < now;
-                  return (
-                    <li key={n.id}>
-                      <Link href={noteLink(n)} className="block rounded-lg border border-neutral-200 p-2.5 text-sm hover:border-neutral-300 hover:bg-neutral-50" style={{ borderLeft: `3px solid ${KIND_COLOR[n.kind]}` }}>
-                        <p className="line-clamp-2 text-neutral-800">{n.body}</p>
-                        <div className="mt-1 flex flex-wrap gap-1.5 text-[11px] text-neutral-500">
-                          <span>{teamOf.get(n.team_id)?.name}</span>
-                          {n.priority && <span className={`rounded-full px-1.5 font-semibold ${PRIORITY_STYLE[n.priority]}`}>{PRIORITY_LABEL[n.priority]}</span>}
-                          {n.due_date && <span className={overdue ? "font-semibold text-red-600" : ""}>Due {new Date(`${n.due_date}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>}
-                        </div>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+            <h3 className="mb-3 flex items-center text-sm font-semibold">
+              My tasks <Link href="/tasks" className="ml-auto text-xs font-medium text-neutral-600 hover:text-neutral-900 hover:underline">All tasks</Link>
+            </h3>
+            <MyTasksList state={myTasks} />
           </div>
 
-          <div className="card p-4">
-            <h3 className="mb-3 text-sm font-semibold">Mentions</h3>
-            {mentions.length === 0 ? <p className="text-xs text-neutral-400">When a teammate writes @{displayName}, it shows up here.</p> : (
-              <ul className="space-y-2.5">
-                {mentions.map((n) => (
+          {waiting.length > 0 && (
+            <div className="card p-4">
+              <h3 className="mb-3 text-sm font-semibold">Notes waiting for you</h3>
+              <ul className="space-y-2">
+                {waiting.slice(0, 6).map(({ note: n, reason }) => (
                   <li key={n.id}>
-                    <Link href={noteLink(n)} className="block text-sm hover:opacity-80">
-                      <span className="font-semibold">{n.author_name}</span> <span className="text-xs text-neutral-400">{timeAgo(n.created_at)} · {teamOf.get(n.team_id)?.name}</span>
-                      <p className="line-clamp-2 text-neutral-600">{n.body}</p>
+                    <Link href={noteLink(n)} className="block rounded-lg border border-neutral-200 px-2.5 py-2 text-sm hover:border-neutral-300 hover:bg-neutral-50" style={{ borderLeft: `3px solid ${KIND_COLOR[n.kind]}` }}>
+                      <p className="line-clamp-2 text-neutral-800">{n.body}</p>
+                      <p className="mt-0.5 truncate text-xs text-neutral-500">{reason === "reply" ? "New reply" : n.author_name} · {teamOf.get(n.team_id)?.name}</p>
                     </Link>
                   </li>
                 ))}
               </ul>
-            )}
-          </div>
+            </div>
+          )}
 
+          {attention.length > 0 && (
           <div className="card p-4">
             <h3 className="mb-3 flex items-center text-sm font-semibold">Needs attention <span className="ml-auto rounded-full bg-neutral-100 px-2 text-xs text-neutral-500">{attention.length}</span></h3>
-            {attention.length === 0 ? <p className="text-xs text-neutral-400">No high priority or overdue notes in your projects.</p> : (
               <ul className="space-y-2">
                 {attention.slice(0, 6).map((n) => {
                   const overdue = !!n.due_date && Date.parse(`${n.due_date}T23:59:59`) < now;
@@ -285,8 +248,8 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
                   );
                 })}
               </ul>
-            )}
           </div>
+          )}
         </aside>
       </div>
     </main>

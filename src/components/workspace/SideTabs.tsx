@@ -1,10 +1,10 @@
 "use client";
 import { Ellipsis, Link2, Pencil, Settings } from "lucide-react";
 import { useState } from "react";
-import { initialsOf, UserAvatar } from "@/components/ProfileMenu";
+import { UserAvatar } from "@/components/ProfileMenu";
 import { LogoEditor, TeamLogo } from "@/components/TeamLogo";
 import { supabase } from "@/lib/supabase/browser";
-import { startedText, timeAgo, type RecentEdit, type Role, type Team } from "@/lib/types";
+import { startedText, timeAgo, type Role, type Team } from "@/lib/types";
 
 export type PanelMember = { user_id: string; display_name: string; role: Role; joined_at: string; last_seen_at?: string | null; avatar_url?: string | null };
 
@@ -137,34 +137,6 @@ export function TeamTab(p: {
         {p.memberErr && <p className="mt-2 text-xs text-red-600">{p.memberErr}</p>}
         {isOwner && <p className="mt-4 text-xs text-neutral-500">New teammates sign up with the invite code above and get every team project.</p>}
       </section>
-    </div>
-  );
-}
-
-/** Activity tab: who changed what in Onshape, as a timeline */
-export function ActivityTab({ edits }: { edits: RecentEdit[] }) {
-  return (
-    <div className="p-4">
-      <h3 className={`${label} mb-3`}>Recently in Onshape</h3>
-      {edits.length > 0 ? (
-        <ol className="relative space-y-4 before:absolute before:bottom-2 before:left-[13px] before:top-2 before:w-px before:bg-neutral-200">
-          {edits.slice(0, 20).map((e, i) => (
-            <li key={i} className="relative flex gap-2.5 text-[13px]">
-              <span className="z-[1] flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-neutral-800 text-[10px] font-bold text-white ring-2 ring-white">
-                {initialsOf(e.user) || "?"}
-              </span>
-              <span className="min-w-0">
-                <span className="block leading-snug text-neutral-600">
-                  <span className="font-semibold text-neutral-900">{e.user}</span> {e.what ? e.what.charAt(0).toLowerCase() + e.what.slice(1) : "edited the document"}
-                </span>
-                <span className="block text-xs text-neutral-400">{timeAgo(e.at)}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <p className="text-sm text-neutral-500">Edits show up here after the next update from Onshape.</p>
-      )}
     </div>
   );
 }

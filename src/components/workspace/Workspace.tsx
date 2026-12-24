@@ -10,16 +10,21 @@ import { apiFetch, supabase } from "@/lib/supabase/browser";
 import { timeAgo, type Assembly, type Note, type OnshapeLink, type Role, type Snapshot, type Team, type Vec3 } from "@/lib/types";
 import type { ViewerHandle } from "./ModelViewer";
 import { ShareDialog } from "./ShareDialog";
-import { ActivityTab, TeamTab, type PanelMember } from "./SideTabs";
+import { TeamTab, type PanelMember } from "./SideTabs";
 import { LogoMark } from "@/components/Logo";
 import { ProfileMenu, UserAvatar } from "@/components/ProfileMenu";
 import { usageOf } from "@/lib/quota-core";
 import { TasksLink } from "@/components/TasksLink";
 import { ProjectSwitcher, TopBar } from "@/components/TopBar";
 import { displayNameOf, useSession } from "@/lib/useSession";
+import { useMyTasks } from "@/lib/useMyTasks";
+import { waitingNotes } from "@/lib/waiting-notes";
 import { NotesPanel } from "./NotesPanel";
 import { OnshapeSettings } from "./OnshapeSettings";
+import { RobotPoster, rememberRobotPicture } from "./RobotPoster";
 import { Timeline } from "./Timeline";
+import { TodayTab } from "./TodayTab";
+import { WorkspaceSkeleton } from "./WorkspaceSkeleton";
 
 const ModelViewer = dynamic(() => import("./ModelViewer"), {
   ssr: false,
@@ -29,7 +34,7 @@ const ModelViewer = dynamic(() => import("./ModelViewer"), {
 const AUTO_MIN = Number(process.env.NEXT_PUBLIC_AUTO_SYNC_MIN_MINUTES ?? 1440);
 
 type Member = PanelMember;
-type SideTab = "notes" | "activity" | "team";
+type SideTab = "today" | "notes" | "team";
 
 type Row = { id: string };
 function upsertById<T extends Row>(list: T[], row: T) {
@@ -51,6 +56,11 @@ export function Workspace() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // The Onshape link, models and notes have arrived (the team row comes first)
+  const [loaded, setLoaded] = useState(false);
+  // The first 3D model is on screen; until then the robot's saved picture is
+  const [modelShown, setModelShown] = useState(false);
+  const myTasks = useMyTasks(session?.user.id);
   // Members who have this project open right now (Supabase Realtime presence)
   const [online, setOnline] = useState<Set<string>>(new Set());
 
@@ -68,7 +78,7 @@ export function Workspace() {
   const [pendingPart, setPendingPart] = useState<string | null>(null);
   const viewerRef = useRef<ViewerHandle | null>(null);
   const [showShare, setShowShare] = useState(false);
-  const [tab, setTab] = useState<SideTab>("notes");
+  const [tab, setTab] = useState<SideTab>("today");
   const [memberErr, setMemberErr] = useState<string | null>(null);
   const [zUp, setZUp] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -86,7 +96,8 @@ export function Workspace() {
       if (e.metaKey || e.ctrlKey || e.altKey || t?.closest("input, textarea, select, [contenteditable=true]")) return;
       if (e.key === "n" || e.key === "N") {
         e.preventDefault();
-        document.getElementById("new-note")?.focus();
+        setTab("notes");
+        setTimeout(() => document.getElementById("new-note")?.focus(), 50);
       } else if (e.key === "p" || e.key === "P") {
         e.preventDefault();
         setPinMode((v) => !v);
@@ -104,6 +115,7 @@ export function Workspace() {
   // Browser tab shows the project name
   useEffect(() => {
     if (team) document.title = `${team.name} · CadOn`;
+    rememberRobotPicture(team?.preview_url);
   }, [team]);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000);
@@ -135,6 +147,7 @@ export function Workspace() {
       setLink(l.data as OnshapeLink | null);
       setSnapshots((s.data as Snapshot[]) ?? []);
       setNotes((n.data as Note[]) ?? []);
+      setLoaded(true);
     })();
   }, [session, slug]);
 
@@ -225,6 +238,7 @@ export function Workspace() {
   const latestId = ready.at(-1)?.id ?? null;
   const onViewerReady = useCallback(() => {
     clearModelStatus();
+    setModelShown(true);
     const t = team;
     const snapId = shownSnap?.id;
     if (!t || !snapId || snapId !== latestId || role === "viewer") return;
@@ -262,16 +276,29 @@ export function Workspace() {
       const signed = await apiFetch(`/api/teams/${snapTeam}/model?snap=${encodeURIComponent(id)}`);
       let url: string = signed.url;
       if (path.endsWith(".gz")) {
-        setModelStatus("Downloading model…");
+        setModelStatus("Loading the robot…");
         const res = await fetch(url);
         if (!res.ok || !res.body) throw new Error(`indirme ${res.status}`);
-        const blob = await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).blob();
+        const size = Number(res.headers.get("content-length"));
+        let got = 0, shown = 0;
+        const counted = res.body.pipeThrough(new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+          transform(chunk, out) {
+            got += chunk.byteLength;
+            const pct = size ? Math.min(99, Math.floor((got / size) * 100)) : 0;
+            if (!cancelled && pct >= shown + 5) {
+              shown = pct;
+              setModelStatus(`Loading the robot… ${pct}%`);
+            }
+            out.enqueue(chunk);
+          },
+        }));
+        const blob = await new Response(counted.pipeThrough(new DecompressionStream("gzip"))).blob();
         url = URL.createObjectURL(new Blob([blob], { type: "model/gltf-binary" }));
       }
       urlCache.current.set(id, url);
       if (!cancelled) {
         setModelUrl(url);
-        setModelStatus("Preparing model…");
+        setModelStatus("Preparing the 3D view…");
       }
     })().catch((e) => {
       if (!cancelled) setModelStatus(`Could not download model: ${(e as Error).message}`);
@@ -387,6 +414,12 @@ export function Workspace() {
     if (n && (n.camera || n.part_name)) openView(n);
   }, [notes, openView]);
 
+  const waiting = useMemo(() => (session ? waitingNotes(notes, session.user.id, displayNameOf(session)) : []), [notes, session]);
+  const selectSnapshot = useCallback((id: string) => {
+    setFollowLatest(id === latestId);
+    setSelectedSnapId(id);
+  }, [latestId]);
+
   const changeRole = useCallback(async (userId: string, next: Role | "remove") => {
     if (!team) return;
     setMemberErr(null);
@@ -445,7 +478,8 @@ export function Workspace() {
     const next = stepIdx < 0 ? (d > 0 ? 0 : openRoots.length - 1) : (stepIdx + d + openRoots.length) % openRoots.length;
     selectNote(openRoots[next].id);
   };
-  const api = link && !isViewer ? usageOf(link) : null;
+  // Only owners spend the Onshape budget, so only they see it
+  const api = link && isOwner ? usageOf(link) : null;
   const apiPct = api ? Math.min(100, Math.round((api.used / api.budget) * 100)) : 0;
   const kv = "text-[10.5px] leading-tight text-neutral-500";
   const tabBtn = (t: SideTab, label: string) => (
@@ -474,7 +508,7 @@ export function Workspace() {
               </div>
             </a>
           )}
-          {link && assemblies.length > 0 && (
+          {link && assemblies.length > (isOwner ? 0 : 1) && (
             <div className="min-w-0">
               <div className={kv}>Assembly</div>
               <div className="flex items-center gap-1">
@@ -554,7 +588,7 @@ export function Workspace() {
             </button>
           )}
           {/* Owners have more buttons here; on a phone they open Tasks from the profile menu */}
-          <TasksLink userId={session.user.id} className={isOwner ? "max-sm:hidden" : ""} />
+          <TasksLink state={myTasks} className={isOwner ? "max-sm:hidden" : ""} />
           <span className="mx-0.5 hidden h-6 w-px bg-neutral-200 sm:block" />
           <ProfileMenu session={session} />
         </div>
@@ -567,7 +601,10 @@ export function Workspace() {
             {latestFailed && !pending && (
               <div className="absolute inset-x-0 top-0 z-20 bg-red-50 px-4 py-1.5 text-xs text-red-700">Last update failed: {latestFailed.error}</div>
             )}
-            {modelStatus && (
+            {(!loaded || (shownSnap && !modelShown)) && (
+              <RobotPoster url={team.preview_url ?? null} status={modelStatus ?? "Loading the robot…"} />
+            )}
+            {modelStatus && modelShown && (
               <div className="absolute left-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full bg-white/95 px-4 py-1.5 text-sm font-medium text-neutral-700 shadow-lg ring-1 ring-neutral-200">
                 <span className="h-3 w-3 animate-spin rounded-full border-2 border-neutral-800 border-t-transparent" />
                 {modelStatus}
@@ -580,7 +617,7 @@ export function Workspace() {
                 <button className="flex h-7 w-7 items-center justify-center rounded-md bg-white/10 text-white hover:bg-white/20" onClick={() => step(1)} aria-label="Next note" title="Next open note"><ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden /></button>
               </div>
             )}
-            {!link && !shownSnap && (
+            {loaded && !link && !shownSnap && (
               <div className="absolute inset-0 z-10 flex items-center justify-center p-6">
                 <div className="max-w-md rounded-xl bg-white/95 p-6 text-center shadow-xl">
                   <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)]">
@@ -629,13 +666,16 @@ export function Workspace() {
                   {syncMsg ?? longStatus}
                 </span>
               )}
-              <label className="flex shrink-0 items-center gap-1 rounded-md bg-black/40 px-2.5 py-1.5 text-xs text-white backdrop-blur" title="Turn on if the model lies on its side">
-                <input type="checkbox" checked={zUp} onChange={(e) => setZUp(e.target.checked)} /> Z up
-              </label>
+              {/* Models from Onshape always stand upright; files exported by hand may not */}
+              {shownSnap?.label === "Uploaded file" && (
+                <label className="flex shrink-0 items-center gap-1 rounded-md bg-black/40 px-2.5 py-1.5 text-xs text-white backdrop-blur">
+                  <input type="checkbox" checked={zUp} onChange={(e) => setZUp(e.target.checked)} /> Stand upright
+                </label>
+              )}
             </div>
             <ModelViewer
               url={shownSnap ? modelUrl : null}
-              emptyText={!link ? null : undefined}
+              emptyText={!loaded || !link ? null : undefined}
               pins={pinnedRoots}
               selectedNoteId={selectedNoteId}
               onSelectNote={selectNote}
@@ -675,19 +715,16 @@ export function Workspace() {
             snapshots={ready}
             selectedId={shownSnapId}
             followLatest={followLatest}
-            onSelect={(id) => {
-              setFollowLatest(id === ready.at(-1)?.id);
-              setSelectedSnapId(id);
-            }}
+            onSelect={selectSnapshot}
             onFollowLatest={() => setFollowLatest(true)}
           />
         </section>
 
-        {/* Side panel: notes, Onshape activity, team */}
+        {/* Side panel: what matters to you today, notes, team */}
         <aside className="flex h-[75vh] w-full shrink-0 flex-col border-t border-neutral-200 bg-white xl:h-auto xl:w-[23rem] xl:border-l xl:border-t-0">
           <nav className="flex shrink-0 items-center gap-1 border-b border-neutral-200 px-2">
+            {tabBtn("today", "Today")}
             {tabBtn("notes", `Notes${openRoots.length ? ` · ${openRoots.length}` : ""}`)}
-            {tabBtn("activity", "Activity")}
             {tabBtn("team", `Team · ${members.length}`)}
           </nav>
           <div className={`min-h-0 flex-1 ${tab === "notes" ? "flex flex-col" : "hidden"}`}>
@@ -714,7 +751,12 @@ export function Workspace() {
               clearPendingPin={() => { setPendingPin(null); setPendingPart(null); }}
             />
           </div>
-          {tab === "activity" && <div className="min-h-0 flex-1 overflow-y-auto"><ActivityTab edits={recentEdits} /></div>}
+          {tab === "today" && (
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <TodayTab tasks={myTasks} waiting={waiting} notes={notes} snapshots={ready} edits={recentEdits}
+                onSelectNote={selectNote} onSelectSnapshot={selectSnapshot} />
+            </div>
+          )}
           {tab === "team" && (
             <div className="min-h-0 flex-1 overflow-y-auto">
               <TeamTab team={team} setTeam={setTeam} isOwner={isOwner} userId={session.user.id} members={members} online={online}
@@ -729,31 +771,6 @@ export function Workspace() {
         <ShareDialog teamId={team.id} token={team.share_token ?? null} onClose={() => setShowShare(false)}
           onChange={(share_token) => setTeam((t) => (t ? { ...t, share_token } : t))} />
       )}
-    </div>
-  );
-}
-
-/** Placeholder with the real layout while the project loads */
-export function WorkspaceSkeleton({ staticBar = false }: { staticBar?: boolean }) {
-  const bar = "animate-pulse rounded bg-neutral-200";
-  return (
-    <div className="ws flex h-screen flex-col">
-      <div className="flex h-14 shrink-0 items-center gap-4 border-b border-neutral-200 bg-white px-4">
-        <div className="h-7 w-7 animate-pulse rounded-md bg-neutral-200" />
-        {!staticBar && <><div className={`h-4 w-32 ${bar}`} /><div className={`hidden h-4 w-24 lg:block ${bar}`} /><div className={`hidden h-4 w-24 lg:block ${bar}`} /></>}
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
-        <section className="relative flex min-h-[60vh] flex-1 items-center justify-center bg-[radial-gradient(ellipse_at_top,#62656b_0%,#3a3c41_50%,#1c1d20_100%)]">
-          <div className="flex items-center gap-2 rounded-full bg-white/95 px-4 py-1.5 text-sm font-medium text-neutral-700 shadow-lg">
-            <span className="h-3 w-3 animate-spin rounded-full border-2 border-neutral-800 border-t-transparent" />
-            Opening project…
-          </div>
-        </section>
-        <aside className="hidden w-[23rem] shrink-0 flex-col gap-3 border-l border-neutral-200 bg-white p-4 xl:flex">
-          <div className={`h-5 w-1/2 ${bar}`} />
-          {[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-lg bg-neutral-100" />)}
-        </aside>
-      </div>
     </div>
   );
 }
