@@ -492,7 +492,7 @@ export function Workspace() {
   return (
     <div className="ws flex h-screen flex-col">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-neutral-200 bg-white px-3 sm:px-4">
-        <Link href="/projects" className="flex shrink-0 items-center gap-2" title="All projects">
+        <Link href="/" className="flex shrink-0 items-center gap-2" title="Start page">
           <LogoMark size={28} />
           <span className="hidden font-display text-base font-semibold tracking-tight text-neutral-900 2xl:inline">Cad<span className="text-[var(--accent-ink)]">On</span></span>
         </Link>

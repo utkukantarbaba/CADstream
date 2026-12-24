@@ -24,7 +24,39 @@ export function Projects() {
   return (
     <div className="min-h-full">
       <TopBar />
-      {session && <ProjectList displayName={displayNameOf(session)} userId={session.user.id} />}
+      {session ? <ProjectList displayName={displayNameOf(session)} userId={session.user.id} /> : <ProjectsFrame />}
+    </div>
+  );
+}
+
+const LABEL = "mb-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500";
+
+/** The page's own layout for the moment before we know who is visiting, so it never opens empty */
+function ProjectsFrame() {
+  return (
+    <>
+      <TeamHero plain>
+        <div className="mx-auto max-w-6xl px-4 pb-7 pt-7">
+          <TeamName />
+          <p className="mt-2">&nbsp;</p>
+        </div>
+      </TeamHero>
+      <main className="mx-auto max-w-6xl px-4 py-8">
+        <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+          <div>
+            <h2 className={LABEL}>Our robots and projects</h2>
+            <CardPlaceholders />
+          </div>
+        </div>
+      </main>
+    </>
+  );
+}
+
+function CardPlaceholders() {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2" role="status" aria-label="Loading">
+      {[0, 1].map((i) => <div key={i} className="card h-40 animate-pulse bg-neutral-50" />)}
     </div>
   );
 }
@@ -131,11 +163,9 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div>
-          <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">Our robots and projects</h2>
+          <h2 className={LABEL}>Our robots and projects</h2>
           {projects === null ? (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {[0, 1].map((i) => <div key={i} className="card h-40 animate-pulse bg-neutral-50" />)}
-            </div>
+            <CardPlaceholders />
           ) : projects.length === 0 ? (
             <div className="card flex flex-col items-center gap-3 p-10 text-center">
               <div className="text-lg font-semibold">No projects yet</div>
