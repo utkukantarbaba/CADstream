@@ -6,6 +6,15 @@ export const metadata: Metadata = { title: "Changelog", description: "What's new
 const ENTRIES: { date: string; title: string; items: string[] }[] = [
   {
     date: "December 24, 2026",
+    title: "Tasks with due dates",
+    items: [
+      "Give a teammate a task with a due date, a priority and a project on the new Tasks page.",
+      "Your own tasks come first, grouped by overdue, today, this week and later.",
+      "Whoever gave the task can edit it; the person doing it marks it in progress or done.",
+    ],
+  },
+  {
+    date: "December 24, 2026",
     title: "CadOn is now private to X-SHARC",
     items: [
       "New accounts need the team's invite code, and only team members can open projects.",

@@ -106,6 +106,75 @@ describe("a site that was open to everyone, closed to the team", () => {
     expect(await as(db, LATE, "select id from teams")).toHaveLength(2);
   });
 
+  describe("tasks", () => {
+    type T = { id: string; status: string; assignee_name: string; created_by: string; created_by_name: string; done_at: string | null };
+    const give = (user: string, to: string | null, extra = "") =>
+      as<T>(db, user, `insert into tasks (title, assignee_id, due_date${extra && ", team_id"}) values ('Cut plates', $1, '2027-01-10'${extra && `, '${extra}'`}) returning *`, [to]).then((r) => r[0]);
+
+    it("lists the team's people, and only for the team", async () => {
+      const ids = (await as<{ user_id: string }>(db, MATE, "select user_id from site_people()")).map((p) => p.user_id);
+      expect(ids).toEqual([OWNER, MATE, NEW, LATE]);
+      expect(await as(db, OUTSIDER, "select * from site_people()")).toEqual([]);
+    });
+
+    it("lets a member give a task, and fills in the names itself", async () => {
+      const t = (await as<T>(db, MATE, "insert into tasks (title, assignee_id, assignee_name, created_by, created_by_name) values ('Wire', $1, 'fake', $2, 'fake') returning *", [NEW, OWNER]))[0];
+      expect(t).toMatchObject({ created_by: MATE, created_by_name: "x", assignee_name: "x" });
+    });
+
+    it("lets the person doing it change the status and nothing else", async () => {
+      const t = await give(MATE, NEW);
+      const done = (await as<T>(db, NEW, "update tasks set status = 'done' where id = $1 returning *", [t.id]))[0];
+      expect(done.done_at).not.toBeNull();
+      expect((await as<T>(db, NEW, "update tasks set status = 'doing' where id = $1 returning *", [t.id]))[0].done_at).toBeNull();
+      await expect(as(db, NEW, "update tasks set due_date = '2028-01-01' where id = $1", [t.id])).rejects.toThrow("Only the person who gave this task");
+      await expect(as(db, NEW, "update tasks set assignee_id = $2 where id = $1", [t.id, OWNER])).rejects.toThrow("Only the person who gave this task");
+      expect(await as(db, NEW, "delete from tasks where id = $1 returning id", [t.id])).toEqual([]);
+    });
+
+    it("lets the giver and the team lead change and delete it, but not other members", async () => {
+      const t = await give(MATE, OWNER);
+      expect(await as(db, NEW, "update tasks set status = 'done' where id = $1 returning id", [t.id])).toEqual([]);
+      expect(await as(db, MATE, "update tasks set due_date = null, assignee_id = $2 where id = $1 returning id", [t.id, NEW])).toHaveLength(1);
+      expect(await as(db, OWNER, "update tasks set title = 'Cut 4 plates' where id = $1 returning id", [t.id])).toHaveLength(1);
+      await expect(as(db, MATE, "update tasks set created_by = $2 where id = $1", [t.id, NEW])).rejects.toThrow("cannot be changed");
+      expect(await as(db, OWNER, "delete from tasks where id = $1 returning id", [t.id])).toHaveLength(1);
+    });
+
+    it("keeps people and projects outside the team out", async () => {
+      expect(await as(db, OUTSIDER, "select 1 from tasks")).toEqual([]);
+      await expect(give(OUTSIDER, null)).rejects.toThrow(/row-level security/);
+      await expect(give(MATE, OUTSIDER)).rejects.toThrow("not in the team");
+      await expect(give(MATE, NEW, other.id)).rejects.toThrow("not in this project");
+      expect(await give(MATE, NEW, main.id)).toMatchObject({ status: "todo" });
+    });
+
+    it("does not let view-only members give tasks", async () => {
+      await as(db, OWNER, "update team_members set role = 'viewer' where team_id = $1 and user_id = $2", [main.id, MATE]);
+      await expect(give(MATE, NEW)).rejects.toThrow(/row-level security/);
+      await as(db, OWNER, "update team_members set role = 'member' where team_id = $1 and user_id = $2", [main.id, MATE]);
+    });
+
+    it("keeps a task when someone deletes their project, whoever gave the task", async () => {
+      const spare = await create(db, NEW, "Spare robot");
+      const t = await give(MATE, OWNER, spare.id);
+      await db.transaction(async (tx) => {
+        await tx.query("select set_config('app.uid', $1, true)", [NEW]);
+        await tx.query("delete from teams where id = $1", [spare.id]);
+      });
+      expect((await db.query("select team_id from tasks where id = $1", [t.id])).rows).toEqual([{ team_id: null }]);
+    });
+
+    it("keeps a task when the account of the person doing it is deleted", async () => {
+      const gone = id(9);
+      await db.query("insert into auth.users values ($1)", [gone]);
+      await as(db, gone, "select join_team($1, 'x')", [main.invite_code]);
+      const t = await give(MATE, gone);
+      await db.query("delete from auth.users where id = $1", [gone]);
+      expect((await db.query("select assignee_id from tasks where id = $1", [t.id])).rows).toEqual([{ assignee_id: null }]);
+    });
+  });
+
   it("takes access away when someone is removed", async () => {
     // NEW also owns a project, which must not keep the door open
     for (const u of [MATE, NEW]) {

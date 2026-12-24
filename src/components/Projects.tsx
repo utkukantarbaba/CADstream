@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { initialsOf } from "@/components/ProfileMenu";
+import { MyTasks } from "@/components/MyTasks";
 import { ProjectCover } from "@/components/ProjectCover";
 import { TeamHero, TeamName } from "@/components/TeamHero";
 import { TopBar } from "@/components/TopBar";
@@ -113,7 +114,7 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
   const stats = [
     { label: "Projects", value: projects?.length ?? 0 },
     { label: "Open notes", value: roots.filter((n) => !n.resolved).length },
-    { label: "Assigned to you", value: assigned.length, hot: assigned.length > 0 },
+    { label: "Notes for you", value: assigned.length, hot: assigned.length > 0 },
     { label: "Notes this week", value: feed.notes.filter((n) => Date.parse(n.created_at) > weekAgo).length },
   ];
   const noteLink = (n: Note) => `/t/${teamOf.get(n.team_id)?.slug ?? ""}`;
@@ -220,8 +221,10 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
         </div>
 
         <aside className="space-y-6">
+          <MyTasks userId={userId} />
+
           <div className="card p-4">
-            <h3 className="mb-3 flex items-center text-sm font-semibold">Assigned to you <span className="ml-auto rounded-full bg-neutral-100 px-2 text-xs text-neutral-500">{assigned.length}</span></h3>
+            <h3 className="mb-3 flex items-center text-sm font-semibold">Notes for you <span className="ml-auto rounded-full bg-neutral-100 px-2 text-xs text-neutral-500">{assigned.length}</span></h3>
             {assigned.length === 0 ? <p className="text-xs text-neutral-400">Nothing assigned to you. Notes assigned to you in any project show up here.</p> : (
               <ul className="space-y-2">
                 {assigned.slice(0, 8).map((n) => {

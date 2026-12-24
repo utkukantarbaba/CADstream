@@ -14,6 +14,7 @@ import { ActivityTab, TeamTab, type PanelMember } from "./SideTabs";
 import { LogoMark } from "@/components/Logo";
 import { ProfileMenu, UserAvatar } from "@/components/ProfileMenu";
 import { usageOf } from "@/lib/quota-core";
+import { TasksLink } from "@/components/TasksLink";
 import { ProjectSwitcher, TopBar } from "@/components/TopBar";
 import { displayNameOf, useSession } from "@/lib/useSession";
 import { NotesPanel } from "./NotesPanel";
@@ -552,6 +553,8 @@ export function Workspace() {
               <Settings className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Onshape
             </button>
           )}
+          {/* Owners have more buttons here; on a phone they open Tasks from the profile menu */}
+          <TasksLink userId={session.user.id} className={isOwner ? "max-sm:hidden" : ""} />
           <span className="mx-0.5 hidden h-6 w-px bg-neutral-200 sm:block" />
           <ProfileMenu session={session} />
         </div>

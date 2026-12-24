@@ -114,6 +114,30 @@ export const PRIORITY_STYLE: Record<Priority, string> = {
   critical: "bg-red-100 text-red-700",
 };
 
+export type TaskStatus = "todo" | "doing" | "done";
+export const TASK_STATUS_LABEL: Record<TaskStatus, string> = { todo: "To do", doing: "In progress", done: "Done" };
+
+/** A job given to a team member; separate from notes on the 3D model */
+export type Task = {
+  id: string;
+  title: string;
+  details: string | null;
+  status: TaskStatus;
+  priority: Priority | null;
+  /** yyyy-mm-dd */
+  due_date: string | null;
+  team_id: string | null;
+  assignee_id: string | null;
+  assignee_name: string | null;
+  created_by: string | null;
+  created_by_name: string;
+  created_at: string;
+  done_at: string | null;
+};
+
+/** Someone in the team, from the site_people database function */
+export type Person = { user_id: string; name: string; avatar_url: string | null };
+
 export const KIND_LABEL: Record<NoteKind, string> = {
   note: "Note",
   question: "Question",

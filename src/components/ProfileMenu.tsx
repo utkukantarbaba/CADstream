@@ -87,6 +87,9 @@ export function ProfileMenu({ session }: { session: Session }) {
           <Link href="/projects" className="block px-4 py-2 text-neutral-700 hover:bg-neutral-50" onClick={() => setOpen(false)}>
             Projects
           </Link>
+          <Link href="/tasks" className="block px-4 py-2 text-neutral-700 hover:bg-neutral-50" onClick={() => setOpen(false)}>
+            Tasks
+          </Link>
           <Link href="/profile" className="block px-4 py-2 text-neutral-700 hover:bg-neutral-50" onClick={() => setOpen(false)}>
             Profile & settings
           </Link>
