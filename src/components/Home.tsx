@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { SignInPage } from "@/components/SignInPage";
 import { TeamGate } from "@/components/TeamGate";
 import { TeamSplash } from "@/components/TeamHero";
+import { WorkspaceSkeleton } from "@/components/workspace/WorkspaceSkeleton";
 import { pickCurrentProject } from "@/lib/current-project";
 import { supabase } from "@/lib/supabase/browser";
 import { useSession } from "@/lib/useSession";
@@ -16,7 +17,7 @@ export function Home() {
   const [recovery] = useState(() => typeof window !== "undefined" && window.location.hash.includes("type=recovery"));
   if (session === undefined || recovery) return <TeamSplash />;
   if (!session) return <SignInPage />;
-  return <TeamGate><OpenCurrentProject session={session} /></TeamGate>;
+  return <TeamGate waiting={<WorkspaceSkeleton />}><OpenCurrentProject session={session} /></TeamGate>;
 }
 
 function OpenCurrentProject({ session }: { session: Session }) {
@@ -28,12 +29,14 @@ function OpenCurrentProject({ session }: { session: Session }) {
       const sb = supabase();
       const { data: mine } = await sb.from("team_members").select("team_id").eq("user_id", userId);
       const ids = (mine ?? []).map((m) => m.team_id as string);
-      const [{ data: teams }, { data: links }] = await Promise.all([
+      const [{ data: teams }, { data: links }, { data: models }] = await Promise.all([
         sb.from("teams").select("id, slug, name, created_at").in("id", ids),
         sb.from("onshape_links").select("team_id, last_export_at").in("team_id", ids),
+        sb.from("snapshots").select("team_id").in("team_id", ids).eq("status", "ready").not("storage_path", "is", null),
       ]);
       const project = pickCurrentProject((teams ?? []).map((t) => ({
         ...t, last_export_at: links?.find((l) => l.team_id === t.id)?.last_export_at ?? null,
+        has_model: !!models?.some((m) => m.team_id === t.id),
       })));
       // Without a project (or a connection) the list explains what to do next
       if (!cancelled) router.replace(project ? `/t/${project.slug}` : "/projects");
@@ -42,5 +45,5 @@ function OpenCurrentProject({ session }: { session: Session }) {
       cancelled = true;
     };
   }, [router, userId]);
-  return <TeamSplash />;
+  return <WorkspaceSkeleton />;
 }

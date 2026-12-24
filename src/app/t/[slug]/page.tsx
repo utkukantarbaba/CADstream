@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import { TeamGate } from "@/components/TeamGate";
-import { Workspace, WorkspaceSkeleton } from "@/components/workspace/Workspace";
+import { Workspace } from "@/components/workspace/Workspace";
+import { WorkspaceSkeleton } from "@/components/workspace/WorkspaceSkeleton";
 
 export default function TeamPage() {
   return (
     <Suspense fallback={<WorkspaceSkeleton staticBar />}>
-      <TeamGate><Workspace /></TeamGate>
+      <TeamGate waiting={<WorkspaceSkeleton />}><Workspace /></TeamGate>
     </Suspense>
   );
 }

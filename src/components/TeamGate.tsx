@@ -17,14 +17,18 @@ let confirmed: string | null = null;
  * Wraps the signed-in pages. Accounts that are not in the team see a box for the invite code instead.
  * This is only what they see: the database and the API refuse them on their own.
  */
-export function TeamGate({ children }: { children: React.ReactNode }) {
+export function TeamGate({ children, waiting = <TeamSplash /> }: {
+  children: React.ReactNode;
+  /** Shown during the short membership check */
+  waiting?: React.ReactNode;
+}) {
   const session = useSession();
   // While loading or signed out, the page itself shows its skeleton or goes to the sign-in page
   if (!session) return children;
-  return <Check key={session.user.id} session={session}>{children}</Check>;
+  return <Check key={session.user.id} session={session} waiting={waiting}>{children}</Check>;
 }
 
-function Check({ session, children }: { session: Session; children: React.ReactNode }) {
+function Check({ session, children, waiting }: { session: Session; children: React.ReactNode; waiting: React.ReactNode }) {
   const userId = session.user.id;
   const [state, setState] = useState<"checking" | "member" | "outside" | "error">(confirmed === userId ? "member" : "checking");
   const check = useCallback(async () => {
@@ -39,7 +43,7 @@ function Check({ session, children }: { session: Session; children: React.ReactN
   }, [check, userId]);
 
   if (state === "member") return children;
-  if (state === "checking") return <TeamSplash />;
+  if (state === "checking") return waiting;
   return (
     <div className="min-h-full">
       <TopBar />

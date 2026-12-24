@@ -69,6 +69,7 @@ function TaskBoard({ userId }: { userId: string }) {
     if (error) setMsg("Tasks could not be loaded. Try again in a moment.");
     setToday(dayKey(new Date()));
     setTasks((old) => (error ? old ?? [] : (data as Task[])));
+    return (data as Task[] | null) ?? [];
   }, []);
 
   useEffect(() => {
@@ -76,7 +77,7 @@ function TaskBoard({ userId }: { userId: string }) {
     (async () => {
       await ensureSchema();
       const sb = supabase();
-      const [{ data: ps }, { data: ts }, { data: give }, { data: lead }] = await Promise.all([
+      const [{ data: ps }, { data: ts }, { data: give }, { data: lead }, rows] = await Promise.all([
         sb.rpc("site_people"),
         sb.from("teams").select("id, name, slug").order("created_at", { ascending: false }),
         sb.rpc("can_give_tasks"),
@@ -84,6 +85,9 @@ function TaskBoard({ userId }: { userId: string }) {
         loadTasks(),
       ]);
       if (!live) return;
+      // With nothing of your own to do, start with what the team is working on
+      const open = rows.filter((t) => t.status !== "done");
+      if (open.length > 0 && !open.some((t) => t.assignee_id === userId)) setTab("team");
       setPeople(((ps as Person[]) ?? []).sort((a, b) => a.name.localeCompare(b.name)));
       setProjects((ts as Project[]) ?? []);
       setCan({ give: give === true, lead: lead === true });
@@ -98,7 +102,7 @@ function TaskBoard({ userId }: { userId: string }) {
       supabase().removeChannel(channel);
       window.removeEventListener("focus", loadTasks);
     };
-  }, [loadTasks]);
+  }, [loadTasks, userId]);
 
   const personOf = useMemo(() => new Map(people.map((p) => [p.user_id, p])), [people]);
   const projectOf = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);

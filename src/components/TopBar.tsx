@@ -37,9 +37,6 @@ export function TopBar({ children }: { children?: React.ReactNode }) {
               <Link href="/tasks" className={`hidden md:inline-flex ${navCls(path.startsWith("/tasks"))}`}>
                 Tasks
               </Link>
-              {path !== "/projects" && <Link href="/projects?new=1" className="btn hidden py-1.5 text-sm sm:inline-flex" title="Create a new project">
-                + New project
-              </Link>}
               <span className="mx-1 hidden h-6 w-px bg-neutral-200 sm:block" />
               <ProfileMenu session={session} />
             </>

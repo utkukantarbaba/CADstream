@@ -117,8 +117,6 @@ export function Profile() {
   }
 
   const avatar = avatarOf(session);
-  const owned = memberships?.filter((m) => m.role === "owner").length ?? 0;
-  const since = session.user.created_at ? new Date(session.user.created_at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : null;
 
   return (
     <div className="min-h-full">
@@ -151,11 +149,6 @@ export function Profile() {
             </div>
           </div>
           {photoMsg && <p className="-mt-3 px-6 pb-4 text-sm text-neutral-500">{photoMsg}</p>}
-          <dl className="grid grid-cols-3 divide-x divide-neutral-200 border-t border-neutral-200 text-center">
-            <div className="px-4 py-3"><dt className="text-xs text-neutral-500">Projects</dt><dd className="text-lg font-semibold">{memberships?.length ?? "–"}</dd></div>
-            <div className="px-4 py-3"><dt className="text-xs text-neutral-500">You own</dt><dd className="text-lg font-semibold">{memberships ? owned : "–"}</dd></div>
-            <div className="px-4 py-3"><dt className="text-xs text-neutral-500">Member since</dt><dd className="truncate text-lg font-semibold">{since ?? "–"}</dd></div>
-          </dl>
         </section>
 
         <ActivityCard time={time} counts={counts} />
