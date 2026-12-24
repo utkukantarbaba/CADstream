@@ -94,7 +94,7 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
     if (new URLSearchParams(window.location.search).has("new")) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setShowNew(true);
-      window.history.replaceState(null, "", "/");
+      window.history.replaceState(null, "", "/projects");
     }
   }, []);
 
@@ -120,8 +120,8 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
 
   return (
     <>
-    <TeamHero>
-      <div className="mx-auto max-w-6xl px-4 pb-6 pt-14">
+    <TeamHero plain>
+      <div className="mx-auto max-w-6xl px-4 pb-6 pt-9">
         <div className="flex flex-wrap items-end gap-4">
           <div>
             <TeamName />
@@ -133,7 +133,7 @@ function ProjectList({ displayName, userId }: { displayName: string; userId: str
         </div>
         <dl className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {stats.map((s) => (
-            <div key={s.label} className={`rounded-xl px-4 py-3 ring-1 backdrop-blur-sm ${s.hot ? "bg-[var(--accent)]/10 ring-[var(--accent)]/40" : "bg-black/40 ring-white/15"}`}>
+            <div key={s.label} className={`rounded-xl px-4 py-3 ring-1 ${s.hot ? "bg-[var(--accent)]/10 ring-[var(--accent)]/40" : "bg-white/[0.05] ring-white/10"}`}>
               <dt className="text-xs text-neutral-400">{s.label}</dt>
               <dd className={`font-display text-2xl font-semibold ${s.hot ? "text-[var(--accent)]" : "text-white"}`}>{projects ? s.value : "–"}</dd>
             </div>
