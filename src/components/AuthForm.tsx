@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase/browser";
 
-type Mode = "signin" | "signup" | "forgot";
+export type AuthMode = "signin" | "signup" | "forgot";
 
 /** Public OAuth client id of the CadOn Google Cloud project (not a secret) */
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "617390478959-25n9cjqj8v13t8crjpqr8pk53eoa21cn.apps.googleusercontent.com";
@@ -38,9 +38,9 @@ async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export function AuthForm({ initialMode = "signin" }: { initialMode?: Mode }) {
+export function AuthForm({ initialMode = "signin" }: { initialMode?: AuthMode }) {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>(initialMode);
+  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [sent, setSent] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -83,7 +83,7 @@ export function AuthForm({ initialMode = "signin" }: { initialMode?: Mode }) {
           const { error } = await supabase().auth.signInWithIdToken({ provider: "google", token: credential, nonce: raw });
           setBusy(false);
           if (error) return setMsg(error.message);
-          router.replace("/projects");
+          router.replace("/");
         },
       });
       box.replaceChildren();
@@ -123,13 +123,13 @@ export function AuthForm({ initialMode = "signin" }: { initialMode?: Mode }) {
     const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
     if (error) return setMsg(error.message);
-    router.replace("/projects");
+    router.replace("/");
   }
 
   if (mode === "forgot") {
     return (
       <form onSubmit={submit} className="card w-full max-w-sm space-y-3 p-6">
-        <h2 className="text-xl font-bold tracking-tight">Reset your password</h2>
+        <h2 className="text-xl font-bold tracking-tight text-neutral-900">Reset your password</h2>
         {sent ? (
           <p className="rounded-lg bg-neutral-50 p-3 text-sm text-neutral-700">
             If an account exists for <b>{email}</b>, we sent a link to choose a new password. Open it in this browser.
@@ -154,7 +154,7 @@ export function AuthForm({ initialMode = "signin" }: { initialMode?: Mode }) {
 
   return (
     <form onSubmit={submit} className="card w-full max-w-sm space-y-3 p-6">
-      <h2 className="text-xl font-bold tracking-tight">{mode === "signin" ? "Sign in" : "Create account"}</h2>
+      <h2 className="text-xl font-bold tracking-tight text-neutral-900">{mode === "signin" ? "Sign in" : "Create account"}</h2>
       {google && (
         <>
           <div ref={googleBox} className="flex min-h-11 w-full justify-center" aria-label="Continue with Google" />

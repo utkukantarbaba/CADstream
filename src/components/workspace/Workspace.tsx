@@ -11,7 +11,6 @@ import { timeAgo, type Assembly, type Note, type OnshapeLink, type Role, type Sn
 import type { ViewerHandle } from "./ModelViewer";
 import { ShareDialog } from "./ShareDialog";
 import { ActivityTab, TeamTab, type PanelMember } from "./SideTabs";
-import { TeamLogo } from "@/components/TeamLogo";
 import { LogoMark } from "@/components/Logo";
 import { ProfileMenu, UserAvatar } from "@/components/ProfileMenu";
 import { usageOf } from "@/lib/quota-core";
@@ -45,8 +44,6 @@ export function Workspace() {
   const router = useRouter();
   const session = useSession();
   const [team, setTeam] = useState<Team | null>(null);
-  // The community the project belongs to, shown before the project name
-  const [community, setCommunity] = useState<{ name: string; slug: string; logo_url: string | null } | null>(null);
   const [role, setRole] = useState<Role | null>(null);
   const [link, setLink] = useState<OnshapeLink | null>(null);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
@@ -102,11 +99,6 @@ export function Workspace() {
   useEffect(() => {
     void ensureSchema();
   }, []);
-  useEffect(() => {
-    if (!team?.community_id) return;
-    supabase().from("communities").select("name, slug, logo_url").eq("id", team.community_id).maybeSingle()
-      .then(({ data }) => setCommunity(data ?? null));
-  }, [team?.community_id]);
 
   // Browser tab shows the project name
   useEffect(() => {
@@ -415,7 +407,7 @@ export function Workspace() {
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-xl text-red-600">!</div>
           <h1 className="mt-4 text-2xl font-semibold tracking-tight">Can&apos;t open this project</h1>
           <p className="mt-2 text-neutral-600">{error}</p>
-          <Link href="/projects" className="btn-primary mt-6 inline-flex">Back to my projects</Link>
+          <Link href="/" className="btn-primary mt-6 inline-flex">Back to projects</Link>
         </div>
       </div>
     );
@@ -469,15 +461,6 @@ export function Workspace() {
           <LogoMark size={28} />
           <span className="hidden font-display text-base font-semibold tracking-tight text-neutral-900 2xl:inline">Cad<span className="text-[var(--accent-ink)]">On</span></span>
         </Link>
-        {community && team.community_id && (
-          <>
-            <Link href={`/c/${community.slug}`} title="Open the community" className="hidden min-w-0 max-w-40 shrink-0 items-center gap-1.5 text-[13px] font-medium text-neutral-500 hover:text-neutral-900 md:flex">
-              {community.logo_url && <TeamLogo name={community.name} url={community.logo_url} size={20} className="rounded" />}
-              <span className="truncate">{community.name}</span>
-            </Link>
-            <span className="hidden text-neutral-300 md:block">/</span>
-          </>
-        )}
         <ProjectSwitcher current={{ name: team.name, slug: team.slug, logo_url: team.logo_url }} />
         <span className="hidden h-7 w-px shrink-0 bg-neutral-200 lg:block" />
         <div className="hidden min-w-0 items-center gap-5 lg:flex">

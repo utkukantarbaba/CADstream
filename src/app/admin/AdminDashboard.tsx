@@ -105,7 +105,7 @@ function CvSummary({ s, cv, tracking }: { s: UsageSummary; cv: string; tracking:
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
         <Card label="Users" value={s.accounts} sub={`${s.activeAccounts30} active in 30 d`} />
         <Card label="Projects" value={s.projects} sub={`${s.connectedProjects} synced from Onshape`} />
-        <Card label="Teams" value={s.teamNumbers} sub={`team numbers · ${s.communities} communities`} />
+        <Card label="Teams" value={s.teamNumbers} sub="team numbers" />
         <Card label="Unique visitors" value={s.visitors} sub={`${s.views} page views`} />
         <Card label="Countries" value={s.countries} sub={`users from ${s.userCountries}`} />
         <Card label="Notes" value={s.notes} sub={`${s.snapshots} model versions`} />

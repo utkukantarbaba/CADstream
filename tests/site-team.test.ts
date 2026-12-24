@@ -18,15 +18,16 @@ const SUPABASE = `
   create publication supabase_realtime;
   alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 `;
-const GATE = 16; // the step that closes the site
+/** v17 closes the site; everything before it is the open site */
+const GATE = 16;
 const id = (n: number) => `00000000-0000-0000-0000-00000000000${n}`;
-const [OWNER, MATE, OUTSIDER, NEW] = [id(1), id(2), id(3), id(4)];
+const [OWNER, MATE, OUTSIDER, NEW, LATE] = [id(1), id(2), id(3), id(4), id(5)];
 
 async function open() {
   const db = await PGlite.create({ extensions: { pgcrypto } });
   await db.exec(SUPABASE);
   await db.exec(readFileSync("supabase/schema.sql", "utf8"));
-  for (const u of [OWNER, MATE, OUTSIDER, NEW]) await db.query("insert into auth.users values ($1)", [u]);
+  for (const u of [OWNER, MATE, OUTSIDER, NEW, LATE]) await db.query("insert into auth.users values ($1)", [u]);
   return db;
 }
 async function migrate(db: PGlite, from: number, to: number) {
@@ -93,7 +94,16 @@ describe("a site that was open to everyone, closed to the team", () => {
     await as(db, NEW, "select join_community($1, 'x')", [community.invite_code]);
     expect(await isMember(db, NEW)).toBe(true);
     expect(await as(db, NEW, "select id from teams")).toEqual([{ id: main.id }]);
-    await create(db, NEW, "Practice robot");
+  });
+
+  it("gives every member every team project, also new ones and through any project's code", async () => {
+    const practice = await create(db, NEW, "Practice robot");
+    for (const u of [OWNER, MATE, NEW]) {
+      expect((await as<{ id: string }>(db, u, "select id from teams")).map((t) => t.id).sort()).toEqual([main.id, practice.id].sort());
+    }
+    expect((await db.query<{ role: string }>("select role from team_members where team_id = $1 and user_id = $2", [practice.id, NEW])).rows).toEqual([{ role: "owner" }]);
+    await as(db, LATE, "select join_team($1, 'x')", [practice.invite_code]);
+    expect(await as(db, LATE, "select id from teams")).toHaveLength(2);
   });
 
   describe("tasks", () => {
@@ -103,7 +113,7 @@ describe("a site that was open to everyone, closed to the team", () => {
 
     it("lists the team's people, and only for the team", async () => {
       const ids = (await as<{ user_id: string }>(db, MATE, "select user_id from site_people()")).map((p) => p.user_id);
-      expect(ids).toEqual([OWNER, MATE, NEW]);
+      expect(ids).toEqual([OWNER, MATE, NEW, LATE]);
       expect(await as(db, OUTSIDER, "select * from site_people()")).toEqual([]);
     });
 
@@ -147,7 +157,6 @@ describe("a site that was open to everyone, closed to the team", () => {
 
     it("keeps a task when someone deletes their project, whoever gave the task", async () => {
       const spare = await create(db, NEW, "Spare robot");
-      await db.query("insert into team_members (team_id, user_id, role, display_name) values ($1, $2, 'member', 'x')", [spare.id, MATE]);
       const t = await give(MATE, OWNER, spare.id);
       await db.transaction(async (tx) => {
         await tx.query("select set_config('app.uid', $1, true)", [NEW]);
@@ -167,10 +176,30 @@ describe("a site that was open to everyone, closed to the team", () => {
   });
 
   it("takes access away when someone is removed", async () => {
-    await as(db, OWNER, "delete from team_members where team_id = $1 and user_id = $2", [main.id, MATE]);
-    expect(await isMember(db, MATE)).toBe(false);
+    // NEW also owns a project, which must not keep the door open
+    for (const u of [MATE, NEW]) {
+      await as(db, OWNER, "delete from team_members where team_id = $1 and user_id = $2", [main.id, u]);
+      expect(await isMember(db, u)).toBe(false);
+      expect(await as(db, u, "select id from teams")).toEqual([]);
+    }
+    expect(await isMember(db, OWNER)).toBe(true);
   });
 });
+
+it("a team that never made a community: members keep access, side projects stay private", async () => {
+  const db = await open();
+  await migrate(db, 0, GATE);
+  const main = await create(db, OWNER, "X-SHARC", 6838);
+  await as(db, MATE, "select join_team($1, 'x')", [main.invite_code]);
+  const side = await create(db, OWNER, "Side project");
+  await migrate(db, GATE, STEPS.length);
+  expect(await as(db, MATE, "select id from teams")).toEqual([{ id: main.id }]);
+  expect(await as(db, OWNER, "select id from teams")).toHaveLength(2);
+  const season = await create(db, MATE, "2027 Robot");
+  const seen = (await as<{ id: string }>(db, OWNER, "select id from teams")).map((t) => t.id);
+  expect(seen).toContain(season.id);
+  expect(seen).toContain(side.id);
+}, 60_000);
 
 it("on an empty database the first project becomes the team", async () => {
   const db = await open();

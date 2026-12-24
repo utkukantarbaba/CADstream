@@ -14,46 +14,12 @@ export type Team = {
   created_at?: string;
   /** When the project started (yyyy-mm-dd); falls back to created_at */
   started_on?: string | null;
-  /** The community (robotics team, club) the project belongs to, if any */
-  community_id?: string | null;
   /** Small picture of the robot for project cards, saved from the 3D view */
   preview_url?: string | null;
   /** The model version the preview shows */
   preview_snapshot?: string | null;
   /** The team's own names and limits for moving joints, by Onshape mate id */
   joint_settings?: JointSettings | null;
-};
-
-/** A group such as a robotics team that holds several projects; its members see all of them */
-export type Community = {
-  id: string;
-  name: string;
-  slug: string;
-  description: string | null;
-  logo_url: string | null;
-  invite_code: string;
-  created_by: string | null;
-  created_at: string;
-};
-
-export type CommunityMember = {
-  community_id: string;
-  user_id: string;
-  role: "owner" | "admin" | "member";
-  display_name: string;
-  avatar_url: string | null;
-  joined_at: string;
-};
-
-export type CommunityRequest = {
-  id: string;
-  community_id: string;
-  team_id: string;
-  team_name: string;
-  requested_by: string;
-  requester_name: string;
-  status: "pending" | "accepted" | "declined";
-  created_at: string;
 };
 
 /** "Started Dec 1, 2026 · 16 days ago" */
