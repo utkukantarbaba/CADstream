@@ -34,6 +34,9 @@ export function TopBar({ children }: { children?: React.ReactNode }) {
               <Link href="/projects" className={`hidden md:inline-flex ${navCls(path.startsWith("/projects"))}`}>
                 My projects
               </Link>
+              <Link href="/tasks" className={`hidden md:inline-flex ${navCls(path.startsWith("/tasks"))}`}>
+                Tasks
+              </Link>
               <Link href="/communities" className={`hidden md:inline-flex ${navCls(path.startsWith("/communities") || path.startsWith("/c/"))}`}>
                 Communities
               </Link>

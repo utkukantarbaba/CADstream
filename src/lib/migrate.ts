@@ -560,6 +560,112 @@ export const STEPS: string[][] = [
          return c;
        end $$`,
   ],
+  // v18: tasks for team members, with a due date. Not tied to a note on the model; a project is optional.
+  // Everyone in the team sees every task. Whoever gave a task (and the team's lead) can change all of it;
+  // the person it is for can only move its status. tasks_guard enforces this for browser requests.
+  [
+    `create or replace function public.site_people()
+       returns table (user_id uuid, name text, avatar_url text)
+       language sql stable security definer set search_path = public as $$
+       select distinct on (p.user_id) p.user_id, coalesce(nullif(p.display_name, ''), 'Member'), p.avatar_url
+       from (select m.user_id, m.display_name, m.avatar_url from team_members m
+             union all select c.user_id, c.display_name, c.avatar_url from community_members c) p
+       where public.is_site_member() and public.is_site_user(p.user_id)
+       order by p.user_id, p.avatar_url nulls last, p.display_name desc;
+     $$`,
+    "revoke execute on function public.site_people() from public, anon",
+    "grant execute on function public.site_people() to authenticated",
+    // The owner of the team's main project
+    `create or replace function public.is_site_lead()
+       returns boolean language sql stable security definer set search_path = public as $$
+       select exists (select 1 from site_team s where s.id = 1 and public.is_team_owner(s.team_id));
+     $$`,
+    "revoke execute on function public.is_site_lead() from public, anon",
+    "grant execute on function public.is_site_lead() to authenticated",
+    // View-only members see tasks and can finish their own, but do not give any
+    `create or replace function public.can_give_tasks()
+       returns boolean language sql stable security definer set search_path = public as $$
+       select public.is_site_member() and (
+         exists (select 1 from team_members where user_id = auth.uid() and role in ('owner', 'member') and public.is_team_member(team_id))
+         or exists (select 1 from community_members where user_id = auth.uid() and public.is_community_member(community_id)));
+     $$`,
+    "revoke execute on function public.can_give_tasks() from public, anon",
+    "grant execute on function public.can_give_tasks() to authenticated",
+    `create table if not exists public.tasks (
+       id uuid primary key default gen_random_uuid(),
+       title text not null check (char_length(trim(title)) between 1 and 140),
+       details text check (char_length(details) <= 2000),
+       status text not null default 'todo' check (status in ('todo', 'doing', 'done')),
+       priority text check (priority in ('low', 'high', 'critical')),
+       due_date date,
+       team_id uuid references public.teams(id) on delete set null,
+       assignee_id uuid references auth.users(id) on delete set null,
+       assignee_name text,
+       created_by uuid default auth.uid() references auth.users(id) on delete set null,
+       created_by_name text not null default '',
+       created_at timestamptz not null default now(),
+       done_at timestamptz
+     )`,
+    "create index if not exists tasks_assignee_idx on public.tasks(assignee_id)",
+    `create or replace function public.tasks_guard()
+       returns trigger language plpgsql security definer set search_path = public as $$
+       begin
+         -- Not for the server (service role), or when a deleted project or account clears its own link (depth 2)
+         if auth.uid() is not null and pg_trigger_depth() = 1 then
+           if tg_op = 'INSERT' then
+             new.created_by := auth.uid();
+             new.created_by_name := coalesce((select name from site_people() where user_id = auth.uid()), 'Member');
+             new.created_at := now();
+           else
+             if new.id is distinct from old.id or new.created_by is distinct from old.created_by
+                or new.created_by_name is distinct from old.created_by_name or new.created_at is distinct from old.created_at then
+               raise exception 'This part of a task cannot be changed';
+             end if;
+             if old.created_by is distinct from auth.uid() and not public.is_site_lead()
+                and (new.title, new.details, new.priority, new.due_date, new.team_id, new.assignee_id)
+                    is distinct from (old.title, old.details, old.priority, old.due_date, old.team_id, old.assignee_id) then
+               raise exception 'Only the person who gave this task can change it';
+             end if;
+           end if;
+           if new.team_id is not null and (tg_op = 'INSERT' or new.team_id is distinct from old.team_id)
+              and not public.is_team_member(new.team_id) then
+             raise exception 'You are not in this project';
+           end if;
+           if new.assignee_id is null then
+             new.assignee_name := null;
+           elsif tg_op = 'INSERT' or new.assignee_id is distinct from old.assignee_id then
+             new.assignee_name := (select name from site_people() where user_id = new.assignee_id);
+             if new.assignee_name is null then raise exception 'This person is not in the team'; end if;
+           else
+             new.assignee_name := old.assignee_name;
+           end if;
+         end if;
+         new.done_at := case when new.status <> 'done' then null
+           when tg_op = 'UPDATE' and old.status = 'done' then old.done_at else now() end;
+         return new;
+       end $$`,
+    "revoke execute on function public.tasks_guard() from public, anon, authenticated",
+    "drop trigger if exists tasks_guard on public.tasks",
+    "create trigger tasks_guard before insert or update on public.tasks for each row execute function public.tasks_guard()",
+    "alter table public.tasks enable row level security",
+    `drop policy if exists "team reads tasks" on public.tasks`,
+    `create policy "team reads tasks" on public.tasks for select using (public.is_site_member())`,
+    `drop policy if exists "team gives tasks" on public.tasks`,
+    `create policy "team gives tasks" on public.tasks for insert with check (public.can_give_tasks())`,
+    `drop policy if exists "giver, lead or assignee updates tasks" on public.tasks`,
+    `create policy "giver, lead or assignee updates tasks" on public.tasks for update
+       using (public.is_site_member() and (created_by = auth.uid() or assignee_id = auth.uid() or public.is_site_lead()))
+       with check (public.is_site_member())`,
+    `drop policy if exists "giver or lead deletes tasks" on public.tasks`,
+    `create policy "giver or lead deletes tasks" on public.tasks for delete
+       using (public.is_site_member() and (created_by = auth.uid() or public.is_site_lead()))`,
+    "revoke all on public.tasks from anon, authenticated",
+    "grant select, insert, update, delete on public.tasks to authenticated",
+    "grant all on public.tasks to service_role",
+    `do $$ begin
+       alter publication supabase_realtime add table public.tasks;
+     exception when duplicate_object then null; end $$`,
+  ],
 ];
 
 export const SCHEMA_VERSION = STEPS.length;
