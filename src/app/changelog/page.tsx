@@ -8,7 +8,8 @@ const ENTRIES: { date: string; title: string; items: string[] }[] = [
     date: "December 24, 2026",
     title: "The robot page starts with your day",
     items: [
-      "The site opens on the current robot, and its picture is there right away while the 3D model loads.",
+      "The start page has one button to your projects when you are already signed in.",
+      "A project shows its robot's picture right away while the 3D model loads.",
       "The new Today tab shows your tasks, notes waiting for you and what changed, next to the robot.",
       "Counters and controls most members never need are gone.",
     ],

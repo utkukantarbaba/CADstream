@@ -1,7 +1,7 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
-import { SignInPage } from "@/components/SignInPage";
+import { StartPage } from "@/components/StartPage";
 import { TeamSplash } from "@/components/TeamHero";
 import { useSession } from "@/lib/useSession";
 
@@ -10,10 +10,10 @@ function Login() {
   const session = useSession();
   const router = useRouter();
   useEffect(() => {
-    if (session) router.replace("/");
+    if (session) router.replace("/projects");
   }, [session, router]);
   if (session) return <TeamSplash />;
-  return <SignInPage mode={m === "signup" || m === "forgot" ? m : "signin"} />;
+  return <StartPage session={session} mode={m === "signup" || m === "forgot" ? m : "signin"} />;
 }
 
 export default function LoginPage() {
