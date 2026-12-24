@@ -36,13 +36,11 @@ export async function toSquareDataUrl(file: File, cover = false): Promise<string
   return webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/png");
 }
 
-/** Owner-only logo picker: click the logo to upload, with a remove link.
- *  Used for project logos (teamId) and community photos (endpoint). */
-export function LogoEditor({ teamId, endpoint, name, url, onChange, size = 48, what = "project logo" }: {
-  teamId?: string; endpoint?: string; name: string; url: string | null; onChange: (url: string | null) => void;
-  size?: number; what?: string;
+/** Owner-only logo picker: click the logo to upload, with a remove link. */
+export function LogoEditor({ teamId, name, url, onChange, size = 48 }: {
+  teamId: string; name: string; url: string | null; onChange: (url: string | null) => void; size?: number;
 }) {
-  const api = endpoint ?? `/api/teams/${teamId}/logo`;
+  const api = `/api/teams/${teamId}/logo`;
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -80,20 +78,17 @@ export function LogoEditor({ teamId, endpoint, name, url, onChange, size = 48, w
   return (
     <div className="shrink-0">
       <button type="button" onClick={() => input.current?.click()} disabled={busy}
-        title={url ? `Change ${what}` : `Add a ${what}`}
+        title={url ? "Change project logo" : "Add a project logo"}
         className="group relative block rounded-lg ring-1 ring-white/15">
         <TeamLogo name={name} url={url} size={size} />
         <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/60 text-[10px] font-semibold text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
-          {busy ? "…" : url ? "Change" : what.includes("photo") ? "+ Photo" : "+ Logo"}
+          {busy ? "…" : url ? "Change" : "+ Logo"}
         </span>
       </button>
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden
         onChange={(e) => pick(e.target.files?.[0])} />
       {url && !busy && (
         <button type="button" onClick={remove} style={{ width: size }} className="mt-1 block text-center text-[10px] text-neutral-400 hover:text-white">remove</button>
-      )}
-      {!url && !busy && what.includes("photo") && (
-        <button type="button" onClick={() => input.current?.click()} style={{ width: size }} className="mt-1 block text-center text-[10px] text-neutral-400 hover:text-white">add photo</button>
       )}
       {err && <p className="mt-1 max-w-56 text-[11px] text-red-300">{err}</p>}
     </div>

@@ -5,16 +5,16 @@ import { TeamLogo } from "@/components/TeamLogo";
  * in the corner. The picture is saved the first time a member opens the latest model, so it costs
  * no Onshape API calls. Until then the grid shows the logo (or a cube) in the middle.
  */
-export function ProjectCover({ name, logoUrl, previewUrl, teamNumber, badge }: {
+export function ProjectCover({ name, logoUrl, previewUrl, badge, large = false }: {
   name: string;
   logoUrl?: string | null;
   previewUrl?: string | null;
-  teamNumber?: number | null;
   /** Shown in the top-right corner, e.g. "3 open" */
   badge?: React.ReactNode;
+  large?: boolean;
 }) {
   return (
-    <div className="relative h-40 overflow-hidden border-b border-neutral-200 bg-[linear-gradient(180deg,#eef0f2_0%,#d3d7dc_100%)]">
+    <div className={`relative overflow-hidden border-b border-neutral-200 bg-[linear-gradient(180deg,#eef0f2_0%,#d3d7dc_100%)] ${large ? "h-64" : "h-40"}`}>
       {/* Faint CAD grid, like the 3D viewer's floor */}
       <div aria-hidden className="absolute inset-0 opacity-70 [background-image:linear-gradient(#c9cdd2_1px,transparent_1px),linear-gradient(90deg,#c9cdd2_1px,transparent_1px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_75%)]" />
       {previewUrl ? (
@@ -32,7 +32,6 @@ export function ProjectCover({ name, logoUrl, previewUrl, teamNumber, badge }: {
           <TeamLogo name={name} url={logoUrl} size={30} className="shadow-sm ring-2 ring-white" />
         </span>
       )}
-      {teamNumber ? <span className="chip absolute left-3 top-3 shadow-sm">FRC #{teamNumber}</span> : null}
       {badge && <span className="absolute right-3 top-3">{badge}</span>}
     </div>
   );

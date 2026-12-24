@@ -31,13 +31,10 @@ export function TopBar({ children }: { children?: React.ReactNode }) {
         <div className="ml-auto flex items-center gap-2">
           {session ? (
             <>
-              <Link href="/projects" className={`hidden md:inline-flex ${navCls(path.startsWith("/projects"))}`}>
-                My projects
+              <Link href="/" className={`hidden md:inline-flex ${navCls(path === "/")}`}>
+                Projects
               </Link>
-              <Link href="/communities" className={`hidden md:inline-flex ${navCls(path.startsWith("/communities") || path.startsWith("/c/"))}`}>
-                Communities
-              </Link>
-              {!path.startsWith("/projects") && <Link href="/projects?new=1" className="btn hidden py-1.5 text-sm sm:inline-flex" title="Create a new project">
+              {path !== "/" && <Link href="/?new=1" className="btn hidden py-1.5 text-sm sm:inline-flex" title="Create a new project">
                 + New project
               </Link>}
               <span className="mx-1 hidden h-6 w-px bg-neutral-200 sm:block" />
@@ -104,8 +101,8 @@ export function ProjectSwitcher({ current }: { current: TeamLite }) {
             ))
           )}
           <div className="mt-1 border-t border-neutral-100 pt-1">
-            <Link href="/projects" className="block px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50">All projects</Link>
-            <Link href="/projects?new=1" className="block px-3 py-2 text-sm font-medium text-[var(--accent-ink)] hover:bg-neutral-50">+ New project</Link>
+            <Link href="/" className="block px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50">All projects</Link>
+            <Link href="/?new=1" className="block px-3 py-2 text-sm font-medium text-[var(--accent-ink)] hover:bg-neutral-50">+ New project</Link>
           </div>
         </div>
       )}

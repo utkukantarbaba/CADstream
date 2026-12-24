@@ -10,8 +10,8 @@ const GUIDE: { title: string; items: React.ReactNode[] }[] = [
   {
     title: "Create a project",
     items: [
-      <>Go to <b>My projects</b> and press <b>+ New project</b>.</>,
-      <>Give it your team or robot name, for example &ldquo;X-SHARC 2027 Robot&rdquo;. You become the project owner.</>,
+      <>On the start page press <b>+ New project</b> and name it after the season, for example &ldquo;2026 Robot&rdquo;. You become its owner.</>,
+      <>Everyone in the team sees it right away. No need to invite people one by one.</>,
     ],
   },
   {
@@ -34,7 +34,7 @@ const GUIDE: { title: string; items: React.ReactNode[] }[] = [
     title: "Invite your team",
     items: [
       <>Open the <b>Team</b> tab on the right of your project and send the <b>invite code</b>.</>,
-      <>New teammates type it when they sign up. Anyone who already has an account uses <b>My projects → Join with invite code</b>.</>,
+      <>New teammates type it when they sign up and get every project of the team.</>,
     ],
   },
 ];

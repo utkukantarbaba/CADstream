@@ -11,6 +11,8 @@ const ENTRIES: { date: string; title: string; items: string[] }[] = [
       "New accounts need the team's invite code, and only team members can open projects.",
       "The public demo, pricing and product pages are gone, and the site asks search engines not to list it.",
       "The setup guide moved to the Help page.",
+      "The start page is now the team's own: every project in one place, open to every member.",
+      "Communities are gone. New members get all projects with one invite code.",
     ],
   },
   {

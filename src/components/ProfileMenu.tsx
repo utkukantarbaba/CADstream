@@ -84,11 +84,8 @@ export function ProfileMenu({ session }: { session: Session }) {
               <div className="truncate text-xs text-neutral-500">{session.user.email}</div>
             </div>
           </div>
-          <Link href="/projects" className="block px-4 py-2 text-neutral-700 hover:bg-neutral-50" onClick={() => setOpen(false)}>
-            My projects
-          </Link>
-          <Link href="/communities" className="block px-4 py-2 text-neutral-700 hover:bg-neutral-50" onClick={() => setOpen(false)}>
-            Communities
+          <Link href="/" className="block px-4 py-2 text-neutral-700 hover:bg-neutral-50" onClick={() => setOpen(false)}>
+            Projects
           </Link>
           <Link href="/profile" className="block px-4 py-2 text-neutral-700 hover:bg-neutral-50" onClick={() => setOpen(false)}>
             Profile & settings
