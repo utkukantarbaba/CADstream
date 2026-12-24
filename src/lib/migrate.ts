@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { SITE_TEAM_SLUG } from "@/lib/site";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 /**
@@ -6,7 +7,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
  * Uses the Postgres URL that the Supabase→Vercel integration adds to the environment.
  * Each step runs once, in order; public.app_schema remembers how far the database is.
  */
-const STEPS: string[][] = [
+export const STEPS: string[][] = [
   // 1: project logos
   ["alter table public.teams add column if not exists logo_url text"],
   // 2: richer notes (saved camera view, part, assignee, priority, due date, image), viewer role, share links
@@ -448,6 +449,117 @@ const STEPS: string[][] = [
     "revoke all on public.user_onshape_keys from anon, authenticated",
     "grant all on public.user_onshape_keys to service_role",
   ],
+  // v17: the site belongs to one team. Only people in that team's main project, or in the community the
+  // project belongs to, can read or create anything. Other accounts keep their rows but see nothing.
+  // The team is remembered by id; on an empty database the first project created becomes the team.
+  [
+    `create table if not exists public.site_team (
+       id int primary key default 1 check (id = 1),
+       team_id uuid
+     )`,
+    "alter table public.site_team enable row level security",
+    "revoke all on public.site_team from anon, authenticated",
+    "grant all on public.site_team to service_role",
+    `insert into public.site_team (id, team_id) values (1, (select id from public.teams where slug = '${SITE_TEAM_SLUG}'))
+       on conflict (id) do nothing`,
+    // Never lock everyone out (or leave the site open) because of a wrong slug: stop instead
+    `do $$ begin
+       if (select team_id from public.site_team where id = 1) is null and exists (select 1 from public.teams) then
+         raise exception 'site team not found, set SITE_TEAM_SLUG';
+       end if;
+     end $$`,
+    `create or replace function public.is_site_user(p_user uuid)
+       returns boolean language sql stable security definer set search_path = public as $$
+       select p_user is not null and (
+         exists (select 1 from site_team where id = 1 and team_id is null)
+         or exists (
+           select 1 from site_team s join teams main on main.id = s.team_id
+             join teams t on t.id = main.id or t.community_id = main.community_id
+             join team_members m on m.team_id = t.id
+           where m.user_id = p_user)
+         or exists (
+           select 1 from site_team s join teams main on main.id = s.team_id
+             join community_members c on c.community_id = main.community_id
+           where c.user_id = p_user));
+     $$`,
+    "revoke execute on function public.is_site_user(uuid) from public, anon, authenticated",
+    "grant execute on function public.is_site_user(uuid) to service_role",
+    `create or replace function public.is_site_member()
+       returns boolean language sql stable security definer set search_path = public as $$
+       select public.is_site_user(auth.uid());
+     $$`,
+    "revoke execute on function public.is_site_member() from public, anon",
+    "grant execute on function public.is_site_member() to authenticated",
+    // Every read and write policy goes through these helpers
+    `create or replace function public.is_team_member(t uuid)
+       returns boolean language sql stable security definer set search_path = public as $$
+       select exists (select 1 from team_members where team_id = t and user_id = auth.uid()) and public.is_site_member();
+     $$`,
+    `create or replace function public.is_team_owner(t uuid)
+       returns boolean language sql stable security definer set search_path = public as $$
+       select exists (select 1 from team_members where team_id = t and user_id = auth.uid() and role = 'owner') and public.is_site_member();
+     $$`,
+    `create or replace function public.can_edit_team(t uuid)
+       returns boolean language sql stable security definer set search_path = public as $$
+       select exists (select 1 from team_members where team_id = t and user_id = auth.uid() and role in ('owner', 'member')) and public.is_site_member();
+     $$`,
+    `create or replace function public.is_community_member(c uuid)
+       returns boolean language sql stable security definer set search_path = public as $$
+       select exists (select 1 from community_members where community_id = c and user_id = auth.uid()) and public.is_site_member();
+     $$`,
+    `create or replace function public.is_community_owner(c uuid)
+       returns boolean language sql stable security definer set search_path = public as $$
+       select exists (select 1 from community_members where community_id = c and user_id = auth.uid() and role = 'owner') and public.is_site_member();
+     $$`,
+    // Creating needs membership. The checks sit on the tables, so every create function is covered.
+    `create or replace function public.site_members_only()
+       returns trigger language plpgsql security definer set search_path = public as $$
+       begin
+         if auth.uid() is not null and not public.is_site_member() then
+           raise exception 'team members only';
+         end if;
+         return new;
+       end $$`,
+    "revoke execute on function public.site_members_only() from public, anon, authenticated",
+    "drop trigger if exists site_members_only on public.teams",
+    "create trigger site_members_only before insert on public.teams for each row execute function public.site_members_only()",
+    "drop trigger if exists site_members_only on public.communities",
+    "create trigger site_members_only before insert or update on public.communities for each row execute function public.site_members_only()",
+    `create or replace function public.claim_site_team()
+       returns trigger language plpgsql security definer set search_path = public as $$
+       begin
+         update site_team set team_id = new.id where id = 1 and team_id is null;
+         return new;
+       end $$`,
+    "revoke execute on function public.claim_site_team() from public, anon, authenticated",
+    "drop trigger if exists claim_site_team on public.teams",
+    "create trigger claim_site_team after insert on public.teams for each row execute function public.claim_site_team()",
+    // Joining: a code that does not make you part of the team (another project's code) is refused and undone
+    `create or replace function public.join_team(p_invite_code text, p_display_name text)
+       returns public.teams language plpgsql security definer set search_path = public as $$
+       declare t public.teams;
+       begin
+         if auth.uid() is null then raise exception 'not authenticated'; end if;
+         select * into t from teams where invite_code = lower(trim(p_invite_code));
+         if t.id is null then raise exception 'invite code not found'; end if;
+         insert into team_members(team_id, user_id, role, display_name)
+           values (t.id, auth.uid(), 'member', p_display_name) on conflict (team_id, user_id) do nothing;
+         if not public.is_site_member() then raise exception 'invite code not found'; end if;
+         return t;
+       end $$`,
+    `create or replace function public.join_community(p_invite_code text, p_display_name text)
+       returns public.communities language plpgsql security definer set search_path = public as $$
+       declare c public.communities;
+       begin
+         if auth.uid() is null then raise exception 'not authenticated'; end if;
+         select * into c from communities where invite_code = lower(trim(p_invite_code));
+         if c.id is null then raise exception 'invite code not found'; end if;
+         insert into community_members(community_id, user_id, role, display_name)
+           values (c.id, auth.uid(), 'member', p_display_name) on conflict (community_id, user_id) do nothing;
+         if not public.is_site_member() then raise exception 'invite code not found'; end if;
+         return c;
+       end $$`,
+  ],
 ];
 
 export const SCHEMA_VERSION = STEPS.length;
@@ -469,6 +581,8 @@ let running: Promise<number | false> | null = null;
  */
 export function ensureSchema(): Promise<number | false> {
   running ??= (async () => {
+    // Preview deploys share the live database: an unmerged branch must not change it
+    if (process.env.VERCEL_ENV === "preview") return false;
     const url = dbUrl();
     if (!url) return false;
     const sql = postgres(url, { ssl: "require", max: 1, prepare: false, idle_timeout: 5 });

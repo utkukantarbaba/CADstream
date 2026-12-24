@@ -1,3 +1,4 @@
+import { isSiteUser } from "@/lib/site-team";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export class HttpError extends Error {
@@ -9,12 +10,17 @@ export class HttpError extends Error {
   }
 }
 
-/** The signed-in user from the Authorization: Bearer header */
+async function requireSiteUser(userId: string) {
+  if (!(await isSiteUser(userId))) throw new HttpError(403, "This site is only for team members");
+}
+
+/** The signed-in team member from the Authorization: Bearer header */
 export async function requireUser(req: Request) {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) throw new HttpError(401, "You need to sign in");
   const { data, error } = await supabaseAdmin().auth.getUser(token);
   if (error || !data.user) throw new HttpError(401, "Session is invalid");
+  await requireSiteUser(data.user.id);
   return data.user;
 }
 
@@ -25,6 +31,7 @@ export async function requireMember(req: Request, teamId: string, ownerOnly = fa
   const db = supabaseAdmin();
   const { data: userData, error } = await db.auth.getUser(token);
   if (error || !userData.user) throw new HttpError(401, "Session is invalid");
+  await requireSiteUser(userData.user.id);
   const { data: member } = await db
     .from("team_members")
     .select("role")

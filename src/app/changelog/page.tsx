@@ -5,6 +5,15 @@ export const metadata: Metadata = { title: "Changelog", description: "What's new
 
 const ENTRIES: { date: string; title: string; items: string[] }[] = [
   {
+    date: "December 24, 2026",
+    title: "CadOn is now private to X-SHARC",
+    items: [
+      "New accounts need the team's invite code, and only team members can open projects.",
+      "The public demo, pricing and product pages are gone, and the site asks search engines not to list it.",
+      "The setup guide moved to the Help page.",
+    ],
+  },
+  {
     date: "December 18, 2026",
     title: "Move the robot's joints",
     items: [

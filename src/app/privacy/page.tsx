@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Privacy policy", description: "What 
 
 export default function PrivacyPage() {
   return (
-    <InfoPage eyebrow="Legal" title="Privacy policy" updated="December 17, 2026"
+    <InfoPage eyebrow="Legal" title="Privacy policy" updated="December 24, 2026"
       intro="CadOn stores only what it needs to show your team's model and notes. No ads, no third-party tracking, no selling of data.">
       <Section title="What we store">
         <ul className="list-disc space-y-2 pl-5">
@@ -19,7 +19,7 @@ export default function PrivacyPage() {
       </Section>
       <Section title="How we use it">
         <p>
-          Only to run CadOn: to sign you in, show your team&apos;s model and notes to project members, and fetch
+          Only to run CadOn for FRC team 6838 X-SHARC: to sign you in, show your team&apos;s model and notes to project members, and fetch
           updates from Onshape. Project content is visible only to members of that project, and to anyone the
           owner gives a read-only link. The site administrator can see account emails, project names, member counts
           and usage counts to run and improve the service, but not the text of your notes. API keys are encrypted

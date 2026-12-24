@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InfoPage, Section } from "@/components/InfoPage";
+import { SetupGuide } from "@/components/SetupGuide";
 
 export const metadata: Metadata = { title: "Help", description: "Answers and troubleshooting for CadOn." };
 
@@ -35,12 +36,11 @@ const KEYS: [string, string][] = [
 export default function HelpPage() {
   return (
     <InfoPage eyebrow="Help" title="Help and troubleshooting" intro="Quick answers to the most common questions.">
-      <Section title="Getting started">
-        <p>
-          New here? Follow the <Link href="/#how" className={L}>step-by-step setup guide</Link>, or look around the{" "}
-          <Link href="/demo" className={L}>live demo</Link> first.
-        </p>
-      </Section>
+      <div id="setup" className="scroll-mt-20">
+        <Section title="Step-by-step setup">
+          <SetupGuide />
+        </Section>
+      </div>
       <Section title="Troubleshooting">
         <div className="space-y-3">
           {TROUBLE.map(([q, a]) => (

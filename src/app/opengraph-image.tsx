@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
-export const alt = "CadOn: the live 3D view of your team's Onshape design";
+export const alt = "CadOn: private workspace of X-SHARC";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -30,10 +30,10 @@ export default async function OgImage() {
             </div>
           </div>
           <div style={{ display: "flex", fontSize: 62, fontWeight: 700, lineHeight: 1.08, marginTop: 40, letterSpacing: -2 }}>
-            The live 3D view of your team&apos;s CAD
+            X-SHARC workspace
           </div>
           <div style={{ display: "flex", fontSize: 26, color: "#c4c7cc", marginTop: 24, lineHeight: 1.35 }}>
-            Follow your Onshape design as it changes and pin feedback right on the parts.
+            Our robot in live 3D, with the team&apos;s notes. Members only.
           </div>
         </div>
       </div>

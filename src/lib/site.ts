@@ -1,19 +1,12 @@
-// The public address of the site. Search engines are pointed here; other hosts (the *.vercel.app
-// address, preview deploys) answer normally but tell crawlers not to index them.
+// The public address of the site.
 export const SITE_URL = "https://getcadon.com";
-export const SITE_HOST = "getcadon.com";
 
-// Public pages that should show up in search results.
-export const PUBLIC_PATHS = [
-  "/",
-  "/demo",
-  "/pricing",
-  "/help",
-  "/about",
-  "/changelog",
-  "/security",
-  "/contact",
-  "/privacy",
-  "/terms",
-  "/login",
-] as const;
+/** The team this site belongs to */
+export const TEAM_NAME = "X-SHARC";
+export const TEAM_NUMBER = 6838;
+
+/**
+ * Slug of the team's main project. Its invite code (or its community's) is what lets people in.
+ * Read once by the database update that closes the site; kept to slug characters because it goes into SQL.
+ */
+export const SITE_TEAM_SLUG = (process.env.SITE_TEAM_SLUG || process.env.DEMO_TEAM_SLUG || "6838-x-sharc").replace(/[^a-z0-9-]/g, "");

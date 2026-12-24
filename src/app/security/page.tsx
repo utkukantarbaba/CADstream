@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Security", description: "How CadOn p
 
 const POINTS = [
   ["Encrypted API keys", "Onshape keys are encrypted with AES-256-GCM before they are stored, decrypted only on the server when an update runs, and never sent to any browser."],
-  ["Members only", "Every table is protected by row-level security: models, notes and member lists are readable only by members of that project."],
+  ["Team members only", "The site is private to X-SHARC. Accounts without the team's invite code cannot open anything, and every table is protected by row-level security: models, notes and member lists are readable only by members of that project."],
   ["Private model files", "3D snapshots live in a private storage bucket and are opened with short-lived signed links."],
   ["Verified webhooks", "Onshape update notifications carry a per-project secret that the server checks before doing anything."],
   ["HTTPS everywhere", "All traffic between your browser, CadOn, Supabase and Onshape is encrypted in transit."],
@@ -30,7 +30,7 @@ export default function SecurityPage() {
       </div>
       <Section title="What the project owner controls">
         <ul className="list-disc space-y-2 pl-5">
-          <li>Who joins: members need the project&apos;s invite code.</li>
+          <li>Who joins: new accounts need the team&apos;s invite code. Anyone with a read-only share link can see that one project, until the owner turns the link off.</li>
           <li>Which Onshape document is shown, and disconnecting it at any time, which deletes the stored keys.</li>
           <li>Removing notes and replies in the project.</li>
         </ul>
