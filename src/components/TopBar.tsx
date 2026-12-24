@@ -20,7 +20,7 @@ export function TopBar({ children }: { children?: React.ReactNode }) {
   return (
     <nav className="sticky top-0 z-40 border-b border-neutral-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-4">
-        <Link href="/" className="flex shrink-0 items-center gap-2" title="Home">
+        <Link href={session ? "/projects" : "/"} className="flex shrink-0 items-center gap-2" title={session ? "All projects" : "Home"}>
           <LogoMark />
           <span className="font-display text-lg font-semibold tracking-tight text-neutral-900">
             Cad<span className="text-[var(--accent-ink)]">On</span>

@@ -23,7 +23,7 @@ export default function ResetPasswordPage() {
     const { error } = await supabase().auth.updateUser({ password: pw });
     setBusy(false);
     if (error) return setMsg(error.message);
-    router.replace("/");
+    router.replace("/projects");
   }
 
   return (

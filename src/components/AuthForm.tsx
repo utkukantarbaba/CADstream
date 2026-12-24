@@ -83,7 +83,7 @@ export function AuthForm({ initialMode = "signin" }: { initialMode?: AuthMode })
           const { error } = await supabase().auth.signInWithIdToken({ provider: "google", token: credential, nonce: raw });
           setBusy(false);
           if (error) return setMsg(error.message);
-          router.replace("/");
+          router.replace("/projects");
         },
       });
       box.replaceChildren();
@@ -123,7 +123,7 @@ export function AuthForm({ initialMode = "signin" }: { initialMode?: AuthMode })
     const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
     if (error) return setMsg(error.message);
-    router.replace("/");
+    router.replace("/projects");
   }
 
   if (mode === "forgot") {
