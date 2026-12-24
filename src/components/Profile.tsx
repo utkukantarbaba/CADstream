@@ -201,7 +201,7 @@ export function Profile() {
           <section className="card h-fit p-5">
             <div className="mb-3 flex items-center">
               <h2 className="font-semibold">Projects</h2>
-              <Link href="/" className="ml-auto text-xs text-neutral-500 hover:text-neutral-900 hover:underline">All projects</Link>
+              <Link href="/projects" className="ml-auto text-xs text-neutral-500 hover:text-neutral-900 hover:underline">All projects</Link>
             </div>
             {memberships === null ? (
               <p className="text-sm text-neutral-400">Loading…</p>
