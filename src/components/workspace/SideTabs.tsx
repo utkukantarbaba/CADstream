@@ -135,7 +135,7 @@ export function TeamTab(p: {
           })}
         </ul>
         {p.memberErr && <p className="mt-2 text-xs text-red-600">{p.memberErr}</p>}
-        {isOwner && <p className="mt-4 text-xs text-neutral-500">Teammates join from My projects with the invite code above.</p>}
+        {isOwner && <p className="mt-4 text-xs text-neutral-500">New teammates sign up with the invite code above and get every team project.</p>}
       </section>
     </div>
   );

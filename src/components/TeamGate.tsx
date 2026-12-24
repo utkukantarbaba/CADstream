@@ -2,6 +2,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { friendly } from "@/components/Projects";
+import { TeamSplash } from "@/components/TeamHero";
 import { TopBar } from "@/components/TopBar";
 import { ensureSchema } from "@/lib/ensure-schema";
 import { joinWithCode } from "@/lib/join";
@@ -38,6 +39,7 @@ function Check({ session, children }: { session: Session; children: React.ReactN
   }, [check, userId]);
 
   if (state === "member") return children;
+  if (state === "checking") return <TeamSplash />;
   return (
     <div className="min-h-full">
       <TopBar />

@@ -111,7 +111,7 @@ export function Profile() {
   }
 
   async function leave(teamId: string) {
-    if (!window.confirm("Are you sure you want to leave this project?")) return;
+    if (!window.confirm("Are you sure you want to leave this project? Leaving the main X-SHARC project also signs you out of the team: you will need the invite code to come back.")) return;
     await supabase().from("team_members").delete().eq("team_id", teamId).eq("user_id", session!.user.id);
     setMemberships((m) => m?.filter((x) => x.teams?.id !== teamId) ?? null);
   }
@@ -200,8 +200,8 @@ export function Profile() {
 
           <section className="card h-fit p-5">
             <div className="mb-3 flex items-center">
-              <h2 className="font-semibold">My projects</h2>
-              <Link href="/projects" className="ml-auto text-xs text-neutral-500 hover:text-neutral-900 hover:underline">All projects</Link>
+              <h2 className="font-semibold">Projects</h2>
+              <Link href="/" className="ml-auto text-xs text-neutral-500 hover:text-neutral-900 hover:underline">All projects</Link>
             </div>
             {memberships === null ? (
               <p className="text-sm text-neutral-400">Loading…</p>
@@ -214,7 +214,7 @@ export function Profile() {
                     <TeamLogo name={m.teams.name} url={m.teams.logo_url} size={36} />
                     <Link href={`/t/${m.teams.slug}`} className="min-w-0 flex-1">
                       <span className="block truncate font-medium text-neutral-900">{m.teams.name}</span>
-                      <span className="block text-xs text-neutral-500">{m.teams.team_number ? `Team #${m.teams.team_number} · ` : ""}{m.role === "owner" ? "Owner" : m.role === "viewer" ? "View only" : "Member"}</span>
+                      <span className="block text-xs text-neutral-500">{m.role === "owner" ? "Owner" : m.role === "viewer" ? "View only" : "Member"}</span>
                     </Link>
                     {m.role !== "owner" && (
                       <button className="text-xs text-red-600 opacity-0 hover:underline group-hover:opacity-100" onClick={() => leave(m.teams!.id)}>Leave</button>

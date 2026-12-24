@@ -1,16 +1,12 @@
 import { supabase } from "@/lib/supabase/browser";
 
-/** Joins with a project code or a community code. Returns the page to open, or the database error. */
-export async function joinWithCode(code: string, displayName: string): Promise<{ href?: string; error?: string }> {
+/** Joins the team with its invite code. Returns the database error, if any. */
+export async function joinWithCode(code: string, displayName: string): Promise<{ error?: string }> {
   const sb = supabase();
   const args = { p_invite_code: code.trim(), p_display_name: displayName };
   const team = await sb.rpc("join_team", args);
-  if (!team.error) {
-    const slug = (team.data as { slug?: string } | null)?.slug;
-    return { href: slug ? `/t/${slug}` : undefined };
-  }
+  if (!team.error) return {};
+  // Codes handed out for the X-SHARC community before communities left the site keep working
   const community = await sb.rpc("join_community", args);
-  if (community.error) return { error: team.error.message };
-  const slug = (community.data as { slug?: string } | null)?.slug;
-  return { href: slug ? `/c/${slug}` : undefined };
+  return community.error ? { error: team.error.message } : {};
 }

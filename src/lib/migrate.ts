@@ -560,6 +560,79 @@ export const STEPS: string[][] = [
          return c;
        end $$`,
   ],
+  // v18: one team, no communities to manage. The team keeps a single community row behind the scenes, and the
+  // v10 triggers use it to give every member every team project. Being in the team now means being in that row.
+  [
+    // Makes sure the main project has its community; returns it (null while the site has no team yet)
+    `create or replace function public.ensure_site_community()
+       returns uuid language plpgsql security definer set search_path = public as $$
+       declare main public.teams; c uuid;
+       begin
+         select t.* into main from site_team s join teams t on t.id = s.team_id where s.id = 1;
+         if main.id is null then return null; end if;
+         if main.community_id is not null then return main.community_id; end if;
+         insert into communities (name, slug, created_by)
+           values (main.name, 'team-' || substr(md5(gen_random_uuid()::text), 1, 12), main.created_by) returning id into c;
+         insert into community_members (community_id, user_id, role, display_name, avatar_url)
+           select c, user_id, case when user_id = main.created_by then 'owner' else 'member' end, display_name, avatar_url
+           from team_members where team_id = main.id;
+         update teams set community_id = c where id = main.id;
+         return c;
+       end $$`,
+    "revoke execute on function public.ensure_site_community() from public, anon, authenticated",
+    // A new project belongs to the team; anyone who joins one team project is in the team
+    `create or replace function public.team_member_joined()
+       returns trigger language plpgsql security definer set search_path = public as $$
+       declare c uuid;
+       begin
+         if new.role = 'owner' then
+           c := public.ensure_site_community();
+           update teams set community_id = c where id = new.team_id and community_id is null and c is not null;
+         end if;
+         insert into community_members (community_id, user_id, role, display_name, avatar_url)
+           select t.community_id, new.user_id, 'member', new.display_name, new.avatar_url
+           from teams t where t.id = new.team_id and t.community_id is not null
+           on conflict (community_id, user_id) do nothing;
+         return new;
+       end $$`,
+    "revoke execute on function public.team_member_joined() from public, anon, authenticated",
+    "drop trigger if exists team_member_joined on public.team_members",
+    `create trigger team_member_joined after insert on public.team_members
+       for each row execute function public.team_member_joined()`,
+    // Removed from the main project = out of the team, and so out of its other projects (v10 trigger).
+    // Skipped when the project itself is being deleted.
+    `create or replace function public.team_member_removed()
+       returns trigger language plpgsql security definer set search_path = public as $$
+       begin
+         delete from community_members m using site_team s, teams main
+           where s.id = 1 and s.team_id = old.team_id and main.id = s.team_id
+             and m.community_id = main.community_id and m.user_id = old.user_id;
+         return old;
+       end $$`,
+    "revoke execute on function public.team_member_removed() from public, anon, authenticated",
+    "drop trigger if exists team_member_removed on public.team_members",
+    `create trigger team_member_removed after delete on public.team_members
+       for each row execute function public.team_member_removed()`,
+    "select public.ensure_site_community()",
+    // People who are in only some of the team's projects today get the rest
+    `insert into public.community_members (community_id, user_id, role, display_name, avatar_url)
+       select distinct on (t.community_id, m.user_id) t.community_id, m.user_id, 'member', m.display_name, m.avatar_url
+       from public.site_team s join public.teams main on main.id = s.team_id
+         join public.teams t on t.community_id = main.community_id
+         join public.team_members m on m.team_id = t.id
+       on conflict (community_id, user_id) do nothing`,
+    `create or replace function public.is_site_user(p_user uuid)
+       returns boolean language sql stable security definer set search_path = public as $$
+       select p_user is not null and (
+         exists (select 1 from site_team where id = 1 and team_id is null)
+         or exists (
+           select 1 from site_team s join team_members m on m.team_id = s.team_id where m.user_id = p_user)
+         or exists (
+           select 1 from site_team s join teams main on main.id = s.team_id
+             join community_members c on c.community_id = main.community_id
+           where c.user_id = p_user));
+     $$`,
+  ],
 ];
 
 export const SCHEMA_VERSION = STEPS.length;
