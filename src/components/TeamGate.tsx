@@ -2,7 +2,6 @@
 import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { friendly } from "@/components/Projects";
-import { TeamSplash } from "@/components/TeamHero";
 import { TopBar } from "@/components/TopBar";
 import { ensureSchema } from "@/lib/ensure-schema";
 import { joinWithCode } from "@/lib/join";
@@ -14,12 +13,13 @@ import { displayNameOf, useSession } from "@/lib/useSession";
 let confirmed: string | null = null;
 
 /**
- * Wraps the signed-in pages. Accounts that are not in the team see a box for the invite code instead.
+ * Wraps the signed-in pages. The page opens right away and loads while the membership check runs;
+ * accounts that turn out not to be in the team get a box for the invite code in its place.
  * This is only what they see: the database and the API refuse them on their own.
  */
-export function TeamGate({ children, waiting = <TeamSplash /> }: {
+export function TeamGate({ children, waiting = children }: {
   children: React.ReactNode;
-  /** Shown during the short membership check */
+  /** Shown during the membership check in place of the page itself */
   waiting?: React.ReactNode;
 }) {
   const session = useSession();

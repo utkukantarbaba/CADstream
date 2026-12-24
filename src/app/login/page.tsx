@@ -2,7 +2,6 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
 import { StartPage } from "@/components/StartPage";
-import { TeamSplash } from "@/components/TeamHero";
 import { useSession } from "@/lib/useSession";
 
 function Login() {
@@ -12,13 +11,13 @@ function Login() {
   useEffect(() => {
     if (session) router.replace("/projects");
   }, [session, router]);
-  if (session) return <TeamSplash />;
-  return <StartPage session={session} mode={m === "signup" || m === "forgot" ? m : "signin"} />;
+  // Already signed in: the card stays in its loading state while the projects open
+  return <StartPage session={session ? undefined : session} mode={m === "signup" || m === "forgot" ? m : "signin"} />;
 }
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<TeamSplash />}>
+    <Suspense fallback={<StartPage session={undefined} />}>
       <Login />
     </Suspense>
   );

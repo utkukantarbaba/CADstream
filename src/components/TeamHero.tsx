@@ -21,18 +21,3 @@ export function TeamName({ big = false }: { big?: boolean }) {
     </>
   );
 }
-
-/** Shown while the site finds out who is visiting, so the first thing on screen is never an empty page */
-export function TeamSplash() {
-  return (
-    <TeamHero className="flex min-h-screen items-center justify-center border-b-0">
-      <div className="px-6 text-center" role="status">
-        <TeamName big />
-        <span className="mx-auto mt-6 block h-1 w-40 overflow-hidden rounded-full bg-white/15">
-          <span className="block h-full w-full animate-pulse rounded-full bg-[var(--accent)]" />
-        </span>
-        <span className="sr-only">Loading</span>
-      </div>
-    </TeamHero>
-  );
-}

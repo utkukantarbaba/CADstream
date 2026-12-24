@@ -2,11 +2,13 @@
 import type { Session } from "@supabase/supabase-js";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { useEffect } from "react";
 import { AuthForm, type AuthMode } from "@/components/AuthForm";
 import { avatarOf, UserAvatar } from "@/components/ProfileMenu";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TeamHero, TeamName } from "@/components/TeamHero";
 import { TopBar } from "@/components/TopBar";
+import { ensureSchema } from "@/lib/ensure-schema";
 import { supabase } from "@/lib/supabase/browser";
 import { displayNameOf } from "@/lib/useSession";
 
@@ -41,6 +43,8 @@ export function StartPage({ session, mode = "signin" }: {
 
 function WelcomeBack({ session }: { session: Session }) {
   const name = displayNameOf(session);
+  // Done here already, so the projects do not have to wait for it
+  useEffect(() => { void ensureSchema(); }, []);
   return (
     <div className="card w-full max-w-sm p-6 text-neutral-900">
       <div className="flex items-center gap-3">

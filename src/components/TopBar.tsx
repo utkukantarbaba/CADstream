@@ -20,7 +20,7 @@ export function TopBar({ children }: { children?: React.ReactNode }) {
   return (
     <nav className="sticky top-0 z-40 border-b border-neutral-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-4">
-        <Link href={session ? "/projects" : "/"} className="flex shrink-0 items-center gap-2" title={session ? "All projects" : "Home"}>
+        <Link href="/" className="flex shrink-0 items-center gap-2" title="Start page">
           <LogoMark />
           <span className="font-display text-lg font-semibold tracking-tight text-neutral-900">
             Cad<span className="text-[var(--accent-ink)]">On</span>
@@ -86,7 +86,7 @@ export function ProjectSwitcher({ current }: { current: TeamLite }) {
         <span className="text-neutral-400">▾</span>
       </button>
       {open && (
-        <div role="menu" className="absolute left-4 top-full mt-2 w-64 overflow-hidden rounded-xl border border-neutral-200 bg-white py-1 shadow-xl">
+        <div role="menu" className="absolute left-4 top-full z-50 mt-2 w-64 overflow-hidden rounded-xl border border-neutral-200 bg-white py-1 shadow-xl">
           <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-neutral-400">Switch project</p>
           {teams === null ? (
             <p className="px-3 py-2 text-sm text-neutral-400">Loading…</p>
