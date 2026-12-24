@@ -8,24 +8,15 @@ import { TeamLogo } from "@/components/TeamLogo";
 import { supabase } from "@/lib/supabase/browser";
 import { useSession } from "@/lib/useSession";
 
-const NAV = [
-  { href: "/#why", label: "Why CadOn" },
-  { href: "/#features", label: "Features" },
-  { href: "/demo", label: "Live demo" },
-  { href: "/#how", label: "How it works" },
-  { href: "/pricing", label: "Pricing" },
-];
-
 const navCls = (active: boolean) =>
   `rounded-full px-3 py-1.5 text-sm font-medium transition ${
     active ? "bg-neutral-100 text-neutral-900" : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
   }`;
 
-/** Top bar on every page: logo (goes to the start page), site sections, projects, profile or sign-in */
+/** Top bar on every page: logo (goes to the start page), projects, profile or sign-in */
 export function TopBar({ children }: { children?: React.ReactNode }) {
   const session = useSession();
   const path = usePathname();
-  const inApp = path.startsWith("/t/") || path.startsWith("/projects") || path.startsWith("/profile") || path.startsWith("/communities") || path.startsWith("/c/");
   return (
     <nav className="sticky top-0 z-40 border-b border-neutral-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-4">
@@ -36,14 +27,6 @@ export function TopBar({ children }: { children?: React.ReactNode }) {
           </span>
         </Link>
         {children && <div className="ml-1 flex min-w-0 items-center gap-2">{children}</div>}
-
-        {!inApp && (
-          <div className="ml-6 hidden items-center gap-1 lg:flex">
-            {NAV.map((n) => (
-              <Link key={n.href} href={n.href} className={navCls(path === n.href)}>{n.label}</Link>
-            ))}
-          </div>
-        )}
 
         <div className="ml-auto flex items-center gap-2">
           {session ? (
@@ -63,7 +46,7 @@ export function TopBar({ children }: { children?: React.ReactNode }) {
           ) : session === null ? (
             <>
               <Link href="/login" className={navCls(false)}>Sign in</Link>
-              <Link href="/login?mode=signup" className="btn-primary py-1.5">Get started</Link>
+              <Link href="/login?mode=signup" className="btn-primary py-1.5">Join the team</Link>
             </>
           ) : null}
         </div>

@@ -10,16 +10,12 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_SUPABASE_URL: supabaseUrl, NEXT_PUBLIC_SUPABASE_ANON_KEY: supabaseKey },
   /* config options here */
   cacheComponents: true,
-  // 90 is used for the large product screenshots on the start page, so text and edges stay sharp
-  images: { qualities: [75, 90] },
   partialPrefetching: true,
-  // Only getcadon.com should appear in Google. The vercel.app address and preview deploys still work,
-  // but tell crawlers not to index them.
+  // The site is private to the team: no page belongs in search results, on any address
   async headers() {
     return [
       {
         source: "/:path*",
-        missing: [{ type: "host", value: "(www\\.)?getcadon\\.com" }],
         headers: [{ key: "X-Robots-Tag", value: "noindex" }],
       },
     ];

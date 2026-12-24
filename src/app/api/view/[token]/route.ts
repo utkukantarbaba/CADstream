@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { modelUrl } from "@/lib/model-store";
+import { isSiteUser } from "@/lib/site-team";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 /**
@@ -13,8 +14,8 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/view/[token]">)
   if (!/^[A-Za-z0-9_-]{12,64}$/.test(token)) return notFound();
   try {
     const db = supabaseAdmin();
-    const { data: team } = await db.from("teams").select("id, name, team_number, logo_url").eq("share_token", token).maybeSingle();
-    if (!team) return notFound();
+    const { data: team } = await db.from("teams").select("id, name, team_number, logo_url, created_by").eq("share_token", token).maybeSingle();
+    if (!team || !(await isSiteUser(team.created_by))) return notFound();
     const [{ data: link }, { data: snaps }, { data: notes }, { data: allSnaps }] = await Promise.all([
       db.from("onshape_links").select("element_id, document_name").eq("team_id", team.id).maybeSingle(),
       db.from("snapshots").select("id, storage_path, ready_at, element_id, trigger, label")

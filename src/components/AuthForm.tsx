@@ -45,6 +45,7 @@ export function AuthForm({ initialMode = "signin" }: { initialMode?: Mode }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [code, setCode] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // "Continue with Google" shows only once Google sign-in is turned on in Supabase
@@ -111,7 +112,7 @@ export function AuthForm({ initialMode = "signin" }: { initialMode?: Mode }) {
       const res = await fetch("/api/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, name }),
+        body: JSON.stringify({ email, password, name, code }),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -164,6 +165,10 @@ export function AuthForm({ initialMode = "signin" }: { initialMode?: Mode }) {
         <input className="input" placeholder="Your name (shown to your team)" value={name}
           onChange={(e) => setName(e.target.value)} required minLength={2} />
       )}
+      {mode === "signup" && (
+        <input className="input font-mono" placeholder="Team invite code" value={code} autoComplete="off"
+          onChange={(e) => setCode(e.target.value)} required />
+      )}
       <input className="input" type="email" placeholder="Email" value={email}
         onChange={(e) => setEmail(e.target.value)} required />
       <input className="input" type="password" placeholder="Password (at least 6 characters)" value={password}
@@ -182,7 +187,7 @@ export function AuthForm({ initialMode = "signin" }: { initialMode?: Mode }) {
       {msg && <p className="text-sm text-amber-600">{msg}</p>}
       <button type="button" className="text-sm text-neutral-500 underline"
         onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>
-        {mode === "signin" ? "No account yet? Sign up" : "Already have an account? Sign in"}
+        {mode === "signin" ? "New on the team? Sign up with the invite code" : "Already have an account? Sign in"}
       </button>
     </form>
   );

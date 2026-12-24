@@ -1,5 +1,7 @@
 -- FRC Takım Çalışma Alanı: Supabase şeması
 -- Supabase panelinde SQL Editor'a yapıştırıp bir kez çalıştırın.
+-- Var olan bir veritabanında TEKRAR çalıştırmayın: aşağıdaki işlevler, siteyi takıma kapatan
+-- güncel sürümlerin (src/lib/migrate.ts v17) üzerine yazılır.
 
 create extension if not exists pgcrypto;
 

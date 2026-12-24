@@ -39,7 +39,7 @@ export default function ContactPage() {
         ))}
       </div>
       <p className="text-sm text-neutral-500">
-        Having trouble connecting Onshape? Check the <Link href="/#how" className="font-medium text-[var(--accent-ink)] underline">step-by-step setup guide</Link> first.
+        Having trouble connecting Onshape? Check the <Link href="/help#setup" className="font-medium text-[var(--accent-ink)] underline">step-by-step setup guide</Link> first.
         Please never post your Onshape API keys or passwords in an issue.
       </p>
     </InfoPage>

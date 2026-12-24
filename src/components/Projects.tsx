@@ -7,6 +7,7 @@ import { ProjectCover } from "@/components/ProjectCover";
 import { TeamLogo, toSquareDataUrl } from "@/components/TeamLogo";
 import { TopBar } from "@/components/TopBar";
 import { ensureSchema } from "@/lib/ensure-schema";
+import { joinWithCode } from "@/lib/join";
 import { apiFetch, supabase } from "@/lib/supabase/browser";
 import { type Community, KIND_COLOR, KIND_LABEL, type Note, PRIORITY_LABEL, PRIORITY_STYLE, type Snapshot, startedText, timeAgo, TRIGGER_LABEL, type Team } from "@/lib/types";
 import { displayNameOf, useSession } from "@/lib/useSession";
@@ -452,19 +453,10 @@ export function JoinProject({ displayName, onDone, onClose }: { displayName: str
     e.preventDefault();
     setMsg(null);
     setBusy(true);
-    // The same box takes a project code or a community code
-    const sb = supabase();
-    const { data, error } = await sb.rpc("join_team", { p_invite_code: code.trim(), p_display_name: displayName });
-    if (!error) {
-      setBusy(false);
-      const slug = (data as { slug?: string } | null)?.slug;
-      return onDone(slug ? `/t/${slug}` : undefined);
-    }
-    const c = await sb.rpc("join_community", { p_invite_code: code.trim(), p_display_name: displayName });
+    const { href, error } = await joinWithCode(code, displayName);
     setBusy(false);
-    if (c.error) return setMsg(friendly(error.message));
-    const slug = (c.data as { slug?: string } | null)?.slug;
-    onDone(slug ? `/c/${slug}` : undefined);
+    if (error) return setMsg(friendly(error));
+    onDone(href);
   }
   return (
     <Dialog title="Join with an invite code" sub="Paste the code for a project or a community. Owners find it on the project or community page." onClose={onClose}>

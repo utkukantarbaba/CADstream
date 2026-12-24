@@ -6,11 +6,11 @@ export const metadata: Metadata = { title: "Terms of use", description: "The rul
 
 export default function TermsPage() {
   return (
-    <InfoPage eyebrow="Legal" title="Terms of use" updated="December 17, 2026"
+    <InfoPage eyebrow="Legal" title="Terms of use" updated="December 24, 2026"
       intro="Short and plain: use CadOn for your team's work, respect other people's designs, and keep your keys safe.">
       <Section title="Using CadOn">
         <p>
-          CadOn is offered free of charge, as is. By creating an account you agree to these terms and to our{" "}
+          CadOn is the private workspace of FRC team 6838 X-SHARC, only for its members, and is offered as is. By creating an account you agree to these terms and to our{" "}
           <Link href="/privacy" className="font-medium text-[var(--accent-ink)] underline">privacy policy</Link>.
         </p>
       </Section>

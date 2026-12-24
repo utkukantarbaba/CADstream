@@ -1,5 +1,6 @@
 import { Profile } from "@/components/Profile";
+import { TeamGate } from "@/components/TeamGate";
 
 export default function ProfilePage() {
-  return <Profile />;
+  return <TeamGate><Profile /></TeamGate>;
 }

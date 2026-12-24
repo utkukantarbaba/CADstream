@@ -1,6 +1,6 @@
 # CadOn
 
-FRC takımları için ortak çalışma alanı. Her takım kendi ortamını açar; ortada robotun
+FRC 6838 X-SHARC takımının özel çalışma alanı. Siteye yalnızca takımın davet koduyla girilir; ortada robotun
 **Onshape assembly'sinin canlı 3D görüntüsü** durur, Onshape'te yeni parça eklendikçe
 görüntü kendiliğinden güncellenir. Takım üyeleri modelin üzerine iğnelenmiş **not, soru ve
 tavsiye** bırakabilir, zaman çizelgesiyle robotun nasıl geliştiğini geriye doğru izleyebilir.
@@ -51,7 +51,11 @@ Onshape ──(webhook: değişiklik / versiyon / dışa aktarım bitti)──�
 2. Sitede hesap aç → **Yeni takım ortamı oluştur**.
 3. Takım sayfasında **Onshape ayarları**: robotun assembly sekmesinin adresini
    (`https://cad.onshape.com/documents/…/w/…/e/…`) ve anahtarları yapıştır.
-4. Takım arkadaşları siteye kayıt olup sağ üstteki **davet kodu** ile katılır.
+4. Takım arkadaşları **davet kodunu** yazarak kayıt olur. Kodu olmayan hesaplar hiçbir şey göremez.
+
+### Siteye kim girebilir?
+Ana projenin (`SITE_TEAM_SLUG`, varsayılan `6838-x-sharc`) ya da bağlı olduğu topluluğun üyeleri. Kural
+veritabanındadır (`is_site_member`, `src/lib/migrate.ts` v17). Boş veritabanında açılan ilk proje ana proje olur.
 
 ## Geliştirme
 

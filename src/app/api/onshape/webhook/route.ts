@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
+import { isSiteUser } from "@/lib/site-team";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { completeTranslation, isAutoSyncDue, loadLink, startExport } from "@/lib/sync";
 
@@ -36,6 +37,12 @@ export async function POST(req: Request) {
 
   const payload = (await req.json().catch(() => ({}))) as WebhookPayload;
   const event = payload.event ?? "";
+  // Projects from when the site was open to everyone: stay connected, but no longer export
+  // (that would spend their owner's Onshape calls on models nobody can open)
+  if (event.startsWith("onshape.model.lifecycle")) {
+    const { data: team } = await db.from("teams").select("created_by").eq("id", teamId).maybeSingle();
+    if (!team || !(await isSiteUser(team.created_by))) return Response.json({ ok: true });
+  }
 
   switch (event) {
     case "webhook.register":

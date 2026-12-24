@@ -1,6 +1,6 @@
 "use client";
 
-const KEY = "cadstream-setup-v15";
+const KEY = "cadstream-setup-v17";
 let pending: Promise<void> | null = null;
 
 /**

@@ -1,7 +1,7 @@
 import { SiteFooter } from "@/components/SiteFooter";
 import { TopBar } from "@/components/TopBar";
 
-/** Layout for About, Contact, Privacy and Terms */
+/** Layout for Help, Contact, Security, Privacy and Terms */
 export function InfoPage({ eyebrow, title, intro, updated, children }: {
   eyebrow: string; title: string; intro?: React.ReactNode; updated?: string; children: React.ReactNode;
 }) {
