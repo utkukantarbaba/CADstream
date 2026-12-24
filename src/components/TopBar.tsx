@@ -31,13 +31,13 @@ export function TopBar({ children }: { children?: React.ReactNode }) {
         <div className="ml-auto flex items-center gap-2">
           {session ? (
             <>
-              <Link href="/" className={`hidden md:inline-flex ${navCls(path === "/")}`}>
+              <Link href="/projects" className={`hidden md:inline-flex ${navCls(path === "/projects")}`}>
                 Projects
               </Link>
               <Link href="/tasks" className={`hidden md:inline-flex ${navCls(path.startsWith("/tasks"))}`}>
                 Tasks
               </Link>
-              {path !== "/" && <Link href="/?new=1" className="btn hidden py-1.5 text-sm sm:inline-flex" title="Create a new project">
+              {path !== "/projects" && <Link href="/projects?new=1" className="btn hidden py-1.5 text-sm sm:inline-flex" title="Create a new project">
                 + New project
               </Link>}
               <span className="mx-1 hidden h-6 w-px bg-neutral-200 sm:block" />
@@ -80,10 +80,10 @@ export function ProjectSwitcher({ current }: { current: TeamLite }) {
   }, [open, teams]);
 
   return (
-    <div className="relative flex items-center gap-2" ref={ref}>
+    <div className="relative flex min-w-0 items-center gap-2" ref={ref}>
       <span className="hidden text-neutral-300 sm:inline">/</span>
       <button onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open}
-        className="flex max-w-56 items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-semibold text-neutral-800 hover:bg-neutral-100">
+        className="flex min-w-0 max-w-56 items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-semibold text-neutral-800 hover:bg-neutral-100">
         <TeamLogo name={current.name} url={current.logo_url} size={22} className="rounded-md" />
         <span className="truncate">{current.name}</span>
         <span className="text-neutral-400">▾</span>
@@ -104,8 +104,8 @@ export function ProjectSwitcher({ current }: { current: TeamLite }) {
             ))
           )}
           <div className="mt-1 border-t border-neutral-100 pt-1">
-            <Link href="/" className="block px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50">All projects</Link>
-            <Link href="/?new=1" className="block px-3 py-2 text-sm font-medium text-[var(--accent-ink)] hover:bg-neutral-50">+ New project</Link>
+            <Link href="/projects" className="block px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50">All projects</Link>
+            <Link href="/projects?new=1" className="block px-3 py-2 text-sm font-medium text-[var(--accent-ink)] hover:bg-neutral-50">+ New project</Link>
           </div>
         </div>
       )}

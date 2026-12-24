@@ -11,12 +11,11 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  // /projects was the project list before it became the start page
+  // Communities are gone: old links go to the project list
   async redirects() {
     return [
-      { source: "/projects", destination: "/", permanent: false },
-      { source: "/communities", destination: "/", permanent: false },
-      { source: "/c/:slug", destination: "/", permanent: false },
+      { source: "/communities", destination: "/projects", permanent: false },
+      { source: "/c/:slug", destination: "/projects", permanent: false },
     ];
   },
   // The site is private to the team: no page belongs in search results, on any address

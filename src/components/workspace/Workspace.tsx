@@ -14,6 +14,7 @@ import { ActivityTab, TeamTab, type PanelMember } from "./SideTabs";
 import { LogoMark } from "@/components/Logo";
 import { ProfileMenu, UserAvatar } from "@/components/ProfileMenu";
 import { usageOf } from "@/lib/quota-core";
+import { TasksLink } from "@/components/TasksLink";
 import { ProjectSwitcher, TopBar } from "@/components/TopBar";
 import { displayNameOf, useSession } from "@/lib/useSession";
 import { NotesPanel } from "./NotesPanel";
@@ -407,7 +408,7 @@ export function Workspace() {
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-xl text-red-600">!</div>
           <h1 className="mt-4 text-2xl font-semibold tracking-tight">Can&apos;t open this project</h1>
           <p className="mt-2 text-neutral-600">{error}</p>
-          <Link href="/" className="btn-primary mt-6 inline-flex">Back to projects</Link>
+          <Link href="/projects" className="btn-primary mt-6 inline-flex">Back to projects</Link>
         </div>
       </div>
     );
@@ -457,7 +458,7 @@ export function Workspace() {
   return (
     <div className="ws flex h-screen flex-col">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-neutral-200 bg-white px-3 sm:px-4">
-        <Link href="/" className="flex shrink-0 items-center gap-2" title="Home">
+        <Link href="/projects" className="flex shrink-0 items-center gap-2" title="All projects">
           <LogoMark size={28} />
           <span className="hidden font-display text-base font-semibold tracking-tight text-neutral-900 2xl:inline">Cad<span className="text-[var(--accent-ink)]">On</span></span>
         </Link>
@@ -552,6 +553,8 @@ export function Workspace() {
               <Settings className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden /> Onshape
             </button>
           )}
+          {/* Owners have more buttons here; on a phone they open Tasks from the profile menu */}
+          <TasksLink userId={session.user.id} className={isOwner ? "max-sm:hidden" : ""} />
           <span className="mx-0.5 hidden h-6 w-px bg-neutral-200 sm:block" />
           <ProfileMenu session={session} />
         </div>
